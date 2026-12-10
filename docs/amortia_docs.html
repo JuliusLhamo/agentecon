@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>What is AgentEcon (a2a-mcp-econ)? — Protocol &amp; Architecture Documentation</title>
+  <title>What is Amortia (a2a-mcp-econ)? — Protocol &amp; Architecture Documentation</title>
   <style>
     :root, [data-theme="light"] {
       --bg: #ffffff;
@@ -392,14 +392,14 @@
   <header class="topbar">
     <a class="brand" href="#what-is-agentecon">
       <span class="brand-mark">AE</span>
-      <span>AgentEcon</span>
+      <span>Amortia</span>
       <span class="version-pill">a2a-mcp-econ · v0.3.0 · Apache-2.0</span>
     </a>
     <div class="top-actions">
       <a class="top-link" href="https://juliuslhamo.github.io/a2a-mcp-econ/thesis/contribution_map.html" target="_blank" rel="noopener">Interactive Map</a>
       <a class="top-link" href="https://juliuslhamo.github.io/a2a-mcp-econ/thesis/interactive_middleware_walkthrough.html" target="_blank" rel="noopener">8-Step Wire Demo</a>
       <a class="top-link" href="https://juliuslhamo.github.io/a2a-mcp-econ/thesis/arxiv_paper.pdf" target="_blank" rel="noopener">11-Page Preprint</a>
-      <a class="top-link" href="https://github.com/JuliusLhamo/agentecon" target="_blank" rel="noopener">GitHub</a>
+      <a class="top-link" href="https://github.com/JuliusLhamo/amortia" target="_blank" rel="noopener">GitHub</a>
       <button id="theme-btn" class="top-btn" type="button" onclick="toggleTheme()">Dark Mode</button>
       <button class="top-btn" type="button" onclick="window.print()">Print / PDF</button>
     </div>
@@ -410,8 +410,8 @@
       <div class="nav-group">
         <div class="nav-group-title">Overview</div>
         <ul class="nav-list">
-          <li><a href="#what-is-agentecon" class="active">What is AgentEcon?</a></li>
-          <li><a href="#why-use">Why Use AgentEcon?</a></li>
+          <li><a href="#what-is-agentecon" class="active">What is Amortia?</a></li>
+          <li><a href="#why-use">Why Use Amortia?</a></li>
           <li><a href="#example-scenario">Example Scenario</a></li>
           <li><a href="#core-benefits">Core Benefits</a></li>
           <li><a href="#design-principles">Key Design Principles</a></li>
@@ -441,9 +441,9 @@
 
     <main>
       <div class="eyebrow">Open Agent Economy · Protocol &amp; Concepts Guide</div>
-      <h1 id="what-is-agentecon">What is AgentEcon (<code>a2a-mcp-econ</code>)?</h1>
+      <h1 id="what-is-agentecon">What is Amortia (<code>a2a-mcp-econ</code>)?</h1>
       <p>
-        <strong>AgentEcon</strong> (<code>a2a-mcp-econ</code>) is an open, non-invasive <strong>economic coordination, decentralized identity, and cryptographic audit overlay</strong> for AI agent networks built on the <strong>Model Context Protocol (MCP)</strong> and the <strong>Agent-to-Agent (A2A)</strong> protocol.
+        <strong>Amortia</strong> (<code>a2a-mcp-econ</code>) is an open, non-invasive <strong>economic coordination, decentralized identity, and cryptographic audit overlay</strong> for AI agent networks built on the <strong>Model Context Protocol (MCP)</strong> and the <strong>Agent-to-Agent (A2A)</strong> protocol.
       </p>
       <p>
         While MCP connects models to tools and A2A gives autonomous agents a shared messaging language, neither protocol defines how independent agents across organizational boundaries establish <strong>verifiable identity</strong>, <strong>price scarce compute dynamically under congestion</strong>, <strong>settle micro-payments economically on Layer-2</strong>, or <strong>prove what was delivered and billed</strong>.
@@ -470,16 +470,16 @@
 
       <div class="callout success">
         <div class="callout-title">Intuition: Decentralized Energy Grids &rarr; Open AI Agent Markets</div>
-        Just as peer-to-peer energy platforms such as <em>Power Ledger</em> turned distributed rooftop solar into verifiable, dynamically priced, auditable grid supply, <strong>AgentEcon</strong> turns heterogeneous MCP tools and A2A specialist agents into verifiable, dynamically priced, auditable economic commodities.
+        Just as peer-to-peer energy platforms such as <em>Power Ledger</em> turned distributed rooftop solar into verifiable, dynamically priced, auditable grid supply, <strong>Amortia</strong> turns heterogeneous MCP tools and A2A specialist agents into verifiable, dynamically priced, auditable economic commodities.
       </div>
 
       <!-- WHY USE -->
-      <h2 id="why-use">Why Use AgentEcon?</h2>
+      <h2 id="why-use">Why Use Amortia?</h2>
       <p>
-        MCP and A2A solve <em>how</em> agents talk. AgentEcon solves <em>why</em> independent organizations can safely <strong>pay, route, trust, and audit</strong> each other in an open market without bespoke bilateral billing contracts.
+        MCP and A2A solve <em>how</em> agents talk. Amortia solves <em>why</em> independent organizations can safely <strong>pay, route, trust, and audit</strong> each other in an open market without bespoke bilateral billing contracts.
       </p>
 
-      <h3>Problems That AgentEcon Solves</h3>
+      <h3>Problems That Amortia Solves</h3>
       <ul>
         <li><strong>Identity Spoofing &amp; Unverifiable Endpoints:</strong> Anyone can host a <code>/.well-known/agent.json</code> file claiming to be a trusted specialist. Without cryptographic binding to an on-chain ERC-8004 owner and collateral stake, clients cannot separate legitimate specialists from spoofed or faulty endpoints.</li>
         <li><strong>Unpriced FIFO Congestion &amp; Starvation:</strong> During traffic bursts, unpriced queues treat urgent liquidation risk checks identically to background batch scrapers, depressing overall social welfare efficiency to ~76%.</li>
@@ -490,7 +490,7 @@
       </ul>
 
       <!-- EXAMPLE SCENARIO -->
-      <h2 id="example-scenario">AgentEcon Example Scenario</h2>
+      <h2 id="example-scenario">Amortia Example Scenario</h2>
       <p>
         Consider an autonomous <strong>DeFi Treasury Orchestrator</strong> asked to audit collateral health factors during a live market shock while background compliance indexers concurrently send low-urgency batch queries to three discovered A2A/MCP specialists: <strong>Fast-Premium</strong> (50 ms, staked, verified DID), <strong>Economy</strong> (200 ms, staked, verified DID), and an <strong>Unstaked Impersonator</strong> (0 stake, spoofed DID).
       </p>
@@ -499,8 +499,8 @@
         <div class="diagram-toolbar">
           <span class="diagram-label">Compare Open Agent Coordination Under Live Congestion</span>
           <div class="tabs" role="tablist">
-            <button id="sc-without" class="danger" type="button" onclick="setScenario('without')">Without AgentEcon (A2A/MCP Alone)</button>
-            <button id="sc-with" class="active" type="button" onclick="setScenario('with')">With AgentEcon (Overlay Active)</button>
+            <button id="sc-without" class="danger" type="button" onclick="setScenario('without')">Without Amortia (A2A/MCP Alone)</button>
+            <button id="sc-with" class="active" type="button" onclick="setScenario('with')">With Amortia (Overlay Active)</button>
           </div>
         </div>
         <div class="svg-scroll" id="scenario-svg"></div>
@@ -508,7 +508,7 @@
       </div>
 
       <!-- CORE BENEFITS -->
-      <h2 id="core-benefits">Core Benefits of AgentEcon</h2>
+      <h2 id="core-benefits">Core Benefits of Amortia</h2>
       <ul>
         <li><strong>Zero Upstream Code Changes:</strong> Wrap any existing MCP server, A2A specialist, or vLLM engine behind <code>econ_proxy</code> and route client calls through <code>econ_router</code> with zero upstream edits.</li>
         <li><strong>Verifiable Decentralized Identity:</strong> Portable W3C DIDs (<code>did:erc8004</code>) resolved against Base L2 ERC-8004 ownership and collateral stake reject spoofed endpoints automatically.</li>
@@ -529,9 +529,9 @@
       </ul>
 
       <!-- AGENT STACK -->
-      <h2 id="agent-stack">Understanding the Agent Stack: Models, Frameworks, MCP, A2A, and AgentEcon</h2>
+      <h2 id="agent-stack">Understanding the Agent Stack: Models, Frameworks, MCP, A2A, and Amortia</h2>
       <p>
-        Each layer of the open agent ecosystem answers a distinct architectural question. AgentEcon does <em>not</em> replace MCP or A2A—it sits directly beneath/around their HTTP boundary as the economic, identity, and audit overlay.
+        Each layer of the open agent ecosystem answers a distinct architectural question. Amortia does <em>not</em> replace MCP or A2A—it sits directly beneath/around their HTTP boundary as the economic, identity, and audit overlay.
       </p>
 
       <div class="stack-layers">
@@ -552,19 +552,19 @@
           <div class="stack-desc"><strong>Agent2Agent (<code>agent.json</code>, <code>tasks/send</code>)</strong> &mdash; <em>How do autonomous agents discover and collaborate across organizations?</em></div>
         </div>
         <div class="stack-row ours">
-          <div class="stack-name">5. AgentEcon Overlay</div>
+          <div class="stack-name">5. Amortia Overlay</div>
           <div class="stack-desc"><strong><code>econ_router</code> + <code>econ_proxy</code> + Base L2 Anchor</strong> &mdash; <em>How do open agents verify identity, price scarce compute, settle micro-payments on L2, and audit every call?</em></div>
         </div>
       </div>
 
-      <h3>AgentEcon with MCP vs. A2A</h3>
+      <h3>Amortia with MCP vs. A2A</h3>
       <ul>
         <li><strong>With MCP (<code>tools/call</code>):</strong> Wraps any HTTP/JSON-RPC MCP tool server (e.g., GPU RAG or ClickHouse query API). <code>econ_router</code> attaches <code>X-PAYMENT</code> vouchers and verifies <code>X-PAYMENT-RESPONSE</code> receipts per metered tool call.</li>
         <li><strong>With A2A (<code>/.well-known/agent.json</code>, <code>tasks/send</code>):</strong> Enriches A2A Agent Cards with live <code>"x-econ"</code> quotes and serves <code>/.well-known/did.json</code>, enabling multi-provider urgency routing and automatic mid-flight failover across competing specialists.</li>
       </ul>
 
       <!-- REQUEST LIFECYCLE -->
-      <h2 id="request-lifecycle">The 5-Stage AgentEcon Request Lifecycle</h2>
+      <h2 id="request-lifecycle">The 5-Stage Amortia Request Lifecycle</h2>
       <p>
         Every call keeps <strong>zero on-chain transactions on the critical path</strong>. Click through the five lifecycle stages below to see the exact wire interaction and payload headers at each step:
       </p>
@@ -586,7 +586,7 @@
 
       <!-- CORE ACTORS -->
       <h2 id="core-actors">Core Concepts &amp; Components</h2>
-      <h3>Core Actors in AgentEcon Interactions</h3>
+      <h3>Core Actors in Amortia Interactions</h3>
       <ul>
         <li><strong>User / Principal:</strong> Human operator or automated service defining the goal, urgency weight &alpha;<sub>i</sub>, and hard spend ceiling (<code>budget_cap_wei</code>).</li>
         <li><strong>Client Agent (Unmodified):</strong> Any MCP client or A2A orchestrator issuing tool or specialist requests.</li>
@@ -717,7 +717,7 @@
       <!-- VOUCHERS, RECEIPTS, AUDIT -->
       <h3 id="vouchers-receipts">Vouchers, Receipts, and Audit Ledgers</h3>
       <p>
-        Just as A2A structures payloads into <em>Messages</em>, <em>Parts</em>, and <em>Artifacts</em>, AgentEcon structures economic accountability into three cryptographically linked records:
+        Just as A2A structures payloads into <em>Messages</em>, <em>Parts</em>, and <em>Artifacts</em>, Amortia structures economic accountability into three cryptographically linked records:
       </p>
       <ul>
         <li><strong><code>CumulativeVoucher</code> (Client &rarr; Provider, <code>X-PAYMENT</code>):</strong> Carries <code>channel_id</code>, strictly increasing <code>nonce</code>, monotonically increasing <code>cumulative_amount_wei</code>, per-call ceiling <code>max_call_cost_wei</code>, <code>expiry</code>, and EIP-712 <code>signature</code>.</li>
@@ -738,7 +738,7 @@
       <!-- V0.3.0 PRODUCTION HARDENING -->
       <h2 id="v030-production">v0.3.0 Production Hardening &amp; Open-Source Quickstart</h2>
       <p>
-        Following the frozen UZH MSc academic release (<code>v1.0.0-thesis</code> on branch <code>thesis-v1</code>), <strong>AgentEcon v0.3.0</strong> ships under <strong>Apache License 2.0</strong> with three production upgrades for real-world MCP and A2A deployments:
+        Following the frozen UZH MSc academic release (<code>v1.0.0-thesis</code> on branch <code>thesis-v1</code>), <strong>Amortia v0.3.0</strong> ships under <strong>Apache License 2.0</strong> with three production upgrades for real-world MCP and A2A deployments:
       </p>
       <div class="card-grid">
         <div class="card accent-primary">
@@ -771,7 +771,7 @@ econ-proxy init \
   --storage sqlite
 
 # 2. Launch sidecar &amp; verify /healthz, /.well-known/did.json, and /econ/status
-cd agentecon-sidecar &amp;&amp; docker compose -f docker-compose.econ.yml up -d &amp;&amp; ./verify_sidecar.sh</code></pre>
+cd amortia-sidecar &amp;&amp; docker compose -f docker-compose.econ.yml up -d &amp;&amp; ./verify_sidecar.sh</code></pre>
       </div>
 
       <!-- WHATS NEXT -->
@@ -800,8 +800,8 @@ cd agentecon-sidecar &amp;&amp; docker compose -f docker-compose.econ.yml up -d 
   <script>
     const SCENARIOS = {
       without: {
-        note: "<strong>Without AgentEcon (A2A/MCP Alone):</strong> Urgent liquidation monitors and background scrapers share unpriced FIFO queues (76.3% welfare), unstaked impersonators are indistinguishable from real specialists, unbatched L2 x402 collapses to 33.7% during congestion surges, and responses carry no auditable cost/output proof.",
-        svg: `<svg viewBox="0 0 820 225" role="img" aria-label="Without AgentEcon scenario">
+        note: "<strong>Without Amortia (A2A/MCP Alone):</strong> Urgent liquidation monitors and background scrapers share unpriced FIFO queues (76.3% welfare), unstaked impersonators are indistinguishable from real specialists, unbatched L2 x402 collapses to 33.7% during congestion surges, and responses carry no auditable cost/output proof.",
+        svg: `<svg viewBox="0 0 820 225" role="img" aria-label="Without Amortia scenario">
           <defs>
             <marker id="am-d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M0,1 L9,5 L0,9 z" fill="var(--danger)" />
@@ -838,8 +838,8 @@ cd agentecon-sidecar &amp;&amp; docker compose -f docker-compose.econ.yml up -d 
         </svg>`
       },
       with: {
-        note: "<strong>With AgentEcon Overlay:</strong> <code>econ_router</code> verifies <code>did:erc8004</code> (blocking the impersonator), sorts high-urgency tasks to Fast-Premium and low-urgency tasks to Economy via EIP-1559 quotes (<strong>95.6% oracle welfare</strong>), halts retry storms, logs signed SHA-256 receipts, and batches Base L2 settlement (1,130&times; less gas).",
-        svg: `<svg viewBox="0 0 820 225" role="img" aria-label="With AgentEcon scenario">
+        note: "<strong>With Amortia Overlay:</strong> <code>econ_router</code> verifies <code>did:erc8004</code> (blocking the impersonator), sorts high-urgency tasks to Fast-Premium and low-urgency tasks to Economy via EIP-1559 quotes (<strong>95.6% oracle welfare</strong>), halts retry storms, logs signed SHA-256 receipts, and batches Base L2 settlement (1,130&times; less gas).",
+        svg: `<svg viewBox="0 0 820 225" role="img" aria-label="With Amortia scenario">
           <defs>
             <marker id="am-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M0,1 L9,5 L0,9 z" fill="var(--primary)" />

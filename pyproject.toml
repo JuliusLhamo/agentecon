@@ -3,13 +3,13 @@ requires = ["setuptools>=69.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agentecon"
-version = "0.1.1"
-description = "Open-source W3C DID identity (did:erc8004), EIP-1559/Virtual-AMM dynamic pricing, cryptographic receipt auditing, and Layer-2 USDC/ETH batch settlement for unmodified MCP servers and A2A agents"
+name = "amortia"
+version = "0.1.2"
+description = "Amortia: Open-source W3C DID identity (did:erc8004), EIP-1559/Virtual-AMM dynamic pricing, cryptographic receipt auditing, and amortized Layer-2 USDC/ETH batch settlement for unmodified MCP servers and A2A agents"
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [{ name = "Julius Lhamo Landes" }]
-keywords = ["mcp", "a2a", "ai-agents", "x402", "erc-8004", "did", "eip-1559", "eip-712", "layer-2", "base", "usdc"]
+keywords = ["mcp", "a2a", "ai-agents", "x402", "erc-8004", "did", "eip-1559", "eip-712", "layer-2", "base", "usdc", "amortia"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -50,21 +50,25 @@ dev = [
 ]
 
 [project.scripts]
+amortia-proxy = "econ_proxy.cli:main"
+amortia-settler = "econ_proxy.settler:main"
+amortia-audit = "econ_core.audit:main"
+amortia-bridge = "econ_router.mcp_bridge:main"
 econ-proxy = "econ_proxy.cli:main"
 econ-settler = "econ_proxy.settler:main"
 econ-audit = "econ_core.audit:main"
 mcp-econ-bridge = "econ_router.mcp_bridge:main"
 
 [project.urls]
-Homepage = "https://github.com/JuliusLhamo/agentecon"
-Documentation = "https://juliuslhamo.github.io/agentecon/"
-"Brand Kit" = "https://juliuslhamo.github.io/agentecon/brand/brand-kit.html"
-Repository = "https://github.com/JuliusLhamo/agentecon"
-Issues = "https://github.com/JuliusLhamo/agentecon/issues"
+Homepage = "https://github.com/JuliusLhamo/amortia"
+Documentation = "https://juliuslhamo.github.io/amortia/"
+"Brand Kit" = "https://juliuslhamo.github.io/amortia/brand/brand-kit.html"
+Repository = "https://github.com/JuliusLhamo/amortia"
+Issues = "https://github.com/JuliusLhamo/amortia/issues"
 
 [tool.setuptools.packages.find]
 where = ["packages"]
-include = ["agentecon*", "econ_core*", "econ_proxy*", "econ_router*"]
+include = ["amortia*", "econ_core*", "econ_proxy*", "econ_router*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -77,7 +81,7 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint.isort]
-known-first-party = ["agentecon", "econ_core", "econ_proxy", "econ_router", "examples"]
+known-first-party = ["amortia", "econ_core", "econ_proxy", "econ_router", "examples"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["ASYNC220", "ASYNC251"]

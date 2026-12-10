@@ -1,10 +1,10 @@
-name: Deploy AgentEcon Docs to GitHub Pages
+name: Deploy Amortia Docs to GitHub Pages
 
 on:
   push:
     branches: ["main"]
     paths:
-      - "docs/agentecon_docs.html"
+      - "docs/amortia_docs.html"
       - "docs/assets/**"
       - "brand/**"
       - ".github/workflows/pages.yml"
@@ -34,7 +34,7 @@ jobs:
       - name: Assemble static site
         run: |
           mkdir -p _site/docs/assets _site/brand
-          cp docs/agentecon_docs.html _site/docs/
+          cp docs/amortia_docs.html _site/docs/
           cp docs/assets/* _site/docs/assets/
           cp -r brand/* _site/brand/
           cp brand/png/favicon.ico _site/favicon.ico
@@ -44,11 +44,11 @@ jobs:
           <html lang="en">
           <head>
             <meta charset="UTF-8" />
-            <meta http-equiv="refresh" content="0; url=docs/agentecon_docs.html" />
-            <title>AgentEcon Documentation</title>
+            <meta http-equiv="refresh" content="0; url=docs/amortia_docs.html" />
+            <title>Amortia Documentation</title>
           </head>
           <body>
-            <p>Redirecting to <a href="docs/agentecon_docs.html">AgentEcon Documentation</a>...</p>
+            <p>Redirecting to <a href="docs/amortia_docs.html">Amortia Documentation</a>...</p>
           </body>
           </html>
           HTML

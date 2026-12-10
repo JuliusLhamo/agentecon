@@ -1,4 +1,4 @@
-# AgentEcon Application Examples
+# Amortia Application Examples
 
 Self-contained, runnable blueprints demonstrating how unmodified MCP servers and A2A specialist agents integrate **`econ-proxy`**, **`econ_router`**, W3C DIDs (`/.well-known/did.json`), Prometheus `/metrics`, and **`econ-audit`** across six real-world Layer-2 deployment patterns.
 

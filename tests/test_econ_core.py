@@ -41,12 +41,12 @@ class TestEconCoreAndRouter(unittest.TestCase):
         )
 
 
-    def test_top_level_agentecon_facade(self) -> None:
-        import agentecon
+    def test_top_level_amortia_facade(self) -> None:
+        import amortia
 
-        self.assertEqual(agentecon.__version__, "0.1.1")
-        self.assertTrue(callable(agentecon.wrap_asgi_app))
-        self.assertTrue(callable(agentecon.verify_audit_ledger))
+        self.assertEqual(amortia.__version__, "0.1.2")
+        self.assertTrue(callable(amortia.wrap_asgi_app))
+        self.assertTrue(callable(amortia.verify_audit_ledger))
 
 
 if __name__ == "__main__":

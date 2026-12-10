@@ -39,17 +39,19 @@ jobs:
           twine check --strict dist/*
           ls -lh dist/
 
-      - name: Smoke-test wheel installation and all 4 CLIs in an isolated venv
+      - name: Smoke-test wheel installation and CLIs in an isolated venv
         run: |
           python -m venv /tmp/wheel-smoke
           /tmp/wheel-smoke/bin/pip install --upgrade pip
           /tmp/wheel-smoke/bin/pip install dist/*.whl
-          /tmp/wheel-smoke/bin/python -c "import agentecon, econ_core, econ_proxy, econ_router; print('Imported agentecon', agentecon.__version__)"
+          /tmp/wheel-smoke/bin/python -c "import amortia, econ_core, econ_proxy, econ_router; print('Imported amortia', amortia.__version__)"
+          /tmp/wheel-smoke/bin/amortia-proxy --help >/dev/null
+          /tmp/wheel-smoke/bin/amortia-settler --help >/dev/null
+          /tmp/wheel-smoke/bin/amortia-audit --help >/dev/null
+          /tmp/wheel-smoke/bin/amortia-bridge --help >/dev/null
           /tmp/wheel-smoke/bin/econ-proxy --help >/dev/null
-          /tmp/wheel-smoke/bin/econ-settler --help >/dev/null
-          /tmp/wheel-smoke/bin/econ-audit --help >/dev/null
           /tmp/wheel-smoke/bin/mcp-econ-bridge --help >/dev/null
-          echo "All 4 CLIs and top-level imports verified!"
+          echo "All Amortia CLIs and top-level imports verified!"
 
       - name: Upload built distributions
         uses: actions/upload-artifact@v4
@@ -64,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/agentecon
+      url: https://test.pypi.org/p/amortia
     permissions:
       id-token: write
     steps:
@@ -86,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/agentecon
+      url: https://pypi.org/p/amortia
     permissions:
       id-token: write
     steps:

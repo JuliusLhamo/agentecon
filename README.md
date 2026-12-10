@@ -1,35 +1,35 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/brand/png/agentecon-wordmark-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/brand/png/agentecon-wordmark-light.png" />
-  <img alt="AgentEcon" src="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/brand/png/agentecon-wordmark-dark.png" width="460" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/brand/png/amortia-wordmark-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/brand/png/amortia-wordmark-light.png" />
+  <img alt="Amortia" src="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/brand/png/amortia-wordmark-dark.png" width="460" />
 </picture>
 
 ### Open-Source W3C DID Identity, Dynamic Congestion Pricing, Cryptographic Receipt Auditing & Layer-2 USDC Batch Settlement for Unmodified MCP & A2A Agents
 
-[![PyPI](https://img.shields.io/pypi/v/agentecon.svg?color=0052FF)](https://pypi.org/project/agentecon/)
+[![PyPI](https://img.shields.io/pypi/v/amortia.svg?color=0052FF)](https://pypi.org/project/amortia/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![CI](https://github.com/JuliusLhamo/agentecon/actions/workflows/ci.yml/badge.svg)](https://github.com/JuliusLhamo/agentecon/actions/workflows/ci.yml)
+[![CI](https://github.com/JuliusLhamo/amortia/actions/workflows/ci.yml/badge.svg)](https://github.com/JuliusLhamo/amortia/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
 [![Solidity 0.8.26](https://img.shields.io/badge/solidity-0.8.26-363636.svg?logo=solidity)](contracts/src/EscrowBatchSettlement.sol)
 [![Base L2](https://img.shields.io/badge/Base-L2%20ETH%20%2B%20USDC-0052FF.svg)](contracts/src/EscrowBatchSettlement.sol)
 
-[**Interactive Docs**](https://juliuslhamo.github.io/agentecon/) · [**Brand Kit**](https://juliuslhamo.github.io/agentecon/brand/brand-kit.html) · [**Architecture Guide**](docs/WHAT_IS_AGENTECON.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Academic Thesis & Benchmarks**](https://github.com/JuliusLhamo/a2a-mcp-econ)
+[**Interactive Docs**](https://juliuslhamo.github.io/amortia/) · [**Brand Kit**](https://juliuslhamo.github.io/amortia/brand/brand-kit.html) · [**Architecture Guide**](docs/WHAT_IS_AMORTIA.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Academic Thesis & Benchmarks**](https://github.com/JuliusLhamo/a2a-mcp-econ)
 
 </div>
 
 ---
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/docs/assets/hero_architecture.png" alt="AgentEcon 3-Layer Architecture" width="96%" />
+  <img src="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/docs/assets/hero_architecture.png" alt="Amortia 3-Layer Architecture" width="96%" />
 </p>
 
-## Why AgentEcon?
+## Why Amortia?
 
 The **Model Context Protocol (MCP)** standardizes how AI agents call tools, and the **Agent2Agent (A2A)** protocol standardizes how agents collaborate—yet neither answers **who you are paying**, **how congestion is priced**, **how runaway retry loops are stopped**, or **how outputs are cryptographically audited**.
 
-**AgentEcon** wraps any unmodified MCP server or A2A agent with **zero upstream code changes** (either as a 1-line Python ASGI middleware, a Docker/Kubernetes sidecar, or a local stdio bridge for Claude Desktop & Cursor):
+**Amortia** wraps any unmodified MCP server or A2A agent with **zero upstream code changes** (either as a 1-line Python ASGI middleware, a Docker/Kubernetes sidecar, or a local stdio bridge for Claude Desktop & Cursor):
 
 1. **Verifiable Decentralized Identity (`did:erc8004`):** Serves W3C DID Documents (`/.well-known/did.json`) and verifies on-chain ERC-8004 ownership and staked collateral before a single request is sent.
 2. **Dynamic Congestion Pricing & Spend Firewall (`x402`):** Enforces EIP-1559 utilization-adaptive base fees or convex Virtual-AMM capacity barriers with hard client-side EIP-712 budget caps that halt runaway LLM retry storms (`24×–31×` spend reduction).
@@ -37,7 +37,7 @@ The **Model Context Protocol (MCP)** standardizes how AI agents call tools, and 
 4. **Layer-2 ETH & ERC-20 USDC Batch Settlement (`EscrowBatchSettlement.sol`):** Off-chain cumulative EIP-712 payment vouchers settle asynchronously on Base L2 with `settleBatch()` / `settleBatchToken()` (`1,130×` L2 gas compression — `78.8` L2 gas/call), **$O(1)$ Pull-Over-Push** payouts, and an autonomous **Guarded-DP `econ-settler`** daemon.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/docs/assets/demo_walkthrough.gif" alt="AgentEcon Live Demo Walkthrough" width="92%" />
+  <img src="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/docs/assets/demo_walkthrough.gif" alt="Amortia Live Demo Walkthrough" width="92%" />
 </p>
 
 ---
@@ -47,9 +47,9 @@ The **Model Context Protocol (MCP)** standardizes how AI agents call tools, and 
 ### 1. Install from PyPI (or Run Zero-Install via `uvx`)
 
 ```bash
-pip install agentecon
+pip install amortia
 # Optional extras:
-pip install "agentecon[observability,postgres]"
+pip install "amortia[observability,postgres]"
 ```
 
 This installs four production CLIs:
@@ -86,12 +86,12 @@ Add `mcp-econ-bridge` to your `claude_desktop_config.json` or `.cursor/mcp.json`
     "paid-risk-mcp": {
       "command": "uvx",
       "args": [
-        "--from", "agentecon",
+        "--from", "amortia",
         "mcp-econ-bridge",
         "--url", "https://mcp.example.com",
         "--private-key", "${ECON_CLIENT_KEY}",
         "--budget-wei", "5000000000000000",
-        "--audit-log", "~/.agentecon/audit.jsonl"
+        "--audit-log", "~/.amortia/audit.jsonl"
       ]
     }
   }
@@ -151,7 +151,7 @@ cd contracts && forge test -vv
 
 ## Research & Citation
 
-AgentEcon originated from an MSc thesis in Artificial Intelligence at the **University of Zurich (BDLT Group)**. For the complete 73-page thesis, 11-page arXiv preprint, 1,000-agent simulator, and 57,600-block Base Mainnet L2 empirical benchmarks, see the frozen academic research repository: [**`JuliusLhamo/a2a-mcp-econ`**](https://github.com/JuliusLhamo/a2a-mcp-econ) (tag `v1.0.0-thesis`).
+Amortia originated from an MSc thesis in Artificial Intelligence at the **University of Zurich (BDLT Group)**. For the complete 73-page thesis, 11-page arXiv preprint, 1,000-agent simulator, and 57,600-block Base Mainnet L2 empirical benchmarks, see the frozen academic research repository: [**`JuliusLhamo/a2a-mcp-econ`**](https://github.com/JuliusLhamo/a2a-mcp-econ) (tag `v1.0.0-thesis`).
 
 ## License
 

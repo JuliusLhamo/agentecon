@@ -11,9 +11,9 @@
 # ============================================================================
 FROM python:3.12-slim AS runtime
 
-LABEL org.opencontainers.image.title="econ-proxy" \
-      org.opencontainers.image.description="Non-invasive EIP-1559 / Virtual-AMM x402 dynamic pricing, W3C DID, and EIP-712 payment-channel sidecar for unmodified MCP servers and A2A agents" \
-      org.opencontainers.image.source="https://github.com/JuliusLhamo/agentecon" \
+LABEL org.opencontainers.image.title="amortia-proxy" \
+      org.opencontainers.image.description="Amortia: Non-invasive EIP-1559 / Virtual-AMM x402 dynamic pricing, W3C DID, and amortized EIP-712 payment-channel sidecar for unmodified MCP servers and A2A agents" \
+      org.opencontainers.image.source="https://github.com/JuliusLhamo/amortia" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
@@ -42,7 +42,7 @@ RUN uv pip install --system --no-cache \
        "opentelemetry-exporter-otlp-proto-http>=1.28.0"
 
 COPY pyproject.toml README.md LICENSE ./
-COPY packages/agentecon ./packages/agentecon
+COPY packages/amortia ./packages/amortia
 COPY packages/econ_core ./packages/econ_core
 COPY packages/econ_proxy ./packages/econ_proxy
 COPY packages/econ_router ./packages/econ_router

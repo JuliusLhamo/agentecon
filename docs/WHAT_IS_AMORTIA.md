@@ -1,25 +1,25 @@
-# What is AgentEcon (`a2a-mcp-econ`)?
+# What is Amortia (`a2a-mcp-econ`)?
 
-**AgentEcon** (`a2a-mcp-econ`) is an open, non-invasive **economic coordination, decentralized identity, and cryptographic audit overlay** for AI agent networks built on the **Model Context Protocol (MCP)** and the **Agent-to-Agent (A2A)** protocol.
+**Amortia** (`a2a-mcp-econ`) is an open, non-invasive **economic coordination, decentralized identity, and cryptographic audit overlay** for AI agent networks built on the **Model Context Protocol (MCP)** and the **Agent-to-Agent (A2A)** protocol.
 
 While MCP connects models to tools and A2A gives autonomous agents a shared communication language, neither protocol defines how independent agents across organizational boundaries establish **verifiable identity**, **price scarce compute dynamically under congestion**, **settle micro-payments economically on Layer-2**, or **prove what was delivered and billed**.
 
-AgentEcon fills that missing economic layer without changing a single line of upstream client or server code. It consists of three coordinated components—plus a standalone verification CLI:
+Amortia fills that missing economic layer without changing a single line of upstream client or server code. It consists of three coordinated components—plus a standalone verification CLI:
 
 1. **`econ_router` (Client-Side Economic Router SDK):** Wraps any MCP client or A2A orchestrator to verify provider identities (`did:erc8004`), route tasks across competing specialists by latency urgency and live price, sign off-chain EIP-712 payment vouchers under a hard budget circuit breaker, and audit every returned receipt.
 2. **`econ_proxy` (Provider-Side Dynamic Pricing Sidecar):** Wraps any unmodified MCP server, A2A specialist agent, or LLM inference engine to publish W3C DID documents (`/.well-known/did.json`), quote live congestion-responsive prices (EIP-1559 or Virtual AMM), verify and meter vouchers in memory, sign cryptographic SHA-256 delivery receipts, and emit OpenTelemetry/MLflow 3 traces.
 3. **Base Layer-2 Anchor (Pure-L2 Smart Contracts):** Three verified Solidity smart contracts running exclusively on low-fee EVM Layer-2 rollups (Base Sepolia / OP-Stack; **zero Ethereum L1 settlement**): `MockERC8004Registry` for identity ownership, `EscrowBatchSettlement` for amortized multi-channel batch settlement (`1,130×` L2 gas compression) and $O(1)$ Pull-Over-Push payouts, and optional `StakeSlashingAdapter` for objective SLA enforcement.
 4. **`econ-audit` (Cryptographic Audit CLI):** Verifies hash-chained client JSONL ledgers offline—or against live Base L2 RPC—detecting even a single-wei price alteration or single-byte payload modification.
 
-> **Intuition (Decentralized Energy Grids → Open AI Markets):** Just as peer-to-peer energy platforms such as *Power Ledger* turned distributed rooftop solar into verifiable, dynamically priced, auditable grid supply, AgentEcon turns heterogeneous MCP tools and A2A specialist agents into verifiable, dynamically priced, auditable economic commodities.
+> **Intuition (Decentralized Energy Grids → Open AI Markets):** Just as peer-to-peer energy platforms such as *Power Ledger* turned distributed rooftop solar into verifiable, dynamically priced, auditable grid supply, Amortia turns heterogeneous MCP tools and A2A specialist agents into verifiable, dynamically priced, auditable economic commodities.
 
 ---
 
-## Why Use AgentEcon?
+## Why Use Amortia?
 
-MCP and A2A solve *how* agents talk. AgentEcon solves *why* independent organizations can safely **pay, route, trust, and audit** each other in an open market.
+MCP and A2A solve *how* agents talk. Amortia solves *why* independent organizations can safely **pay, route, trust, and audit** each other in an open market.
 
-### Problems That AgentEcon Solves
+### Problems That Amortia Solves
 
 Consider an open market where autonomous trading, research, or enterprise agents hire external specialized agents (for example, a low-latency GPU DeFi Risk Auditor, an Economy Compliance Summarizer, and a real-time On-Chain Data MCP Server). With MCP and A2A alone—or with naive per-call crypto payments—six operational failures emerge immediately:
 
@@ -30,13 +30,13 @@ Consider an open market where autonomous trading, research, or enterprise agents
 - **Volatile-Token Bank Runs & Provider Insolvency:** Denominating off-chain payment channels in volatile altcoins exposes clients to vertical price spikes (*agentic bank runs*, up to 52.7% exhaustion on `PEPE/WETH`) and providers to catastrophic settlement haircuts (up to −98.9% on `WLUNA/WETH`).
 - **Opaque, Unauditable Billing & Delivery:** Standard HTTP responses provide no non-repudiable cryptographic link tying *who* answered (DID), *what* they returned (`SHA-256`), *what* they billed (`actual_cost_wei`), and *which* on-chain L2 transaction settled the channel.
 
-AgentEcon eliminates all six failures at the HTTP middleware boundary while preserving 100% compatibility with existing MCP and A2A software.
+Amortia eliminates all six failures at the HTTP middleware boundary while preserving 100% compatibility with existing MCP and A2A software.
 
 ---
 
-## AgentEcon Example Scenario
+## Amortia Example Scenario
 
-This scenario illustrates how **AgentEcon** coordinates heterogeneous agents during a live market congestion spike.
+This scenario illustrates how **Amortia** coordinates heterogeneous agents during a live market congestion spike.
 
 ### A User's Urgent Request
 
@@ -50,7 +50,7 @@ Three external A2A/MCP providers advertise the `liquidation_risk` skill on the o
 - **Economy Specialist** (`200 ms` base latency, staked, verified `did:erc8004:...2`)
 - **Unstaked Impersonator** (advertises ultra-low price, `0` collateral stake, spoofed/unverified owner)
 
-### The Economic Coordination Challenge (Without AgentEcon)
+### The Economic Coordination Challenge (Without Amortia)
 
 With A2A/MCP alone:
 1. Background scrapers flood the Fast-Premium specialist alongside urgent liquidation monitors, causing tail latency to spike.
@@ -59,7 +59,7 @@ With A2A/MCP alone:
 4. Settling every tool call individually on-chain costs more in gas than the inference call itself during L2 bursts.
 5. After execution, there is no tamper-evident receipt proving which provider returned which JSON payload at what price.
 
-### The "With AgentEcon" Solution
+### The "With Amortia" Solution
 
 ```mermaid
 flowchart LR
@@ -73,7 +73,7 @@ flowchart LR
     P2 -. "Async settleBatch()" .-> L2
 ```
 
-With **AgentEcon**:
+With **Amortia**:
 1. **`econ_router`** fetches `/.well-known/did.json` and `/.well-known/agent.json`, rejects the unstaked/spoofed impersonator automatically, and computes each verified provider's disutility $J_{ij} = \alpha_i L_j + p_j + \gamma_i r_j$.
 2. As demand surges, **`econ_proxy`** raises Fast-Premium's EIP-1559 quote smoothly; high-urgency liquidation checks pay the premium for `50 ms` execution, while low-urgency indexers automatically shift to the Economy specialist (**95.6% oracle welfare efficiency** vs. 76.3% FIFO).
 3. Every call runs **0-RTT off-chain** using monotonic EIP-712 cumulative vouchers under a strict local `budget_cap_wei` (**23.9×–31.2×** runaway retry-storm spend reduction).
@@ -82,7 +82,7 @@ With **AgentEcon**:
 
 ---
 
-## Core Benefits of AgentEcon
+## Core Benefits of Amortia
 
 - **Zero Upstream Code Modification:** Drop `econ_proxy` in front of any existing MCP server, A2A agent, or vLLM endpoint and wrap client calls with `econ_router`. Upstream application code stays untouched.
 - **Verifiable Decentralized Identity:** Every provider is bound to a portable W3C DID (`did:erc8004:<chainId>:<registry>:<agentId>`) anchored to an on-chain ERC-8004 owner and verifiable collateral stake.
@@ -103,7 +103,7 @@ With **AgentEcon**:
 
 ---
 
-## Understanding the Agent Stack: Models, Frameworks, MCP, A2A, and AgentEcon
+## Understanding the Agent Stack: Models, Frameworks, MCP, A2A, and Amortia
 
 Each layer of the modern open agent stack answers a distinct architectural question:
 
@@ -113,22 +113,22 @@ Each layer of the modern open agent stack answers a distinct architectural quest
 | **Agent Frameworks** | LangGraph, CrewAI, Google ADK, AutoGen | *How do developers orchestrate prompts, memory, and control flow?* |
 | **Tool Context (MCP)** | Model Context Protocol (`tools/call`) | *How does one agent connect to external data, APIs, and tools?* |
 | **Agent Messaging (A2A)** | Agent2Agent (`agent.json`, `tasks/send`) | *How do autonomous agents discover and collaborate across organizations?* |
-| **Economic & Audit Overlay (AgentEcon)** | **`econ_router` + `econ_proxy` + Base L2 Anchor** | ***How do open agents verify identity, price scarce compute, settle micro-payments on L2, and audit every call?*** |
+| **Economic & Audit Overlay (Amortia)** | **`econ_router` + `econ_proxy` + Base L2 Anchor** | ***How do open agents verify identity, price scarce compute, settle micro-payments on L2, and audit every call?*** |
 
-### AgentEcon with MCP vs. A2A
+### Amortia with MCP vs. A2A
 
-AgentEcon is transport-agnostic across both standards:
+Amortia is transport-agnostic across both standards:
 
 - **With MCP (`tools/call`):** `econ_proxy` wraps any stateless or stateful MCP HTTP/JSON-RPC tool server (e.g., GPU RAG search, ClickHouse query API). `econ_router` attaches `X-PAYMENT` headers to JSON-RPC `tools/call` requests, verifies `X-PAYMENT-RESPONSE` receipts, and bills strictly by metered execution units or tokens.
 - **With A2A (`/.well-known/agent.json`, `tasks/send`):** `econ_proxy` enriches the A2A Agent Card with live `"x-econ"` quotes and serves `/.well-known/did.json`. `econ_router` discovers multiple competing specialist agents, filters spoofed DIDs, routes each task to the minimum-disutility specialist, and fails over mid-flight if a specialist congests or degrades.
 
-### AgentEcon and Agent Frameworks
+### Amortia and Agent Frameworks
 
-Because `econ_router` is a lightweight Python HTTP client wrapper and `econ_proxy` is a standalone FastAPI/Docker/Kubernetes sidecar, AgentEcon works identically with **LangGraph**, **CrewAI**, **Google ADK**, **vLLM (`vllm-metal`)**, or custom Python/HTTP clients without locking you into any single framework.
+Because `econ_router` is a lightweight Python HTTP client wrapper and `econ_proxy` is a standalone FastAPI/Docker/Kubernetes sidecar, Amortia works identically with **LangGraph**, **CrewAI**, **Google ADK**, **vLLM (`vllm-metal`)**, or custom Python/HTTP clients without locking you into any single framework.
 
 ---
 
-## The AgentEcon Request Lifecycle
+## The Amortia Request Lifecycle
 
 Every interaction follows **five stages**—with **zero on-chain transactions on the critical request path**:
 
@@ -198,7 +198,7 @@ sequenceDiagram
 
 ## Core Concepts and Components
 
-### Core Actors in AgentEcon Interactions
+### Core Actors in Amortia Interactions
 
 - **User / Principal:** The human operator, organization, or automated treasury service that sets task goals, urgency preference $\alpha_i$, and a hard spend ceiling (`budget_cap_wei`).
 - **Client Agent (Unmodified):** Any MCP client or A2A orchestrator (e.g., Claude, LangGraph, local vLLM agent) generating tool or specialist requests.
@@ -223,7 +223,7 @@ sequenceDiagram
 
 ### Interaction Mechanisms
 
-AgentEcon supports five complementary interaction patterns layered cleanly over HTTP(S) and Base L2:
+Amortia supports five complementary interaction patterns layered cleanly over HTTP(S) and Base L2:
 
 1. **Cold `402` Price Handshake:** First-contact discovery where an unpaid call returns HTTP `402` with live `"x-econ"` terms and settlement domain metadata.
 2. **0-RTT Pre-Signed Warm Path:** Steady-state invocation where `econ_router` attaches a fresh monotonic EIP-712 `X-PAYMENT` voucher directly on the request, adding `< 0.5%` latency overhead on 14B+ LLMs (`r(P) = 21.0 · P^{-1.25}`).
@@ -280,7 +280,7 @@ Every `econ_proxy` exposes two companion discovery endpoints:
 
 ### Vouchers, Receipts, and Audit Ledgers
 
-Just as A2A structures payloads into *Messages*, *Parts*, and *Artifacts*, AgentEcon structures economic accountability into three linked cryptographic records:
+Just as A2A structures payloads into *Messages*, *Parts*, and *Artifacts*, Amortia structures economic accountability into three linked cryptographic records:
 
 - **`CumulativeVoucher` (Client → Provider, `X-PAYMENT`):** Carries `channel_id`, strictly increasing `nonce`, monotonically increasing `cumulative_amount_wei`, per-call ceiling `max_call_cost_wei`, `expiry`, and EIP-712 `signature`.
 - **`PaymentReceipt` (Provider → Client, `X-PAYMENT-RESPONSE`):** Carries `channel_id`, `nonce`, metered `actual_cost_wei` ($\le$ `max_call_cost_wei`), `output_hash` (`SHA-256` of raw HTTP response bytes), `provider`, and EIP-191 `signature`.
@@ -298,14 +298,14 @@ Just as A2A structures payloads into *Messages*, *Parts*, and *Artifacts*, Agent
 
 ## `v0.3.0` Production Hardening (Apache-2.0)
 
-Following the immutable academic freeze (`v1.0.0-thesis` on branch `thesis-v1`), **AgentEcon `v0.3.0`** adds three production runtime capabilities on `main`:
+Following the immutable academic freeze (`v1.0.0-thesis` on branch `thesis-v1`), **Amortia `v0.3.0`** adds three production runtime capabilities on `main`:
 
 1. **Durable SQLite WAL & PostgreSQL Voucher Persistence (`packages/econ_core/storage.py`):** Configure `ECON_STORAGE_URL` (`sqlite:////data/vouchers.db` or `postgresql://...`) so unsettled cumulative vouchers survive container restarts without uint64 overflow (`TEXT`-encoded `uint256` amounts).
 2. **ERC-20 Base `USDC` Settlement Alongside Native ETH (`EscrowBatchSettlement.sol`):** Supports token-bound EIP-712 `TokenCumulativeVoucher`, balance-delta `depositToken`, Pull-Over-Push `settleBatchToken`, and exact $O(1)$ `claimAllTokenRevenue` (`15/15` Foundry tests including 256-run USDC solvency fuzzing).
 3. **One-Command Scaffolding (`econ-proxy init`):** Generates `.env.econ`, `docker-compose.econ.yml` (with persistent `./data` volume), and executable `verify_sidecar.sh`:
    ```bash
    econ-proxy init --target http://host.docker.internal:8000 --network base-sepolia --asset usdc --storage sqlite
-   cd agentecon-sidecar && docker compose -f docker-compose.econ.yml up -d && ./verify_sidecar.sh
+   cd amortia-sidecar && docker compose -f docker-compose.econ.yml up -d && ./verify_sidecar.sh
    ```
 
 ---

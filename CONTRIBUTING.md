@@ -1,6 +1,6 @@
-# Contributing to AgentEcon (`a2a-mcp-econ`)
+# Contributing to Amortia (`a2a-mcp-econ`)
 
-Thank you for your interest in contributing to **AgentEcon**! We welcome bug reports, documentation improvements, adapter blueprints, smart-contract hardening, and core middleware enhancements.
+Thank you for your interest in contributing to **Amortia**! We welcome bug reports, documentation improvements, adapter blueprints, smart-contract hardening, and core middleware enhancements.
 
 > **Branch Policy:** The `thesis-v1` branch and `v1.0.0-thesis` tag are frozen snapshots matching the University of Zurich (UZH) MSc thesis and arXiv preprint. All new feature development and pull requests target **`main`**.
 
