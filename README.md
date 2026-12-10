@@ -1,13 +1,14 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/png/agentecon-wordmark-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="brand/png/agentecon-wordmark-light.png" />
-  <img alt="AgentEcon" src="brand/png/agentecon-wordmark-dark.png" width="460" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/brand/png/agentecon-wordmark-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/brand/png/agentecon-wordmark-light.png" />
+  <img alt="AgentEcon" src="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/brand/png/agentecon-wordmark-dark.png" width="460" />
 </picture>
 
 ### Open-Source W3C DID Identity, Dynamic Congestion Pricing, Cryptographic Receipt Auditing & Layer-2 USDC Batch Settlement for Unmodified MCP & A2A Agents
 
+[![PyPI](https://img.shields.io/pypi/v/agentecon.svg?color=0052FF)](https://pypi.org/project/agentecon/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![CI](https://github.com/JuliusLhamo/agentecon/actions/workflows/ci.yml/badge.svg)](https://github.com/JuliusLhamo/agentecon/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
@@ -21,7 +22,7 @@
 ---
 
 <p align="center">
-  <img src="docs/assets/hero_architecture.png" alt="AgentEcon 3-Layer Architecture" width="96%" />
+  <img src="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/docs/assets/hero_architecture.png" alt="AgentEcon 3-Layer Architecture" width="96%" />
 </p>
 
 ## Why AgentEcon?
@@ -36,17 +37,19 @@ The **Model Context Protocol (MCP)** standardizes how AI agents call tools, and 
 4. **Layer-2 ETH & ERC-20 USDC Batch Settlement (`EscrowBatchSettlement.sol`):** Off-chain cumulative EIP-712 payment vouchers settle asynchronously on Base L2 with `settleBatch()` / `settleBatchToken()` (`1,130×` L2 gas compression — `78.8` L2 gas/call), **$O(1)$ Pull-Over-Push** payouts, and an autonomous **Guarded-DP `econ-settler`** daemon.
 
 <p align="center">
-  <img src="docs/assets/demo_walkthrough.gif" alt="AgentEcon Live Demo Walkthrough" width="92%" />
+  <img src="https://raw.githubusercontent.com/JuliusLhamo/agentecon/main/docs/assets/demo_walkthrough.gif" alt="AgentEcon Live Demo Walkthrough" width="92%" />
 </p>
 
 ---
 
 ## 30-Second Quickstarts
 
-### 1. Install the Python SDK & CLIs
+### 1. Install from PyPI (or Run Zero-Install via `uvx`)
 
 ```bash
-pip install -e ".[observability]"
+pip install agentecon
+# Optional extras:
+pip install "agentecon[observability,postgres]"
 ```
 
 This installs four production CLIs:
@@ -81,8 +84,10 @@ Add `mcp-econ-bridge` to your `claude_desktop_config.json` or `.cursor/mcp.json`
 {
   "mcpServers": {
     "paid-risk-mcp": {
-      "command": "mcp-econ-bridge",
+      "command": "uvx",
       "args": [
+        "--from", "agentecon",
+        "mcp-econ-bridge",
         "--url", "https://mcp.example.com",
         "--private-key", "${ECON_CLIENT_KEY}",
         "--budget-wei", "5000000000000000",

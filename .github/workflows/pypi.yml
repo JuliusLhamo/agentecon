@@ -1,0 +1,100 @@
+name: Publish to PyPI (OIDC Trusted Publisher)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pyproject.toml"
+      - "README.md"
+      - "packages/**"
+      - ".github/workflows/pypi.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target Python package index"
+        required: true
+        default: "pypi"
+        type: choice
+        options:
+          - pypi
+          - testpypi
+
+jobs:
+  build-and-smoke-test:
+    name: Build sdist/wheel & smoke-test fresh install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check --strict dist/*
+          ls -lh dist/
+
+      - name: Smoke-test wheel installation and all 4 CLIs in an isolated venv
+        run: |
+          python -m venv /tmp/wheel-smoke
+          /tmp/wheel-smoke/bin/pip install --upgrade pip
+          /tmp/wheel-smoke/bin/pip install dist/*.whl
+          /tmp/wheel-smoke/bin/python -c "import agentecon, econ_core, econ_proxy, econ_router; print('Imported agentecon', agentecon.__version__)"
+          /tmp/wheel-smoke/bin/econ-proxy --help >/dev/null
+          /tmp/wheel-smoke/bin/econ-settler --help >/dev/null
+          /tmp/wheel-smoke/bin/econ-audit --help >/dev/null
+          /tmp/wheel-smoke/bin/mcp-econ-bridge --help >/dev/null
+          echo "All 4 CLIs and top-level imports verified!"
+
+      - name: Upload built distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: build-and-smoke-test
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/agentecon
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish to TestPyPI via OIDC
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: build-and-smoke-test
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/agentecon
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish to PyPI via OIDC
+        uses: pypa/gh-action-pypi-publish@release/v1

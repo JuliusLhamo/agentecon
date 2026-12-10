@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentecon"
-version = "0.1.0"
+version = "0.1.1"
 description = "Open-source W3C DID identity (did:erc8004), EIP-1559/Virtual-AMM dynamic pricing, cryptographic receipt auditing, and Layer-2 USDC/ETH batch settlement for unmodified MCP servers and A2A agents"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -57,13 +57,14 @@ mcp-econ-bridge = "econ_router.mcp_bridge:main"
 
 [project.urls]
 Homepage = "https://github.com/JuliusLhamo/agentecon"
-Documentation = "https://github.com/JuliusLhamo/agentecon/blob/main/docs/WHAT_IS_AGENTECON.md"
+Documentation = "https://juliuslhamo.github.io/agentecon/"
+"Brand Kit" = "https://juliuslhamo.github.io/agentecon/brand/brand-kit.html"
 Repository = "https://github.com/JuliusLhamo/agentecon"
 Issues = "https://github.com/JuliusLhamo/agentecon/issues"
 
 [tool.setuptools.packages.find]
 where = ["packages"]
-include = ["econ_core*", "econ_proxy*", "econ_router*"]
+include = ["agentecon*", "econ_core*", "econ_proxy*", "econ_router*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -76,7 +77,7 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint.isort]
-known-first-party = ["econ_core", "econ_proxy", "econ_router", "examples"]
+known-first-party = ["agentecon", "econ_core", "econ_proxy", "econ_router", "examples"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["ASYNC220", "ASYNC251"]

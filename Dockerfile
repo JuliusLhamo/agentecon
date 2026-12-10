@@ -42,6 +42,7 @@ RUN uv pip install --system --no-cache \
        "opentelemetry-exporter-otlp-proto-http>=1.28.0"
 
 COPY pyproject.toml README.md LICENSE ./
+COPY packages/agentecon ./packages/agentecon
 COPY packages/econ_core ./packages/econ_core
 COPY packages/econ_proxy ./packages/econ_proxy
 COPY packages/econ_router ./packages/econ_router

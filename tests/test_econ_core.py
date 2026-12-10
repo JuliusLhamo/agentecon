@@ -41,5 +41,13 @@ class TestEconCoreAndRouter(unittest.TestCase):
         )
 
 
+    def test_top_level_agentecon_facade(self) -> None:
+        import agentecon
+
+        self.assertEqual(agentecon.__version__, "0.1.1")
+        self.assertTrue(callable(agentecon.wrap_asgi_app))
+        self.assertTrue(callable(agentecon.verify_audit_ledger))
+
+
 if __name__ == "__main__":
     unittest.main()
