@@ -77,6 +77,6 @@ The **Amortia Prism ("A-Bridge")** combines three exact protocol metaphors into 
 ## 6. Quick Setup Checklist (GitHub, Org & Social Profiles)
 
 1. **GitHub Profile / Future GitHub Org (`github.com/amortia`):** Upload `brand/png/amortia-avatar-dark-1024.png`.
-2. **GitHub Repository Social Preview:** Go to `JuliusLhamo/amortia → Settings → General → Social preview → Edit` and upload `brand/png/amortia-social-card-1280x640.png`.
+2. **GitHub Repository Social Preview:** Go to `amortia/amortia → Settings → General → Social preview → Edit` and upload `brand/png/amortia-social-card-1280x640.png`.
 3. **X / Twitter & LinkedIn:** Use `brand/png/amortia-avatar-dark-1024.png` as avatar and `brand/png/amortia-social-card-1280x640.png` as header/link preview card.
 4. **Venture Kick / Base Grant / UZH Pitch Decks:** Use `brand/png/amortia-wordmark-light.png` on light slides and `brand/png/amortia-wordmark-dark.png` on dark title slides.

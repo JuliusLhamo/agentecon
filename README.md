@@ -1,28 +1,28 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/brand/png/amortia-wordmark-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/brand/png/amortia-wordmark-light.png" />
-  <img alt="Amortia" src="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/brand/png/amortia-wordmark-dark.png" width="460" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/amortia/amortia/main/brand/png/amortia-wordmark-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/amortia/amortia/main/brand/png/amortia-wordmark-light.png" />
+  <img alt="Amortia" src="https://raw.githubusercontent.com/amortia/amortia/main/brand/png/amortia-wordmark-dark.png" width="460" />
 </picture>
 
 ### Open-Source W3C DID Identity, Dynamic Congestion Pricing, Cryptographic Receipt Auditing & Layer-2 USDC Batch Settlement for Unmodified MCP & A2A Agents
 
 [![PyPI](https://img.shields.io/pypi/v/amortia.svg?color=0052FF)](https://pypi.org/project/amortia/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![CI](https://github.com/JuliusLhamo/amortia/actions/workflows/ci.yml/badge.svg)](https://github.com/JuliusLhamo/amortia/actions/workflows/ci.yml)
+[![CI](https://github.com/amortia/amortia/actions/workflows/ci.yml/badge.svg)](https://github.com/amortia/amortia/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
 [![Solidity 0.8.26](https://img.shields.io/badge/solidity-0.8.26-363636.svg?logo=solidity)](contracts/src/EscrowBatchSettlement.sol)
 [![Base L2](https://img.shields.io/badge/Base-L2%20ETH%20%2B%20USDC-0052FF.svg)](contracts/src/EscrowBatchSettlement.sol)
 
-[**Interactive Docs**](https://juliuslhamo.github.io/amortia/) · [**Brand Kit**](https://juliuslhamo.github.io/amortia/brand/brand-kit.html) · [**Architecture Guide**](docs/WHAT_IS_AMORTIA.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Academic Thesis & Benchmarks**](https://github.com/JuliusLhamo/a2a-mcp-econ)
+[**Interactive Docs**](https://amortia.github.io/amortia/) · [**Brand Kit**](https://amortia.github.io/amortia/brand/brand-kit.html) · [**Architecture Guide**](docs/WHAT_IS_AMORTIA.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Academic Thesis & Benchmarks**](https://github.com/JuliusLhamo/a2a-mcp-econ)
 
 </div>
 
 ---
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/docs/assets/hero_architecture.png" alt="Amortia 3-Layer Architecture" width="96%" />
+  <img src="https://raw.githubusercontent.com/amortia/amortia/main/docs/assets/hero_architecture.png" alt="Amortia 3-Layer Architecture" width="96%" />
 </p>
 
 ## Why Amortia?
@@ -37,7 +37,7 @@ The **Model Context Protocol (MCP)** standardizes how AI agents call tools, and 
 4. **Layer-2 ETH & ERC-20 USDC Batch Settlement (`EscrowBatchSettlement.sol`):** Off-chain cumulative EIP-712 payment vouchers settle asynchronously on Base L2 with `settleBatch()` / `settleBatchToken()` (`1,130×` L2 gas compression — `78.8` L2 gas/call), **$O(1)$ Pull-Over-Push** payouts, and an autonomous **Guarded-DP `econ-settler`** daemon.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/JuliusLhamo/amortia/main/docs/assets/demo_walkthrough.gif" alt="Amortia Live Demo Walkthrough" width="92%" />
+  <img src="https://raw.githubusercontent.com/amortia/amortia/main/docs/assets/demo_walkthrough.gif" alt="Amortia Live Demo Walkthrough" width="92%" />
 </p>
 
 ---

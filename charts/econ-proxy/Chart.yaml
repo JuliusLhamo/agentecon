@@ -4,9 +4,9 @@ description: Non-invasive EIP-1559 / Virtual-AMM x402 dynamic pricing & EIP-712 
 type: application
 version: 0.1.2
 appVersion: "0.1.2"
-home: https://github.com/JuliusLhamo/amortia
+home: https://github.com/amortia/amortia
 sources:
-  - https://github.com/JuliusLhamo/amortia
+  - https://github.com/amortia/amortia
 keywords:
   - mcp
   - a2a
