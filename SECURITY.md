@@ -12,7 +12,7 @@
 
 Please **do not** open a public GitHub issue for security vulnerabilities in smart contracts, EIP-712 voucher verification, W3C DID resolution, or receipt auditing.
 
-Instead, report vulnerabilities privately via **GitHub Security Advisories** (`Security` -> `Advisories` -> `Report a vulnerability` on [amortia/amortia](https://github.com/amortia/amortia/security/advisories/new)) or email `julius@amortia.cloud`.
+Instead, report vulnerabilities privately via **GitHub Security Advisories** (`Security` -> `Advisories` -> `Report a vulnerability` on [amortia/amortia](https://github.com/amortia/amortia/security/advisories/new)) or email `julius.landes@amortia.cloud`.
 
 Please include:
 - A clear description of the vulnerability and affected component (`econ_core`, `econ_proxy`, `econ_router`, or `contracts/`).
