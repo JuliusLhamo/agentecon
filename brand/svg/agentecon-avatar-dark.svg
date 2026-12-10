@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none" role="img" aria-label="AgentEcon Dark Avatar">
+  <defs>
+    <radialGradient id="ae-bg-glow" cx="50%" cy="48%" r="56%">
+      <stop offset="0%" stop-color="#132242" />
+      <stop offset="60%" stop-color="#0B1120" />
+      <stop offset="100%" stop-color="#070B16" />
+    </radialGradient>
+    <linearGradient id="ae-frame" x1="104" y1="384" x2="408" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0052FF" />
+      <stop offset="52%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <linearGradient id="ae-bridge" x1="160" y1="292" x2="318" y2="286" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0052FF" />
+      <stop offset="55%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#22D3EE" />
+    </linearGradient>
+    <linearGradient id="ae-emerald" x1="256" y1="226" x2="256" y2="286" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#ae-bg-glow)" />
+  <path d="M180 256 L256 128 L408 384 L344 384 L264 342 L292 327 L345 355 L256 196 L206 271 Z" fill="url(#ae-frame)" />
+  <path d="M154 300 L182 315 L154 355 L219 327 L247 342 L168 384 L104 384 Z" fill="url(#ae-frame)" />
+  <path d="M174 266 L256 308 L304 282 L318 308 L256 340 L160 291 Z" fill="url(#ae-bridge)" />
+  <path d="M256 226 L273 256 L256 286 L239 256 Z" fill="url(#ae-emerald)" />
+</svg>

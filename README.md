@@ -1,6 +1,10 @@
 <div align="center">
 
-# AgentEcon
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/png/agentecon-wordmark-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="brand/png/agentecon-wordmark-light.png" />
+  <img alt="AgentEcon" src="brand/png/agentecon-wordmark-dark.png" width="460" />
+</picture>
 
 ### Open-Source W3C DID Identity, Dynamic Congestion Pricing, Cryptographic Receipt Auditing & Layer-2 USDC Batch Settlement for Unmodified MCP & A2A Agents
 
@@ -10,7 +14,7 @@
 [![Solidity 0.8.26](https://img.shields.io/badge/solidity-0.8.26-363636.svg?logo=solidity)](contracts/src/EscrowBatchSettlement.sol)
 [![Base L2](https://img.shields.io/badge/Base-L2%20ETH%20%2B%20USDC-0052FF.svg)](contracts/src/EscrowBatchSettlement.sol)
 
-[**Interactive Docs**](https://juliuslhamo.github.io/agentecon/) · [**Architecture Guide**](docs/WHAT_IS_AGENTECON.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Observability Stack**](deploy/observability/README.md) · [**Academic Thesis & Benchmarks**](https://github.com/JuliusLhamo/a2a-mcp-econ)
+[**Interactive Docs**](https://juliuslhamo.github.io/agentecon/) · [**Brand Kit**](https://juliuslhamo.github.io/agentecon/brand/brand-kit.html) · [**Architecture Guide**](docs/WHAT_IS_AGENTECON.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Academic Thesis & Benchmarks**](https://github.com/JuliusLhamo/a2a-mcp-econ)
 
 </div>
 

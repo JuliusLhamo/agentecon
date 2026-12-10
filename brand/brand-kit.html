@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentEcon — Brand Kit &amp; Visual Identity</title>
+  <link rel="icon" type="image/png" href="png/favicon-32.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070B16;
+      --surface: #0F172A;
+      --surface-alt: #111C34;
+      --border: #1E293B;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --blue: #0052FF;
+      --cyan: #06B6D4;
+      --sky: #38BDF8;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --red: #EF4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 48px 24px 96px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 20px; padding-bottom: 32px; border-bottom: 1px solid var(--border); margin-bottom: 48px;
+    }
+    .brand-head { display: flex; align-items: center; gap: 16px; }
+    .brand-head img { width: 56px; height: 56px; border-radius: 14px; border: 1px solid #1E3A8A; }
+    h1 { font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.025em; }
+    h1 span { color: var(--sky); }
+    .pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #93C5FD;
+      background: var(--surface-alt); border: 1px solid #1E40AF; padding: 6px 14px; border-radius: 999px;
+    }
+    h2 {
+      font-family: 'Space Grotesk', sans-serif; font-size: 22px; letter-spacing: -0.02em;
+      margin: 48px 0 18px; display: flex; align-items: center; gap: 10px;
+    }
+    h2::before { content: ""; width: 4px; height: 22px; border-radius: 2px; background: linear-gradient(180deg, var(--blue), var(--emerald)); }
+    p.lead { color: var(--muted); max-width: 760px; margin-bottom: 24px; font-size: 15px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 24px; overflow: hidden;
+    }
+    .card-title { font-weight: 600; font-size: 15px; margin-bottom: 6px; }
+    .card-meta { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+
+    .avatar-stage {
+      display: flex; align-items: center; justify-content: center; gap: 28px;
+      padding: 28px 16px; border-radius: 12px; background: #090E1D; border: 1px solid var(--border);
+    }
+    .avatar-stage.light { background: #E2E8F0; }
+    .crop-box { text-align: center; }
+    .crop-box img { display: block; margin: 0 auto 8px; }
+    .crop-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+    .avatar-stage.light .crop-label { color: #334155; }
+    .circle { width: 120px; height: 120px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+    .squircle { width: 120px; height: 120px; border-radius: 26px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+    .favicon-lg { width: 48px; height: 48px; border-radius: 10px; }
+
+    .wordmark-img { width: 100%; height: auto; display: block; border-radius: 12px; }
+    .social-img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--border); }
+
+    .swatch {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; cursor: pointer; transition: transform .15s ease, border-color .15s ease;
+    }
+    .swatch:hover { transform: translateY(-2px); border-color: var(--sky); }
+    .swatch-bar { height: 78px; position: relative; }
+    .swatch-body { padding: 14px 16px; }
+    .swatch-name { font-weight: 600; font-size: 14px; }
+    .swatch-hex { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--sky); margin-top: 2px; }
+    .swatch-role { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .type-row { padding: 18px 0; border-bottom: 1px solid var(--border); }
+    .type-row:last-child { border-bottom: none; }
+    .type-sample-display { font-family: 'Space Grotesk', sans-serif; font-size: 38px; font-weight: 700; letter-spacing: -0.025em; }
+    .type-sample-body { font-family: 'Inter', sans-serif; font-size: 16px; color: #CBD5E1; max-width: 720px; }
+    .type-sample-mono { font-family: 'JetBrains Mono', monospace; font-size: 14px; color: var(--emerald); }
+
+    .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .rule-do { border-left: 4px solid var(--emerald); }
+    .rule-dont { border-left: 4px solid var(--red); }
+    .rule-list { list-style: none; margin-top: 10px; }
+    .rule-list li { font-size: 14px; color: #CBD5E1; margin-bottom: 8px; padding-left: 18px; position: relative; }
+    .rule-do .rule-list li::before { content: "✓"; color: var(--emerald); position: absolute; left: 0; font-weight: 700; }
+    .rule-dont .rule-list li::before { content: "✕"; color: var(--red); position: absolute; left: 0; font-weight: 700; }
+
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; background: #0F172A; color: #F8FAFC;
+      border: 1px solid var(--emerald); padding: 10px 18px; border-radius: 10px;
+      font-family: 'JetBrains Mono', monospace; font-size: 13px; opacity: 0;
+      transform: translateY(10px); transition: all .2s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    a { color: var(--sky); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand-head">
+        <img src="png/agentecon-avatar-dark-512.png" alt="AgentEcon Logo" />
+        <div>
+          <h1>Agent<span>Econ</span> Brand Kit</h1>
+          <div style="color:var(--muted);font-size:14px;">Visual Identity · Logos · Avatars · Social Cards · Tokens</div>
+        </div>
+      </div>
+      <span class="pill">v1.0 · APACHE-2.0 · OPEN PROTOCOL</span>
+    </header>
+
+    <p class="lead">
+      The <strong>AgentEcon Prism</strong> unites three core protocol layers into one geometric emblem:
+      two interlocking chevrons (autonomous MCP/A2A agents), a woven V-bridge (dynamic EIP-1559 pricing &amp; Base L2 USDC batch settlement),
+      and an emerald apex diamond (W3C <code>did:erc8004</code> identity &amp; SHA-256 cryptographic receipts).
+    </p>
+
+    <h2>1. Profile &amp; GitHub Organization Avatars</h2>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Primary Dark Avatar (Recommended Default)</div>
+        <div class="card-meta">png/agentecon-avatar-dark-1024.png · svg/agentecon-avatar-dark.svg</div>
+        <div class="avatar-stage">
+          <div class="crop-box">
+            <img class="squircle" src="png/agentecon-avatar-dark-512.png" alt="GitHub Org Squircle" />
+            <div class="crop-label">GitHub Org</div>
+          </div>
+          <div class="crop-box">
+            <img class="circle" src="png/agentecon-avatar-dark-512.png" alt="X / LinkedIn Circle" />
+            <div class="crop-label">X / LinkedIn</div>
+          </div>
+          <div class="crop-box">
+            <img class="favicon-lg" src="png/apple-touch-icon-180.png" alt="App / Favicon" />
+            <div class="crop-label">Favicon / App</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Clean Light Avatar (Slides, White Docs, Print)</div>
+        <div class="card-meta">png/agentecon-avatar-light-1024.png · svg/agentecon-avatar-light.svg</div>
+        <div class="avatar-stage light">
+          <div class="crop-box">
+            <img class="squircle" src="png/agentecon-avatar-light-512.png" alt="Light Squircle" />
+            <div class="crop-label">Light Org / Badge</div>
+          </div>
+          <div class="crop-box">
+            <img class="circle" src="png/agentecon-avatar-light-512.png" alt="Light Circle" />
+            <div class="crop-label">Light Profile</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>2. Horizontal Wordmark Lockups</h2>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Dark Wordmark Lockup</div>
+        <div class="card-meta">png/agentecon-wordmark-dark.png · svg/agentecon-wordmark-dark.svg</div>
+        <img class="wordmark-img" src="png/agentecon-wordmark-dark.png" alt="AgentEcon Dark Wordmark" />
+      </div>
+      <div class="card">
+        <div class="card-title">Light Wordmark Lockup</div>
+        <div class="card-meta">png/agentecon-wordmark-light.png · svg/agentecon-wordmark-light.svg</div>
+        <img class="wordmark-img" src="png/agentecon-wordmark-light.png" alt="AgentEcon Light Wordmark" />
+      </div>
+    </div>
+
+    <h2>3. GitHub Repository Social Preview &amp; Launch Card (1280×640)</h2>
+    <div class="card">
+      <div class="card-title">Upload directly to GitHub → Settings → Social preview (also X / LinkedIn og:image)</div>
+      <div class="card-meta">png/agentecon-social-card-1280x640.png · svg/agentecon-social-card.svg</div>
+      <img class="social-img" src="png/agentecon-social-card-1280x640.png" alt="AgentEcon Social Preview Card" />
+    </div>
+
+    <h2>4. Color Palette (Click Any Swatch to Copy HEX)</h2>
+    <div class="grid-3" id="swatches"></div>
+
+    <h2>5. Typography</h2>
+    <div class="card">
+      <div class="type-row">
+        <div class="card-meta">DISPLAY &amp; WORDMARK — Space Grotesk Bold (700/800)</div>
+        <div class="type-sample-display">Agent<span style="color:var(--sky)">Econ</span> — Economic Layer for AI Agents</div>
+      </div>
+      <div class="type-row">
+        <div class="card-meta">UI &amp; BODY — Inter Regular / Medium (400/500/600)</div>
+        <div class="type-sample-body">Drop-in W3C DID identity, EIP-1559 dynamic congestion pricing, SHA-256 cryptographic receipt verification, and 1,130× batched Base L2 USDC settlement for unmodified MCP &amp; A2A servers.</div>
+      </div>
+      <div class="type-row">
+        <div class="card-meta">CODE, DIDS &amp; CLI — JetBrains Mono Medium (500/600)</div>
+        <div class="type-sample-mono">did:erc8004:84532:0x502D6EAB...1Cca:1  |  econ-audit verify audit.jsonl → PASS</div>
+      </div>
+    </div>
+
+    <h2>6. Brand Usage Rules</h2>
+    <div class="rules-grid">
+      <div class="card rule-do">
+        <div class="card-title">Do</div>
+        <ul class="rule-list">
+          <li>Write <strong>AgentEcon</strong> as one word with capital A and E.</li>
+          <li>Use <code>agentecon-avatar-dark-1024.png</code> for GitHub Org, X, and LinkedIn profiles.</li>
+          <li>Preserve at least 20% clear space around the prism triangle (built into all avatar files).</li>
+          <li>Use the vector SVGs in <code>brand/svg/</code> for web headers, stickers, and print decks.</li>
+        </ul>
+      </div>
+      <div class="card rule-dont">
+        <div class="card-title">Don't</div>
+        <ul class="rule-list">
+          <li>Don't write "AgentCon", "Agent-Econ", or "agent econ" in headings or logos.</li>
+          <li>Don't stretch, rotate, or add heavy drop shadows / 3D bevels to the monogram.</li>
+          <li>Don't change the emerald verification diamond to red or amber.</li>
+          <li>Don't place the dark logo directly on saturated blue without a dark container.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copied!</div>
+
+  <script>
+    const COLORS = [
+      { name: "Base Electric", hex: "#0052FF", role: "Primary brand, CTAs, Base L2 anchor" },
+      { name: "Ledger Cyan", hex: "#06B6D4", role: "Gradient partner, streaming & metering" },
+      { name: "Signal Sky", hex: "#38BDF8", role: "Dark-mode wordmark accent & metrics" },
+      { name: "Verified Emerald", hex: "#10B981", role: "Verification diamond, econ-audit PASS" },
+      { name: "Obsidian Navy", hex: "#0B1120", role: "Primary dark canvas & light wordmark" },
+      { name: "Slate Surface", hex: "#0F172A", role: "Cards, panels & code blocks" },
+      { name: "Cloud White", hex: "#F8FAFC", role: "Light avatar & documentation canvas" },
+      { name: "Amber Guard", hex: "#F59E0B", role: "Spend cap warning (>85%)" },
+      { name: "Crimson Block", hex: "#EF4444", role: "Circuit breaker & kill-switch active" }
+    ];
+    const grid = document.getElementById("swatches");
+    const toast = document.getElementById("toast");
+    let timer;
+    COLORS.forEach(c => {
+      const el = document.createElement("div");
+      el.className = "swatch";
+      el.innerHTML = `
+        <div class="swatch-bar" style="background:${c.hex};${c.hex==='#F8FAFC'?'border-bottom:1px solid #1E293B':''}"></div>
+        <div class="swatch-body">
+          <div class="swatch-name">${c.name}</div>
+          <div class="swatch-hex">${c.hex}</div>
+          <div class="swatch-role">${c.role}</div>
+        </div>`;
+      el.onclick = () => {
+        navigator.clipboard?.writeText(c.hex);
+        toast.textContent = `Copied ${c.hex} (${c.name})`;
+        toast.classList.add("show");
+        clearTimeout(timer);
+        timer = setTimeout(() => toast.classList.remove("show"), 1600);
+      };
+      grid.appendChild(el);
+    });
+  </script>
+</body>
+</html>

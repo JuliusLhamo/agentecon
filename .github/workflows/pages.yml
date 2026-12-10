@@ -6,6 +6,7 @@ on:
     paths:
       - "docs/agentecon_docs.html"
       - "docs/assets/**"
+      - "brand/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -32,9 +33,11 @@ jobs:
 
       - name: Assemble static site
         run: |
-          mkdir -p _site/docs/assets
+          mkdir -p _site/docs/assets _site/brand
           cp docs/agentecon_docs.html _site/docs/
           cp docs/assets/* _site/docs/assets/
+          cp -r brand/* _site/brand/
+          cp brand/png/favicon.ico _site/favicon.ico
           touch _site/.nojekyll
           cat <<'HTML' > _site/index.html
           <!DOCTYPE html>

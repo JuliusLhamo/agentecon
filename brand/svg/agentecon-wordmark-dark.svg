@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 160" width="760" height="160" fill="none" role="img" aria-label="AgentEcon Dark Wordmark">
+  <defs>
+    <linearGradient id="ae-frame" x1="104" y1="384" x2="408" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0052FF" />
+      <stop offset="52%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <linearGradient id="ae-bridge" x1="160" y1="292" x2="318" y2="286" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0052FF" />
+      <stop offset="55%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#22D3EE" />
+    </linearGradient>
+    <linearGradient id="ae-text-accent" x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+
+  <rect width="760" height="160" rx="20" fill="#0B1120" />
+  <rect x="0.75" y="0.75" width="758.5" height="158.5" rx="19.25" stroke="#1E293B" stroke-width="1.5" />
+
+  <rect x="28" y="24" width="112" height="112" rx="26" fill="#0F182D" stroke="#1E3A8A" stroke-opacity="0.55" stroke-width="1.5" />
+  <g transform="translate(84 82) scale(0.25) translate(-256 -256)">
+    <path d="M180 256 L256 128 L408 384 L344 384 L264 342 L292 327 L345 355 L256 196 L206 271 Z" fill="url(#ae-frame)" />
+    <path d="M154 300 L182 315 L154 355 L219 327 L247 342 L168 384 L104 384 Z" fill="url(#ae-frame)" />
+    <path d="M174 266 L256 308 L304 282 L318 308 L256 340 L160 291 Z" fill="url(#ae-bridge)" />
+    <path d="M256 226 L273 256 L256 286 L239 256 Z" fill="#10B981" />
+  </g>
+
+  <text x="168" y="88" font-family="'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="62" font-weight="700" letter-spacing="-1.6" fill="#F8FAFC">
+    Agent<tspan fill="url(#ae-text-accent)">Econ</tspan>
+  </text>
+  <text x="171" y="122" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="500" letter-spacing="1.6" fill="#94A3B8">
+    IDENTITY · DYNAMIC PRICING · L2 SETTLEMENT
+  </text>
+</svg>
