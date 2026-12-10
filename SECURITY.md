@@ -4,8 +4,7 @@
 
 | Version / Branch | Status |
 | :--- | :--- |
-| `main` (`0.2.x`+) | Actively maintained |
-| `v1.0.0-thesis` (`thesis-v1`) | Frozen academic snapshot (security fixes backported only if critical) |
+| `main` (`0.1.x`+) | Actively maintained |
 
 ---
 
@@ -13,7 +12,7 @@
 
 Please **do not** open a public GitHub issue for security vulnerabilities in smart contracts, EIP-712 voucher verification, W3C DID resolution, or receipt auditing.
 
-Instead, report vulnerabilities privately via **GitHub Security Advisories** (`Security` -> `Advisories` -> `Report a vulnerability` on [JuliusLhamo/a2a-mcp-econ](https://github.com/JuliusLhamo/a2a-mcp-econ/security/advisories/new)).
+Instead, report vulnerabilities privately via **GitHub Security Advisories** (`Security` -> `Advisories` -> `Report a vulnerability` on [amortia/amortia](https://github.com/amortia/amortia/security/advisories/new)) or email `julius@amortia.cloud`.
 
 Please include:
 - A clear description of the vulnerability and affected component (`econ_core`, `econ_proxy`, `econ_router`, or `contracts/`).

@@ -60,9 +60,9 @@ econ-audit = "econ_core.audit:main"
 mcp-econ-bridge = "econ_router.mcp_bridge:main"
 
 [project.urls]
-Homepage = "https://github.com/amortia/amortia"
-Documentation = "https://amortia.github.io/amortia/"
-"Brand Kit" = "https://amortia.github.io/amortia/brand/brand-kit.html"
+Homepage = "https://amortia.cloud"
+Documentation = "https://amortia.cloud/"
+"Brand Kit" = "https://amortia.cloud/brand/brand-kit.html"
 Repository = "https://github.com/amortia/amortia"
 Issues = "https://github.com/amortia/amortia/issues"
 
