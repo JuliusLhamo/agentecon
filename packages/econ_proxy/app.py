@@ -1,0 +1,826 @@
+"""[NEW +2] Provider Dynamic Pricing Sidecar (FastAPI reverse proxy for MCP & A2A)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from collections.abc import AsyncIterator
+from dataclasses import asdict, dataclass
+from typing import Any, Literal
+
+import httpx
+from eth_account import Account
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from web3 import Web3
+
+from econ_core.identity import (
+    BASE_SEPOLIA_ERC8004_REGISTRY,
+    DEFAULT_ANVIL_ERC8004_REGISTRY,
+    build_did_document,
+    format_agent_did,
+)
+from econ_core.pricing import EIP1559Controller, VirtualAMMPool
+from econ_core.schemas import (
+    CumulativeVoucher,
+    MeteredReceipt,
+    SLACommitment,
+    TokenCumulativeVoucher,
+)
+from econ_core.storage import ChannelLedgerRecord, VoucherStore, create_voucher_store
+from econ_core.vouchers import (
+    decode_payment_header,
+    encode_receipt_header,
+    encode_sla_header,
+    recover_token_voucher_signer,
+    recover_voucher_signer,
+    sign_metered_receipt,
+    sign_sla_commitment,
+)
+from econ_proxy.metrics import ProxyMetricsRegistry
+from econ_proxy.telemetry import ProxyTelemetry
+
+ESCROW_SETTLE_ABI = [
+    {
+        "inputs": [
+            {
+                "components": [
+                    {"name": "client", "type": "address"},
+                    {"name": "provider", "type": "address"},
+                    {"name": "channelId", "type": "uint256"},
+                    {"name": "cumulativeAuthorized", "type": "uint256"},
+                    {"name": "maxCallCost", "type": "uint256"},
+                    {"name": "nonce", "type": "uint64"},
+                    {"name": "expiry", "type": "uint64"},
+                ],
+                "name": "vouchers",
+                "type": "tuple[]",
+            },
+            {"name": "actualTotals", "type": "uint256[]"},
+            {"name": "signatures", "type": "bytes[]"},
+        ],
+        "name": "settleBatch",
+        "outputs": [{"name": "totalSettledDelta", "type": "uint256"}],
+        "stateMutability": "nonpayable",
+        "type": "function",
+    },
+    {
+        "inputs": [
+            {
+                "components": [
+                    {"name": "client", "type": "address"},
+                    {"name": "provider", "type": "address"},
+                    {"name": "token", "type": "address"},
+                    {"name": "channelId", "type": "uint256"},
+                    {"name": "cumulativeAuthorized", "type": "uint256"},
+                    {"name": "maxCallCost", "type": "uint256"},
+                    {"name": "nonce", "type": "uint64"},
+                    {"name": "expiry", "type": "uint64"},
+                ],
+                "name": "vouchers",
+                "type": "tuple[]",
+            },
+            {"name": "actualTotals", "type": "uint256[]"},
+            {"name": "signatures", "type": "bytes[]"},
+        ],
+        "name": "settleBatchToken",
+        "outputs": [{"name": "totalSettledDelta", "type": "uint256"}],
+        "stateMutability": "nonpayable",
+        "type": "function",
+    },
+]
+
+
+@dataclass
+class ChannelLedgerEntry:
+    latest_voucher: CumulativeVoucher
+    cumulative_metered_wei: int = 0
+    last_settled_wei: int = 0
+
+
+class EconProxyState:
+    def __init__(
+        self,
+        upstream_url: str,
+        provider_private_key: str,
+        settlement_contract: str,
+        chain_id: int,
+        pricing_mode: Literal["eip1559", "amm"] = "eip1559",
+        initial_unit_price_wei: int = 10**14,  # 0.0001 ETH in local Anvil test units
+        target_utilization: float | None = None,
+        max_capacity: float = 4.0,
+        epoch_calls_window: int = 2,
+        quote_ttl_seconds: int = 300,
+        rpc_url: str | None = None,
+        erc8004_agent_id: int = 1,
+        erc8004_registry: str | None = None,
+        estimated_latency_s: float = 0.05,
+        staked_collateral_wei: int = 10**18,
+        failure_risk: float = 0.01,
+        token_usd_price: float = 1.0,
+        sla_contract: str | None = None,
+        sla_deadline_seconds: int = 5,
+        storage_url: str | None = None,
+        voucher_store: VoucherStore | None = None,
+        settlement_token: str | None = None,
+    ) -> None:
+        self.upstream_url = upstream_url.rstrip("/")
+        self.provider_private_key = provider_private_key
+        self.provider_address = Account.from_key(provider_private_key).address
+        self.settlement_contract = Web3.to_checksum_address(settlement_contract)
+        self.settlement_token = (
+            Web3.to_checksum_address(settlement_token)
+            if settlement_token and settlement_token.lower() not in ("native", "eth", "none")
+            else None
+        )
+        self.chain_id = chain_id
+        self.pricing_mode = pricing_mode
+        self.quote_ttl_seconds = quote_ttl_seconds
+        self.rpc_url = rpc_url
+        self.erc8004_agent_id = erc8004_agent_id
+        default_registry = (
+            BASE_SEPOLIA_ERC8004_REGISTRY if chain_id == 84532 else DEFAULT_ANVIL_ERC8004_REGISTRY
+        )
+        self.erc8004_registry = Web3.to_checksum_address(erc8004_registry or default_registry)
+        self.agent_did = format_agent_did(self.chain_id, self.erc8004_registry, self.erc8004_agent_id)
+        self.estimated_latency_s = estimated_latency_s
+        self.staked_collateral_wei = staked_collateral_wei
+        self.failure_risk = failure_risk
+        self.token_usd_price = token_usd_price
+        self.sla_contract = Web3.to_checksum_address(sla_contract) if sla_contract else None
+        self.sla_deadline_seconds = sla_deadline_seconds
+
+        self.epoch_calls_window = max(1, epoch_calls_window)
+        self.calls_in_current_epoch = 0
+        eff_target = target_utilization if target_utilization is not None else 0.5 * max_capacity
+        self.eip1559 = EIP1559Controller(
+            base_fee=float(initial_unit_price_wei),
+            target_utilization=eff_target,
+            max_capacity=max_capacity,
+            min_fee=float(max(1, initial_unit_price_wei // 100)),
+        )
+        self.amm = VirtualAMMPool(
+            capacity_reserve=max_capacity * 10.0,
+            virtual_usd_reserve=float(initial_unit_price_wei) * max_capacity * 10.0,
+        )
+        self.store: VoucherStore = (
+            voucher_store if voucher_store is not None else create_voucher_store(storage_url)
+        )
+        self.channels: dict[tuple[str, int], ChannelLedgerEntry] = {}
+        self.metrics = ProxyMetricsRegistry()
+        self._hydrate_channels_from_store()
+
+    def _hydrate_channels_from_store(self) -> None:
+        """Reload persisted channel voucher records on process startup."""
+        for rec in self.store.list_all():
+            self.channels[rec.key] = ChannelLedgerEntry(
+                latest_voucher=rec.latest_voucher,
+                cumulative_metered_wei=rec.cumulative_metered_wei,
+                last_settled_wei=rec.last_settled_wei,
+            )
+
+    def save_channel_entry(
+        self, chan_key: tuple[str, int], entry: ChannelLedgerEntry
+    ) -> None:
+        """Update in-memory channel cache and persist durably to the configured VoucherStore."""
+        self.channels[chan_key] = entry
+        self.store.upsert(
+            ChannelLedgerRecord(
+                latest_voucher=entry.latest_voucher,
+                cumulative_metered_wei=entry.cumulative_metered_wei,
+                last_settled_wei=entry.last_settled_wei,
+                token_address=self.settlement_token or "",
+                updated_at=int(time.time()),
+            )
+        )
+
+    def mark_channel_settled(self, chan_key: tuple[str, int], settled_wei: int) -> None:
+        """Advance last_settled_wei in both cache and durable VoucherStore."""
+        entry = self.channels.get(chan_key)
+        if entry is not None:
+            entry.last_settled_wei = max(entry.last_settled_wei, int(settled_wei))
+        self.store.mark_settled(chan_key[0], chan_key[1], int(settled_wei))
+
+    def current_unit_price_wei(self) -> int:
+        if self.pricing_mode == "eip1559":
+            base = self.eip1559.quote_usd(self.token_usd_price)
+        else:
+            base = self.amm.marginal_price * self.token_usd_price
+        return max(1, round(base))
+
+    def build_x_econ_metadata(self) -> dict[str, Any]:
+        now = int(time.time())
+        return {
+            "protocol": "x402-dynamic-v1",
+            "pricing_mode": self.pricing_mode,
+            "provider": self.provider_address,
+            "unit_price_wei": self.current_unit_price_wei(),
+            "min_tip_wei": 0,
+            "utilization": float(self.calls_in_current_epoch),
+            "estimated_latency_s": round(self.estimated_latency_s, 6),
+            "epoch": self.eip1559.epoch,
+            "expires_at": now + self.quote_ttl_seconds,
+            "settlement_contract": self.settlement_contract,
+            "settlement_token": self.settlement_token or "native",
+            "chain_id": self.chain_id,
+            "erc8004_agent_id": self.erc8004_agent_id,
+            "erc8004_registry": self.erc8004_registry,
+            "agent_did": self.agent_did,
+            "staked_collateral_wei": self.staked_collateral_wei,
+            "failure_risk": self.failure_risk,
+            "token_usd_price": self.token_usd_price,
+        }
+
+    def build_402_payload(self, reason: str) -> dict[str, Any]:
+        return {
+            "error": "payment_required",
+            "reason": reason,
+            "x402": self.build_x_econ_metadata(),
+        }
+
+    def record_call_utilization(self, units_used: float, observed_latency_s: float) -> None:
+        # EWMA latency estimate exposed in Agent Card / x402 quotes
+        self.estimated_latency_s = 0.7 * self.estimated_latency_s + 0.3 * observed_latency_s
+        self.calls_in_current_epoch += 1
+        if self.pricing_mode == "amm" and units_used < self.amm.capacity_reserve:
+            self.amm.reserve_capacity(units_used)
+        if self.calls_in_current_epoch >= self.epoch_calls_window:
+            self.eip1559.step_epoch(float(self.calls_in_current_epoch) * 2.0)
+            self.calls_in_current_epoch = 0
+
+
+def _extract_output_tokens(resp_json: dict[str, Any]) -> int:
+    """Extract metered output tokens from MCP (result.meta/usage) or A2A (result.metadata/usage)."""
+    result = resp_json.get("result") or {}
+    for key in ("meta", "metadata", "usage"):
+        block = result.get(key)
+        if isinstance(block, dict) and "output_tokens" in block:
+            return int(block["output_tokens"])
+    return 10
+
+
+def _extract_sse_chunk_tokens(chunk_text: str) -> tuple[int, int | None]:
+    """Return (estimated_tokens_in_chunk, explicit_total_output_tokens_if_reported)."""
+    est = 0
+    explicit_total: int | None = None
+    for raw_line in chunk_text.splitlines():
+        line = raw_line.strip()
+        if not line.startswith("data:"):
+            continue
+        payload = line[5:].strip()
+        if not payload or payload == "[DONE]":
+            continue
+        try:
+            obj = json.loads(payload)
+        except Exception:  # noqa: BLE001
+            est += max(1, len(payload.split()))
+            continue
+        if isinstance(obj, dict):
+            for key in ("usage", "meta", "metadata"):
+                block = obj.get(key)
+                if isinstance(block, dict) and "output_tokens" in block:
+                    explicit_total = int(block["output_tokens"])
+            result = obj.get("result")
+            if isinstance(result, dict):
+                for key in ("usage", "meta", "metadata"):
+                    block = result.get(key)
+                    if isinstance(block, dict) and "output_tokens" in block:
+                        explicit_total = int(block["output_tokens"])
+            text_val = obj.get("delta") or obj.get("text") or obj.get("content")
+            if isinstance(text_val, str) and text_val.strip():
+                est += max(1, len(text_val.split()))
+            else:
+                est += 1
+        else:
+            est += 1
+    return est, explicit_total
+
+
+def create_proxy_app(
+    state: EconProxyState,
+    upstream_transport: httpx.AsyncBaseTransport | None = None,
+    telemetry: ProxyTelemetry | None = None,
+) -> FastAPI:
+    app = FastAPI(title="a2a-mcp-econ Dynamic Pricing Sidecar [NEW +2]")
+    obs = telemetry or ProxyTelemetry()
+    app.state.telemetry = obs
+
+    async def _proxy_paid_jsonrpc(request: Request, upstream_path: str) -> Response:
+        req_t0 = time.perf_counter()
+        body: dict[str, Any] = await request.json()
+        method = str(body.get("method", ""))
+        params = body.get("params") or {}
+        tool_name = str(params.get("name", "")) if upstream_path == "/mcp" else str(params.get("id", ""))
+        parent_ctx = obs.extract_context(request.headers)
+        span_name = "econ_proxy.mcp.tools_call" if upstream_path == "/mcp" else "econ_proxy.a2a.tasks_send"
+        span_type = "TOOL" if upstream_path == "/mcp" else "AGENT"
+
+        def _reject_402(root_span: Any, verify_span: Any, reason: str) -> JSONResponse:
+            state.metrics.record_request(upstream_path, method, 402, "402_rejected")
+            verify_span.set_attribute("econ.x402.result", "402_rejected")
+            verify_span.set_attribute("econ.x402.reason", reason)
+            root_span.set_attribute("http.status_code", 402)
+            root_span.set_attribute("econ.x402.reason", reason)
+            obs.log_event(
+                "x402_quote_issued",
+                path=upstream_path,
+                method=method,
+                tool=tool_name or None,
+                status_code=402,
+                reason=reason,
+                pricing_mode=state.pricing_mode,
+                unit_price_wei=state.current_unit_price_wei(),
+                epoch=state.eip1559.epoch,
+            )
+            return JSONResponse(status_code=402, content=state.build_402_payload(reason))
+
+        with obs.start_span(
+            span_name,
+            context=parent_ctx,
+            attributes={
+                "mlflow.spanType": span_type,
+                "econ.protocol": "x402-dynamic-v1",
+                "econ.path": upstream_path,
+                "econ.method": method,
+                "econ.tool": tool_name or None,
+                "econ.pricing_mode": state.pricing_mode,
+                "econ.chain_id": state.chain_id,
+                "econ.provider": state.provider_address,
+                "econ.agent_did": state.agent_did,
+            },
+        ) as root_span:
+            with obs.start_span("econ_proxy.x402.verify") as verify_span:
+                payment_hdr = request.headers.get("X-PAYMENT")
+                if not payment_hdr:
+                    return _reject_402(root_span, verify_span, "missing X-PAYMENT header")
+
+                try:
+                    voucher = decode_payment_header(payment_hdr)
+                except Exception as exc:  # noqa: BLE001
+                    return _reject_402(root_span, verify_span, f"malformed voucher: {exc}")
+
+                now = int(time.time())
+                if voucher.expiry < now:
+                    return _reject_402(root_span, verify_span, "voucher expired")
+                if Web3.to_checksum_address(voucher.provider) != state.provider_address:
+                    return _reject_402(root_span, verify_span, "provider mismatch")
+
+                if state.settlement_token:
+                    token_voucher = TokenCumulativeVoucher(
+                        client=voucher.client,
+                        provider=voucher.provider,
+                        token=state.settlement_token,
+                        channel_id=voucher.channel_id,
+                        cumulative_authorized=voucher.cumulative_authorized,
+                        max_call_cost=voucher.max_call_cost,
+                        nonce=voucher.nonce,
+                        expiry=voucher.expiry,
+                        signature=voucher.signature,
+                    )
+                    recovered = recover_token_voucher_signer(
+                        token_voucher, state.chain_id, state.settlement_contract
+                    )
+                else:
+                    recovered = recover_voucher_signer(
+                        voucher, state.chain_id, state.settlement_contract
+                    )
+                if Web3.to_checksum_address(recovered) != Web3.to_checksum_address(voucher.client):
+                    return _reject_402(root_span, verify_span, "invalid EIP-712 signature")
+
+                unit_price = state.current_unit_price_wei()
+                if voucher.max_call_cost < unit_price:
+                    return _reject_402(
+                        root_span, verify_span, "max_call_cost below current dynamic unit price"
+                    )
+
+                chan_key = (Web3.to_checksum_address(voucher.client), voucher.channel_id)
+                existing = state.channels.get(chan_key)
+                prev_metered = existing.cumulative_metered_wei if existing else 0
+                if voucher.cumulative_authorized < prev_metered + voucher.max_call_cost:
+                    return _reject_402(root_span, verify_span, "insufficient cumulative authorization")
+
+                verify_span.set_attributes(
+                    {
+                        "econ.x402.result": "ok",
+                        "econ.client": chan_key[0],
+                        "econ.channel_id": voucher.channel_id,
+                        "econ.nonce": voucher.nonce,
+                        "econ.unit_price_wei": unit_price,
+                    }
+                )
+
+            wants_sse = (
+                "text/event-stream" in request.headers.get("accept", "").lower()
+                or method in ("tasks/sendSubscribe", "message/stream")
+            )
+            if wants_sse:
+                async def _stream_metered_sse() -> AsyncIterator[bytes]:
+                    stream_t0 = time.perf_counter()
+                    hasher = hashlib.sha256()
+                    est_tokens = 0
+                    explicit_tokens: int | None = None
+                    status_code = 200
+                    async with (
+                        httpx.AsyncClient(transport=upstream_transport) as stream_client,
+                        stream_client.stream(
+                            "POST",
+                            f"{state.upstream_url}{upstream_path}",
+                            json=body,
+                            headers={"Accept": "text/event-stream"},
+                        ) as upstream_stream,
+                    ):
+                        status_code = upstream_stream.status_code
+                        async for chunk in upstream_stream.aiter_bytes():
+                            if not chunk:
+                                continue
+                            hasher.update(chunk)
+                            c_est, c_exp = _extract_sse_chunk_tokens(
+                                chunk.decode("utf-8", errors="ignore")
+                            )
+                            est_tokens += c_est
+                            if c_exp is not None:
+                                explicit_tokens = c_exp
+                            yield chunk
+
+                    elapsed_stream_s = time.perf_counter() - stream_t0
+                    final_tokens = explicit_tokens if explicit_tokens is not None else max(1, est_tokens)
+                    stream_units = max(1, (final_tokens + 9) // 10)
+                    stream_cost = min(voucher.max_call_cost, unit_price * stream_units)
+                    new_stream_metered = prev_metered + stream_cost
+                    state.save_channel_entry(
+                        chan_key,
+                        ChannelLedgerEntry(
+                            latest_voucher=voucher,
+                            cumulative_metered_wei=new_stream_metered,
+                            last_settled_wei=existing.last_settled_wei if existing else 0,
+                        ),
+                    )
+                    state.record_call_utilization(float(stream_units), elapsed_stream_s)
+
+                    stream_hash = "0x" + hasher.hexdigest()
+                    stream_receipt = sign_metered_receipt(
+                        MeteredReceipt(
+                            request_id=str(body.get("id", "0")),
+                            client=Web3.to_checksum_address(voucher.client),
+                            provider=state.provider_address,
+                            actual_cost=stream_cost,
+                            completed_at=int(time.time()),
+                            output_hash=stream_hash,
+                        ),
+                        state.provider_private_key,
+                    )
+                    trailer = {
+                        **asdict(stream_receipt),
+                        "output_tokens": final_tokens,
+                        "metered_units": stream_units,
+                        "encoded": encode_receipt_header(stream_receipt),
+                    }
+                    state.metrics.record_request(upstream_path, method, status_code, "stream_ok")
+                    state.metrics.record_paid_call(
+                        path=upstream_path,
+                        pricing_mode=state.pricing_mode,
+                        settlement_token=state.settlement_token or "native",
+                        actual_cost_wei=stream_cost,
+                        output_tokens=final_tokens,
+                        overhead_ms=max(0.0, (time.perf_counter() - req_t0 - elapsed_stream_s) * 1000.0),
+                        upstream_ms=elapsed_stream_s * 1000.0,
+                    )
+                    obs.log_event(
+                        "paid_stream_completed",
+                        path=upstream_path,
+                        method=method,
+                        tool=tool_name or None,
+                        status_code=status_code,
+                        pricing_mode=state.pricing_mode,
+                        unit_price_wei=unit_price,
+                        metered_units=stream_units,
+                        output_tokens=final_tokens,
+                        actual_cost_wei=stream_cost,
+                        channel_id=voucher.channel_id,
+                        epoch=state.eip1559.epoch,
+                        stream_ms=round(elapsed_stream_s * 1000.0, 2),
+                    )
+                    yield (
+                        "event: econ-receipt\n"
+                        f"data: {json.dumps(trailer, sort_keys=True, separators=(',', ':'))}\n\n"
+                    ).encode()
+
+                return StreamingResponse(
+                    _stream_metered_sse(),
+                    media_type="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Econ-Streaming": "sse-metered-v1"},
+                )
+
+            # Forward to unmodified upstream MCP or A2A server and measure execution latency
+            with obs.start_span(
+                "econ_proxy.upstream.forward",
+                attributes={"http.url": f"{state.upstream_url}{upstream_path}"},
+            ) as fwd_span:
+                t0 = time.perf_counter()
+                async with httpx.AsyncClient(transport=upstream_transport) as client:
+                    upstream_resp = await client.post(f"{state.upstream_url}{upstream_path}", json=body)
+                elapsed_s = time.perf_counter() - t0
+                resp_json = upstream_resp.json()
+                output_tokens = _extract_output_tokens(resp_json)
+                metered_units = max(1, output_tokens // 10)
+                fwd_span.set_attributes(
+                    {
+                        "http.status_code": upstream_resp.status_code,
+                        "econ.upstream_latency_ms": round(elapsed_s * 1000.0, 3),
+                        "gen_ai.usage.output_tokens": output_tokens,
+                        "econ.metered_units": metered_units,
+                    }
+                )
+
+            # Meter actual execution units and clamp actual_cost <= max_call_cost
+            with obs.start_span("econ_proxy.receipt.sign") as sign_span:
+                actual_cost = min(voucher.max_call_cost, unit_price * metered_units)
+
+                new_metered = prev_metered + actual_cost
+                state.save_channel_entry(
+                    chan_key,
+                    ChannelLedgerEntry(
+                        latest_voucher=voucher,
+                        cumulative_metered_wei=new_metered,
+                        last_settled_wei=existing.last_settled_wei if existing else 0,
+                    ),
+                )
+                state.record_call_utilization(float(metered_units), elapsed_s)
+
+                output_hash = "0x" + hashlib.sha256(
+                    json.dumps(resp_json, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                ).hexdigest()
+                receipt = sign_metered_receipt(
+                    MeteredReceipt(
+                        request_id=str(body.get("id", "0")),
+                        client=Web3.to_checksum_address(voucher.client),
+                        provider=state.provider_address,
+                        actual_cost=actual_cost,
+                        completed_at=int(time.time()),
+                        output_hash=output_hash,
+                    ),
+                    state.provider_private_key,
+                )
+
+                resp_headers = {"X-PAYMENT-RESPONSE": encode_receipt_header(receipt)}
+                sla_signed = False
+                if state.sla_contract is not None:
+                    req_id_bytes32 = "0x" + hashlib.sha256(
+                        f"{voucher.client}:{voucher.channel_id}:{voucher.nonce}:{body.get('id', '0')}".encode()
+                    ).hexdigest()
+                    schema_hash = "0x" + hashlib.sha256(f"schema:{upstream_path}".encode()).hexdigest()
+                    signed_sla = sign_sla_commitment(
+                        SLACommitment(
+                            request_id=req_id_bytes32,
+                            client=Web3.to_checksum_address(voucher.client),
+                            provider=state.provider_address,
+                            agent_id=state.erc8004_agent_id,
+                            deadline_ts=now + state.sla_deadline_seconds,
+                            expected_schema_hash=schema_hash,
+                        ),
+                        provider_private_key=state.provider_private_key,
+                        chain_id=state.chain_id,
+                        verifying_contract=state.sla_contract,
+                    )
+                    resp_headers["X-SLA-COMMITMENT"] = encode_sla_header(signed_sla)
+                    sla_signed = True
+
+                sign_span.set_attributes(
+                    {
+                        "econ.actual_cost_wei": actual_cost,
+                        "econ.cumulative_metered_wei": new_metered,
+                        "econ.sla_signed": sla_signed,
+                    }
+                )
+
+            total_ms = (time.perf_counter() - req_t0) * 1000.0
+            upstream_ms = elapsed_s * 1000.0
+            proxy_overhead_ms = max(0.0, total_ms - upstream_ms)
+            state.metrics.record_request(upstream_path, method, upstream_resp.status_code, "ok")
+            state.metrics.record_paid_call(
+                path=upstream_path,
+                pricing_mode=state.pricing_mode,
+                settlement_token=state.settlement_token or "native",
+                actual_cost_wei=actual_cost,
+                output_tokens=output_tokens,
+                overhead_ms=proxy_overhead_ms,
+                upstream_ms=upstream_ms,
+            )
+            root_span.set_attributes(
+                {
+                    "http.status_code": upstream_resp.status_code,
+                    "gen_ai.usage.output_tokens": output_tokens,
+                    "econ.client": chan_key[0],
+                    "econ.channel_id": voucher.channel_id,
+                    "econ.unit_price_wei": unit_price,
+                    "econ.actual_cost_wei": actual_cost,
+                    "econ.utilization": float(state.calls_in_current_epoch),
+                    "econ.epoch": state.eip1559.epoch,
+                    "econ.upstream_latency_ms": round(upstream_ms, 3),
+                    "econ.proxy_overhead_ms": round(proxy_overhead_ms, 3),
+                }
+            )
+            obs.log_event(
+                "paid_call_completed",
+                path=upstream_path,
+                method=method,
+                tool=tool_name or None,
+                status_code=upstream_resp.status_code,
+                pricing_mode=state.pricing_mode,
+                unit_price_wei=unit_price,
+                metered_units=metered_units,
+                output_tokens=output_tokens,
+                actual_cost_wei=actual_cost,
+                channel_id=voucher.channel_id,
+                epoch=state.eip1559.epoch,
+                upstream_ms=round(upstream_ms, 2),
+                proxy_overhead_ms=round(proxy_overhead_ms, 2),
+            )
+
+            return JSONResponse(
+                status_code=upstream_resp.status_code,
+                content=resp_json,
+                headers=resp_headers,
+            )
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "pricing_mode": state.pricing_mode,
+            "provider": state.provider_address,
+            "agent_did": state.agent_did,
+            "chain_id": state.chain_id,
+            "unit_price_wei": state.current_unit_price_wei(),
+            "storage_backend": state.store.backend_name,
+            "settlement_token": state.settlement_token or "native",
+        }
+
+    @app.get("/metrics")
+    async def prometheus_metrics() -> PlainTextResponse:
+        """Expose Prometheus / OpenMetrics text-format telemetry for Grafana & Alertmanager."""
+        return PlainTextResponse(
+            content=state.metrics.render_prometheus(state),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
+
+    @app.get("/.well-known/did.json")
+    async def well_known_did(request: Request) -> dict[str, Any]:
+        """Expose a W3C DID Core v1.0 document binding the agent's ERC-8004 DID to its EVM key."""
+        base = str(request.base_url).rstrip("/")
+        return build_did_document(
+            did=state.agent_did,
+            owner_address=state.provider_address,
+            service_endpoint=base,
+            agent_card_uri=f"{base}/.well-known/agent.json",
+        )
+
+    @app.get("/econ/status")
+    async def econ_status() -> dict[str, Any]:
+        return {
+            **state.build_x_econ_metadata(),
+            "storage_backend": state.store.backend_name,
+            "active_channels": len(state.channels),
+            "total_metered_wei": sum(c.cumulative_metered_wei for c in state.channels.values()),
+            "total_settled_wei": sum(c.last_settled_wei for c in state.channels.values()),
+        }
+
+    @app.get("/.well-known/agent.json")
+    async def proxy_agent_card() -> Response:
+        """Non-invasively inject live x-econ pricing/trust metadata into an upstream A2A Agent Card."""
+        async with httpx.AsyncClient(transport=upstream_transport) as client:
+            upstream_resp = await client.get(f"{state.upstream_url}/.well-known/agent.json")
+        card = upstream_resp.json()
+        card["x-econ"] = state.build_x_econ_metadata()
+        return JSONResponse(status_code=upstream_resp.status_code, content=card)
+
+    @app.post("/mcp")
+    async def proxy_mcp(request: Request) -> Response:
+        body: dict[str, Any] = await request.json()
+        if body.get("method", "") != "tools/call":
+            async with httpx.AsyncClient(transport=upstream_transport) as client:
+                upstream_resp = await client.post(f"{state.upstream_url}/mcp", json=body)
+            return JSONResponse(status_code=upstream_resp.status_code, content=upstream_resp.json())
+        return await _proxy_paid_jsonrpc(request, "/mcp")
+
+    @app.post("/a2a")
+    async def proxy_a2a(request: Request) -> Response:
+        body: dict[str, Any] = await request.json()
+        if body.get("method", "") not in ("tasks/send", "tasks/sendSubscribe", "message/stream"):
+            async with httpx.AsyncClient(transport=upstream_transport) as client:
+                upstream_resp = await client.post(f"{state.upstream_url}/a2a", json=body)
+            return JSONResponse(status_code=upstream_resp.status_code, content=upstream_resp.json())
+        return await _proxy_paid_jsonrpc(request, "/a2a")
+
+    @app.post("/admin/settle")
+    async def settle_on_chain() -> dict[str, Any]:
+        with obs.start_span(
+            "econ_proxy.admin.settle",
+            attributes={"econ.chain_id": state.chain_id, "econ.provider": state.provider_address},
+        ) as settle_span:
+            if not state.rpc_url:
+                settle_span.set_attribute("econ.settled", False)
+                obs.log_event("admin_settle", settled=False, error="rpc_url not configured")
+                return {"settled": False, "error": "rpc_url not configured"}
+
+            pending = [
+                entry
+                for entry in state.channels.values()
+                if entry.cumulative_metered_wei > entry.last_settled_wei
+            ]
+            if not pending:
+                settle_span.set_attributes({"econ.settled": True, "econ.channels_settled": 0, "econ.delta_wei": 0})
+                obs.log_event("admin_settle", settled=True, channels_settled=0, delta_wei=0)
+                return {"settled": True, "channels_settled": 0, "delta_wei": 0}
+
+            w3 = Web3(Web3.HTTPProvider(state.rpc_url))
+            contract = w3.eth.contract(address=state.settlement_contract, abi=ESCROW_SETTLE_ABI)
+
+            actual_totals = [e.cumulative_metered_wei for e in pending]
+            signatures = [bytes.fromhex(e.latest_voucher.signature.removeprefix("0x")) for e in pending]
+
+            if state.settlement_token:
+                token_voucher_tuples = [
+                    (
+                        Web3.to_checksum_address(e.latest_voucher.client),
+                        Web3.to_checksum_address(e.latest_voucher.provider),
+                        state.settlement_token,
+                        e.latest_voucher.channel_id,
+                        e.latest_voucher.cumulative_authorized,
+                        e.latest_voucher.max_call_cost,
+                        e.latest_voucher.nonce,
+                        e.latest_voucher.expiry,
+                    )
+                    for e in pending
+                ]
+                settle_fn = contract.functions.settleBatchToken(
+                    token_voucher_tuples, actual_totals, signatures
+                )
+            else:
+                voucher_tuples = [
+                    (
+                        Web3.to_checksum_address(e.latest_voucher.client),
+                        Web3.to_checksum_address(e.latest_voucher.provider),
+                        e.latest_voucher.channel_id,
+                        e.latest_voucher.cumulative_authorized,
+                        e.latest_voucher.max_call_cost,
+                        e.latest_voucher.nonce,
+                        e.latest_voucher.expiry,
+                    )
+                    for e in pending
+                ]
+                settle_fn = contract.functions.settleBatch(voucher_tuples, actual_totals, signatures)
+
+            tx = settle_fn.build_transaction(
+                {
+                    "from": state.provider_address,
+                    "nonce": w3.eth.get_transaction_count(state.provider_address),
+                    "gas": 500_000,
+                    "gasPrice": w3.eth.gas_price,
+                    "chainId": state.chain_id,
+                }
+            )
+            signed_tx = w3.eth.account.sign_transaction(tx, private_key=state.provider_private_key)
+            tx_hash = w3.eth.send_raw_transaction(signed_tx.raw_transaction)
+            tx_receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
+            if tx_receipt.status != 1:
+                state.metrics.record_settlement(status="reverted", gas_used=tx_receipt.gasUsed)
+                raise RuntimeError(f"settleBatch reverted: {tx_hash.hex()}")
+
+            state.metrics.record_settlement(status="ok", gas_used=tx_receipt.gasUsed)
+            total_delta = 0
+            for e in pending:
+                total_delta += e.cumulative_metered_wei - e.last_settled_wei
+                chan_key = (
+                    Web3.to_checksum_address(e.latest_voucher.client),
+                    e.latest_voucher.channel_id,
+                )
+                state.mark_channel_settled(chan_key, e.cumulative_metered_wei)
+
+            settle_span.set_attributes(
+                {
+                    "econ.settled": True,
+                    "econ.tx_hash": tx_hash.hex(),
+                    "econ.gas_used": tx_receipt.gasUsed,
+                    "econ.channels_settled": len(pending),
+                    "econ.delta_wei": total_delta,
+                }
+            )
+            obs.log_event(
+                "admin_settle",
+                settled=True,
+                tx_hash=tx_hash.hex(),
+                gas_used=tx_receipt.gasUsed,
+                channels_settled=len(pending),
+                delta_wei=total_delta,
+            )
+            return {
+                "settled": True,
+                "tx_hash": tx_hash.hex(),
+                "gas_used": tx_receipt.gasUsed,
+                "channels_settled": len(pending),
+                "delta_wei": total_delta,
+            }
+
+    return app

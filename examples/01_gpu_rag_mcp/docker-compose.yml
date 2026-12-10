@@ -1,0 +1,46 @@
+# Example 01: Congestion-Priced Local GPU / vLLM RAG MCP Server
+#
+# Run:
+#   docker compose -f examples/01_gpu_rag_mcp/docker-compose.yml up --build
+#   python examples/01_gpu_rag_mcp/client.py
+
+services:
+  rag-mcp:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: examples
+    command: ["uvicorn", "examples.01_gpu_rag_mcp.server:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      SIM_GPU_LATENCY_MS: "25"
+      # Optional: forward RAG synthesis to a live local vLLM / OpenAI-compatible endpoint
+      # LLM_BASE_URL: "http://host.docker.internal:8001/v1"
+      # LLM_MODEL: "mlx-community/Qwen2.5-3B-Instruct-4bit"
+    expose:
+      - "8000"
+    networks:
+      - rag-internal
+
+  econ-proxy:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: runtime
+    ports:
+      - "${ECON_HOST_PORT:-8080}:8080"
+    environment:
+      ECON_TARGET: "http://rag-mcp:8000"
+      ECON_NETWORK: "${ECON_NETWORK:-base-sepolia}"
+      ECON_PRICING: "eip1559"
+      ECON_BASE_FEE_WEI: "100000000000000"
+      ECON_MAX_CAPACITY: "4.0"
+      ECON_EPOCH_CALLS: "4"
+      ECON_PROVIDER_KEY: "${ECON_PROVIDER_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
+    depends_on:
+      - rag-mcp
+    networks:
+      - rag-internal
+
+networks:
+  rag-internal:
+    driver: bridge

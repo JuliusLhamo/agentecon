@@ -1,0 +1,115 @@
+{
+  "uid": "agentecon-proxy-overview",
+  "title": "AgentEcon (econ-proxy) — Dynamic Pricing, Latency & Base L2 Settlement",
+  "tags": ["agentecon", "mcp", "a2a", "x402", "base-l2"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Live Unit Price (base units)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "agentecon_proxy_unit_price_wei", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Active Payment Channels",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "agentecon_proxy_active_channels", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Unsettled Balance (base units)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "agentecon_proxy_unsettled_wei", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "p95 Proxy Overhead (ms)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(agentecon_proxy_overhead_ms_bucket[5m])) by (le))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Dynamic EIP-1559 / Virtual-AMM Unit Price & Epoch Utilization",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "agentecon_proxy_unit_price_wei", "legendFormat": "unit_price ({{pricing_mode}})", "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "agentecon_proxy_utilization", "legendFormat": "epoch_utilization", "refId": "B" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Request Rate by Outcome (200 Paid vs. 402 Challenge)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (status_code, result) (rate(agentecon_proxy_requests_total[1m]))",
+          "legendFormat": "{{status_code}} ({{result}})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Proxy Overhead vs. Upstream LLM Latency (p50 & p95 ms)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.50, sum(rate(agentecon_proxy_overhead_ms_bucket[5m])) by (le))",
+          "legendFormat": "proxy overhead p50",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(agentecon_proxy_overhead_ms_bucket[5m])) by (le))",
+          "legendFormat": "proxy overhead p95",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(agentecon_proxy_upstream_latency_ms_bucket[5m])) by (le))",
+          "legendFormat": "upstream execution p95",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Cumulative Metered vs. Settled Balance & Output Tokens",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "agentecon_proxy_total_metered_wei", "legendFormat": "metered_wei", "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "agentecon_proxy_total_settled_wei", "legendFormat": "settled_wei", "refId": "B" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(agentecon_proxy_output_tokens_total[1m])", "legendFormat": "tokens/s", "refId": "C" }
+      ]
+    }
+  ]
+}

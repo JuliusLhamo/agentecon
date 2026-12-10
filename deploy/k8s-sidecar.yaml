@@ -1,0 +1,113 @@
+# Kubernetes Sidecar Deployment Pattern for `econ-proxy`
+#
+# Both containers share Pod localhost networking:
+#   External Traffic -> Service (:8080) -> econ-proxy (:8080) -> localhost:8000 (your MCP/A2A app)
+#
+# Create the provider signing key secret first:
+#   kubectl create secret generic econ-proxy-secret \
+#     --from-literal=provider-key="0x<YOUR_PROVIDER_PRIVATE_KEY>"
+#
+# Then apply this manifest:
+#   kubectl apply -f deploy/k8s-sidecar.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-agent-with-econ-proxy
+  labels:
+    app: mcp-agent
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-agent
+  template:
+    metadata:
+      labels:
+        app: mcp-agent
+    spec:
+      containers:
+        # 1. Unmodified MCP server or A2A agent (bound to pod-local :8000 only)
+        - name: your-agent
+          image: ghcr.io/your-org/your-mcp-or-a2a-server:latest
+          ports:
+            - name: internal-agent
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+
+        # 2. Non-invasive `econ-proxy` sidecar (sole container exposed by Service)
+        - name: econ-proxy
+          image: ghcr.io/juliuslhamo/econ-proxy:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http-econ
+              containerPort: 8080
+          env:
+            - name: ECON_TARGET
+              value: "http://127.0.0.1:8000"
+            - name: ECON_NETWORK
+              value: "base-sepolia"
+            - name: ECON_PRICING
+              value: "eip1559"
+            - name: ECON_BASE_FEE_WEI
+              value: "100000000000000"
+            - name: ECON_MAX_CAPACITY
+              value: "8.0"
+            - name: ECON_EPOCH_CALLS
+              value: "4"
+            - name: ECON_AGENT_ID
+              value: "1"
+            - name: ECON_PROVIDER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: econ-proxy-secret
+                  key: provider-key
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http-econ
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http-econ
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 2
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-agent-econ
+  labels:
+    app: mcp-agent
+spec:
+  type: ClusterIP
+  selector:
+    app: mcp-agent
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http-econ

@@ -1,0 +1,40 @@
+{{- if .Values.settlementCronJob.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "econ-proxy.fullname" . }}-settle
+  labels:
+    {{- include "econ-proxy.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.settlementCronJob.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.settlementCronJob.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.settlementCronJob.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "econ-proxy.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: batch-settler
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+          containers:
+            - name: batch-settler
+              image: "{{ .Values.settlementCronJob.image.repository }}:{{ .Values.settlementCronJob.image.tag }}"
+              imagePullPolicy: {{ .Values.settlementCronJob.image.pullPolicy }}
+              args:
+                - "-sf"
+                - "-X"
+                - "POST"
+                - "http://{{ include "econ-proxy.fullname" . }}:{{ .Values.service.port }}/admin/settle"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+{{- end }}

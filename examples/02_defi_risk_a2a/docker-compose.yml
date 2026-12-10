@@ -1,0 +1,80 @@
+# Example 02: Multi-Provider DeFi Risk-Audit A2A Marketplace (Failover + SLA Headers)
+#
+# Run:
+#   docker compose -f examples/02_defi_risk_a2a/docker-compose.yml up --build
+#   python examples/02_defi_risk_a2a/client.py
+
+services:
+  fast-auditor:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: examples
+    command: ["uvicorn", "examples.02_defi_risk_a2a.server:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      AGENT_TIER: "fast"
+      AGENT_LATENCY_MS: "15"
+    expose:
+      - "8000"
+    networks:
+      - a2a-internal
+
+  economy-auditor:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: examples
+    command: ["uvicorn", "examples.02_defi_risk_a2a.server:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      AGENT_TIER: "economy"
+      AGENT_LATENCY_MS: "180"
+    expose:
+      - "8001"
+    networks:
+      - a2a-internal
+
+  econ-fast:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: runtime
+    ports:
+      - "${ECON_FAST_PORT:-8080}:8080"
+    environment:
+      ECON_TARGET: "http://fast-auditor:8000"
+      ECON_NETWORK: "${ECON_NETWORK:-base-sepolia}"
+      ECON_PRICING: "eip1559"
+      ECON_BASE_FEE_WEI: "250000000000000"
+      ECON_MAX_CAPACITY: "4.0"
+      ECON_EPOCH_CALLS: "2"
+      ECON_AGENT_ID: "1"
+      ECON_PROVIDER_KEY: "${FAST_PROVIDER_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
+    depends_on:
+      - fast-auditor
+    networks:
+      - a2a-internal
+
+  econ-economy:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: runtime
+    ports:
+      - "${ECON_ECONOMY_PORT:-8081}:8080"
+    environment:
+      ECON_TARGET: "http://economy-auditor:8001"
+      ECON_NETWORK: "${ECON_NETWORK:-base-sepolia}"
+      ECON_PRICING: "amm"
+      ECON_BASE_FEE_WEI: "80000000000000"
+      ECON_MAX_CAPACITY: "8.0"
+      ECON_EPOCH_CALLS: "4"
+      ECON_AGENT_ID: "2"
+      ECON_PROVIDER_KEY: "${ECONOMY_PROVIDER_KEY:-0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a}"
+    depends_on:
+      - economy-auditor
+    networks:
+      - a2a-internal
+
+networks:
+  a2a-internal:
+    driver: bridge

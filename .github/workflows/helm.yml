@@ -1,0 +1,70 @@
+name: Helm Lint & OCI Publish (econ-proxy)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "charts/**"
+      - ".github/workflows/helm.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "charts/**"
+      - ".github/workflows/helm.yml"
+  workflow_dispatch:
+
+jobs:
+  lint-and-template:
+    name: Lint & Render Helm Chart Profiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: "v3.16.4"
+
+      - name: Strict Helm lint across all value profiles
+        run: |
+          helm lint --strict charts/econ-proxy
+          helm lint --strict charts/econ-proxy -f charts/econ-proxy/values-base-sepolia.yaml
+          helm lint --strict charts/econ-proxy -f charts/econ-proxy/values-enterprise-firewall.yaml
+
+      - name: Render and verify YAML output for all profiles
+        run: |
+          helm template gateway charts/econ-proxy > /tmp/gateway.yaml
+          helm template sidecar charts/econ-proxy -f charts/econ-proxy/values-base-sepolia.yaml --set ingress.enabled=true > /tmp/sidecar.yaml
+          helm template corp charts/econ-proxy -f charts/econ-proxy/values-enterprise-firewall.yaml > /tmp/corp.yaml
+          python3 -c '
+          import pathlib, yaml
+          for name in ("/tmp/gateway.yaml", "/tmp/sidecar.yaml", "/tmp/corp.yaml"):
+              docs = [d for d in yaml.safe_load_all(pathlib.Path(name).read_text()) if d]
+              assert docs, f"No K8s resources rendered for {name}"
+              kinds = [d["kind"] for d in docs]
+              print(f"Verified {name}: {kinds}")
+          '
+
+  publish-oci:
+    name: Package & Push Helm Chart to GHCR (OCI)
+    needs: lint-and-template
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: "v3.16.4"
+
+      - name: Package and push chart to GHCR OCI registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "$GITHUB_TOKEN" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm package charts/econ-proxy -d /tmp/charts
+          helm push /tmp/charts/econ-proxy-*.tgz "oci://ghcr.io/${OWNER_LOWER}/charts"

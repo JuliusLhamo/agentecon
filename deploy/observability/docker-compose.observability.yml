@@ -1,0 +1,35 @@
+# Drop-in Prometheus + Auto-Provisioned Grafana observability stack for econ-proxy (:8080)
+# Usage:
+#   docker compose -f deploy/observability/docker-compose.observability.yml up -d --force-recreate
+#   Prometheus: http://localhost:9090
+#   Grafana:    http://localhost:3000/d/agentecon-proxy-overview  (auto-provisioned, anonymous viewer enabled)
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus-alerts.yml:/etc/prometheus/prometheus-alerts.yml:ro
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana-oss:11.5.2
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/agentecon-proxy.json
+    volumes:
+      - ./provisioning/datasources/prometheus.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./provisioning/dashboards/agentecon.yml:/etc/grafana/provisioning/dashboards/agentecon.yml:ro
+      - ./grafana-dashboard.json:/var/lib/grafana/dashboards/agentecon-proxy.json:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped

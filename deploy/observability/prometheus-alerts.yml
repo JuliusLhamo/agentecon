@@ -1,0 +1,38 @@
+groups:
+  - name: agentecon-proxy-alerts
+    rules:
+      - alert: AgentEconHighProxyOverheadP95
+        expr: histogram_quantile(0.95, sum(rate(agentecon_proxy_overhead_ms_bucket[5m])) by (le)) > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "econ-proxy p95 middleware overhead exceeds 100 ms"
+          description: "Observed p95 sidecar overhead is {{ $value | printf \"%.1f\" }} ms over the last 5m."
+
+      - alert: AgentEconFrequent402Rejections
+        expr: sum(rate(agentecon_proxy_requests_total{status_code="402"}[5m])) / clamp_min(sum(rate(agentecon_proxy_requests_total[5m])), 0.001) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP 402 rejection ratio on econ-proxy"
+          description: "Over 50% of calls are returning HTTP 402 (stale client quotes, exhausted budgets, or retry storm)."
+
+      - alert: AgentEconUnsettledBalanceHigh
+        expr: agentecon_proxy_unsettled_wei > 500000000000000000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unsettled cumulative voucher balance > 0.5 ETH equivalent"
+          description: "Trigger econ-settler or POST /admin/settle to flush accumulated Base L2 channels."
+
+      - alert: AgentEconSettlementRevert
+        expr: increase(agentecon_proxy_settlements_total{status="reverted"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Base L2 settleBatch transaction reverted"
+          description: "One or more settleBatch() transactions reverted in the last 15m. Check RPC gas and escrow solvency."

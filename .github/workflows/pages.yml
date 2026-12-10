@@ -1,0 +1,66 @@
+name: Deploy AgentEcon Docs to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "docs/agentecon_docs.html"
+      - "docs/assets/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Assemble static site
+        run: |
+          mkdir -p _site/docs/assets
+          cp docs/agentecon_docs.html _site/docs/
+          cp docs/assets/* _site/docs/assets/
+          touch _site/.nojekyll
+          cat <<'HTML' > _site/index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8" />
+            <meta http-equiv="refresh" content="0; url=docs/agentecon_docs.html" />
+            <title>AgentEcon Documentation</title>
+          </head>
+          <body>
+            <p>Redirecting to <a href="docs/agentecon_docs.html">AgentEcon Documentation</a>...</p>
+          </body>
+          </html>
+          HTML
+          chmod -R a+rX _site
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

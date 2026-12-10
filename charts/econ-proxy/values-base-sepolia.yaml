@@ -1,0 +1,42 @@
+# Production preset: Base Sepolia Pod Sidecar + Scheduled L2 Batch Settlement + HPA
+#
+# Usage:
+#   kubectl create secret generic econ-proxy-secret \
+#     --from-literal=provider-key="0x<YOUR_FUNDED_PROVIDER_PRIVATE_KEY>"
+#
+#   helm upgrade --install my-mcp-econ charts/econ-proxy \
+#     -f charts/econ-proxy/values-base-sepolia.yaml \
+#     --set upstreamSidecar.image.repository=ghcr.io/your-org/your-mcp-server \
+#     --set upstreamSidecar.image.tag=v1.0.0
+
+replicaCount: 2
+
+econ:
+  network: "base-sepolia"
+  pricing: "eip1559"
+  baseFeeWei: "100000000000000"
+  maxCapacity: "8.0"
+  epochCalls: "4"
+  agentId: "1"
+
+secret:
+  existingSecret: "econ-proxy-secret"
+  existingSecretKey: "provider-key"
+
+upstreamSidecar:
+  enabled: true
+  port: 8000
+
+settlementCronJob:
+  enabled: true
+  schedule: "*/15 * * * *"
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
