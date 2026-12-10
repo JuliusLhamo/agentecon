@@ -7,9 +7,9 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/juliuslhamo/econ-proxy
+  repository: ghcr.io/juliuslhamo/agentecon/econ-proxy
   pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion ("0.2.0").
+  # Overrides the image tag whose default is the chart appVersion ("0.1.0").
   tag: ""
 
 # Required only while ghcr.io/juliuslhamo/econ-proxy is private:
