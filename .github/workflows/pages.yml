@@ -45,7 +45,14 @@ jobs:
           <head>
             <meta charset="UTF-8" />
             <meta http-equiv="refresh" content="0; url=docs/amortia_docs.html" />
-            <title>Amortia Documentation</title>
+            <title>Amortia — Economic &amp; Audit Layer for Autonomous AI Agents</title>
+            <link rel="icon" type="image/png" href="brand/png/favicon-32.png" />
+            <meta property="og:title" content="Amortia — The Economic &amp; Audit Layer for Autonomous AI Agents" />
+            <meta property="og:description" content="Zero upstream code changes · W3C did:erc8004 · EIP-1559 dynamic pricing · 1,130x Base L2 USDC batch settlement." />
+            <meta property="og:image" content="https://amortia.cloud/brand/png/amortia-social-card-1280x640.png" />
+            <meta property="og:url" content="https://amortia.cloud/" />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:image" content="https://amortia.cloud/brand/png/amortia-social-card-1280x640.png" />
           </head>
           <body>
             <p>Redirecting to <a href="docs/amortia_docs.html">Amortia Documentation</a>...</p>

@@ -151,7 +151,7 @@ cd contracts && forge test -vv
 
 ## Research & Citation
 
-Amortia originated from an MSc thesis in Artificial Intelligence at the **University of Zurich (BDLT Group)**. For the complete 73-page thesis, 11-page arXiv preprint, 1,000-agent simulator, and 57,600-block Base Mainnet L2 empirical benchmarks, see the frozen academic research repository: [**`JuliusLhamo/a2a-mcp-econ`**](https://github.com/JuliusLhamo/a2a-mcp-econ) (tag `v1.0.0-thesis`).
+Amortia originated from an MSc thesis in Artificial Intelligence at the **University of Zurich (BDLT Group)**. For the complete thesis, 1,000-agent simulator, and 57,600-block Base Mainnet L2 empirical benchmarks, see the frozen academic research repository: [**`JuliusLhamo/a2a-mcp-econ`**](https://github.com/JuliusLhamo/a2a-mcp-econ) (tag `v1.0.0-thesis`).
 
 ## License
 
