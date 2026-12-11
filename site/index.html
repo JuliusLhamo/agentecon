@@ -77,11 +77,12 @@
       display: flex; align-items: center; justify-content: space-between; gap: 20px;
     }
     .brand {
-      display: flex; align-items: center; gap: 11px;
+      display: flex; align-items: center; gap: 10px;
       font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.02em;
     }
-    .brand img { width: 34px; height: 34px; border-radius: 9px; border: 1px solid rgba(56, 189, 248, 0.28); }
-    .brand span { color: var(--sky); }
+    .brand img { width: 32px; height: 32px; display: block; filter: drop-shadow(0 0 10px rgba(0, 82, 255, 0.35)); }
+    .brand-word { display: inline-flex; align-items: baseline; }
+    .brand-word .accent { color: var(--sky); }
     .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 500; color: var(--muted); }
     .nav-links a:hover { color: var(--text); }
     .nav-cta { display: flex; align-items: center; gap: 10px; }
@@ -316,8 +317,8 @@
   <div class="nav-wrap">
     <nav class="nav" aria-label="Primary navigation">
       <a class="brand" href="/">
-        <img src="brand/png/amortia-avatar-dark-512.png" alt="Amortia Prism Logo" />
-        Amort<span>ia</span>
+        <img src="brand/svg/amortia-mark.svg" alt="Amortia Prism Logo" />
+        <span class="brand-word">Amort<span class="accent">ia</span></span>
       </a>
       <div class="nav-links">
         <a href="#platform">Platform</a>
@@ -583,8 +584,8 @@
       <div class="foot-top">
         <div>
           <a class="brand" href="/" style="margin-bottom:8px;">
-            <img src="brand/png/amortia-avatar-dark-512.png" alt="Amortia" />
-            Amort<span>ia</span>
+            <img src="brand/svg/amortia-mark.svg" alt="Amortia" />
+            <span class="brand-word">Amort<span class="accent">ia</span></span>
           </a>
           <div style="font-size:13.5px;color:var(--muted);max-width:360px;">
             Verifiable identity, dynamic congestion pricing, cryptographic receipt auditing, and Layer-2 settlement for MCP &amp; A2A agents.
