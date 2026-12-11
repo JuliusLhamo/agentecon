@@ -26,6 +26,8 @@ The **Amortia Prism ("A-Bridge")** combines three exact protocol metaphors into 
 | `amortia-wordmark-dark.png` | `1520×320` | Dark-mode README header, dark decks, dark docs banners |
 | `amortia-wordmark-light.png` | `1520×320` | Light-mode README header, Venture Kick / Base Grant PDFs, invoices |
 | `amortia-social-card-1280x640.png` | `1280×640` | **GitHub Repository Social Preview** (`Settings → General → Social preview`), OpenGraph `og:image`, X/LinkedIn launch posts |
+| `amortia-linkedin-company-banner-2256x382.png` | `2256×382` | **LinkedIn Company Page Cover Banner** (`1128×191 @2x`, built-in left avatar safe-zone) |
+| `amortia-x-header-1500x500.png` | `1500×500` | **X / Twitter Profile Header** (`3:1`) & personal LinkedIn cover |
 | `apple-touch-icon-180.png` | `180×180` | iOS / Safari bookmark icon |
 | `favicon-32.png` / `favicon.ico` | `32×32` / multi-size | Browser tab favicons for docs portal & `amortia-cloud` |
 
