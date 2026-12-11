@@ -337,7 +337,7 @@ def run_init(argv: Sequence[str]) -> list[Path]:
     compose_content = (
         "services:\n"
         "  econ-proxy:\n"
-        "    image: ghcr.io/juliuslhamo/econ-proxy:latest\n"
+        "    image: ghcr.io/amortia/amortia/econ-proxy:latest\n"
         "    env_file:\n"
         "      - .env.econ\n"
         "    ports:\n"

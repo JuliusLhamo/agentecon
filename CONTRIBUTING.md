@@ -9,7 +9,7 @@ Thank you for your interest in contributing to **Amortia**! We welcome bug repor
 ## Development Setup
 
 ```bash
-git clone https://github.com/JuliusLhamo/a2a-mcp-econ.git
+git clone https://github.com/amortia/amortia.git
 cd a2a-mcp-econ
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev,observability,analysis]"

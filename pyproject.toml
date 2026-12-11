@@ -61,7 +61,7 @@ mcp-econ-bridge = "econ_router.mcp_bridge:main"
 
 [project.urls]
 Homepage = "https://amortia.cloud"
-Documentation = "https://amortia.cloud/"
+Documentation = "https://amortia.cloud/docs/"
 "Brand Kit" = "https://amortia.cloud/brand/brand-kit.html"
 Repository = "https://github.com/amortia/amortia"
 Issues = "https://github.com/amortia/amortia/issues"

@@ -5,8 +5,8 @@ on:
     branches: ["main"]
     paths:
       - "site/**"
-      - "docs/amortia_docs.html"
-      - "docs/assets/**"
+      - "docs/**"
+      - "mkdocs.yml"
       - "brand/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -27,22 +27,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install MkDocs Material
+        run: pip install --no-cache-dir "mkdocs-material>=9.6,<10"
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
-      - name: Assemble static site
+      - name: Assemble static site and build MkDocs Material docs
         run: |
-          mkdir -p _site/docs/assets _site/brand
+          mkdir -p _site/brand
           cp -r site/* _site/
-          cp docs/amortia_docs.html _site/docs/
-          cp docs/assets/* _site/docs/assets/
           cp -r brand/* _site/brand/
           cp brand/png/favicon.ico _site/favicon.ico
+          mkdocs build --strict -d _site/docs
           touch _site/.nojekyll
           chmod -R a+rX _site
-          ls -la _site
+          ls -la _site _site/docs _site/docs/demos
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

@@ -1,6 +1,6 @@
 # `econ-proxy` Helm Chart
 
-Production Kubernetes chart for **`ghcr.io/juliuslhamo/econ-proxy`**, supporting two deployment topologies:
+Production Kubernetes chart for **`ghcr.io/amortia/amortia/econ-proxy`**, supporting two deployment topologies:
 
 1. **Standalone Reverse-Proxy Gateway (default):** Points `econ-proxy` at an existing internal MCP/A2A Kubernetes `Service` (`econ.target`). Zero changes to your existing Deployment.
 2. **Co-Located Pod Sidecar (`upstreamSidecar.enabled=true`):** Runs your unmodified MCP/A2A container and `econ-proxy` inside the same Pod over `http://127.0.0.1:<port>`, ensuring the upstream container is never exposed outside the Pod.
@@ -55,7 +55,7 @@ helm upgrade --install my-mcp-econ charts/econ-proxy \
 
 Once a release tag (`v*`) is pushed and the package is public:
 ```bash
-helm upgrade --install my-mcp-econ oci://ghcr.io/juliuslhamo/charts/econ-proxy --version 0.2.0
+helm upgrade --install my-mcp-econ oci://ghcr.io/amortia/amortia/charts/econ-proxy --version 0.1.2
 ```
 
 ---
@@ -64,7 +64,7 @@ helm upgrade --install my-mcp-econ oci://ghcr.io/juliuslhamo/charts/econ-proxy -
 
 | Parameter | Default | Description |
 | :--- | :--- | :--- |
-| `image.repository` / `image.tag` | `ghcr.io/juliuslhamo/econ-proxy` / `0.2.0` | Sidecar container image (includes `/.well-known/did.json` & `agent_did`) |
+| `image.repository` / `image.tag` | `ghcr.io/amortia/amortia/econ-proxy` / `0.1.2` | Sidecar container image (includes `/.well-known/did.json` & `agent_did`) |
 | `econ.target` | `http://my-mcp-server:8000` | Upstream MCP/A2A URL (auto-overridden to `127.0.0.1` when `upstreamSidecar.enabled=true`) |
 | `econ.network` | `base-sepolia` | Network preset (`base-sepolia` or `anvil`) |
 | `econ.pricing` | `eip1559` | Dynamic pricing engine (`eip1559` or `amm`) |

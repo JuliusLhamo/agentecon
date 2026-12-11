@@ -314,7 +314,7 @@ Following the immutable academic freeze (`v1.0.0-thesis` on branch `thesis-v1`),
 
 Pick the path that fits you:
 
-- **Visual Overview (30 seconds):** Open the interactive [Contribution & Source Reference Map](https://juliuslhamo.github.io/a2a-mcp-econ/thesis/contribution_map.html) to click every step between Client, MCP/A2A, Server, and Base L2 and jump straight to papers and code.
-- **Wire-Level Walkthrough (3 minutes):** Open the 8-step [Interactive Middleware Walkthrough](https://juliuslhamo.github.io/a2a-mcp-econ/thesis/interactive_middleware_walkthrough.html) to inspect live HTTP `402`, EIP-712, receipt, and `settleBatch()` payloads.
+- **Visual Overview (30 seconds):** Open the interactive [Architecture & Source Reference Map](https://amortia.cloud/docs/demos/contribution-map.html) to click every step between Client, MCP/A2A, Server, and Base L2 and jump straight to papers and code.
+- **Wire-Level Walkthrough (3 minutes):** Open the 8-step [Interactive Middleware Walkthrough](https://amortia.cloud/docs/demos/wire-walkthrough.html) to inspect live HTTP `402`, EIP-712, receipt, and `settleBatch()` payloads.
 - **Hands-On Quickstart:** Scaffold a sidecar with `econ-proxy init`, run the live Docker Compose A2A multi-provider demo in [`examples/02_defi_risk_a2a/`](../examples/02_defi_risk_a2a/README.md), or deploy on Kubernetes using [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
 - **Security & Base Mainnet Readiness:** Review [`contracts/SECURITY_AUDIT_CHECKLIST.md`](../contracts/SECURITY_AUDIT_CHECKLIST.md) for Slither dispositions, 1,000-run Foundry fuzz invariants, and the Base Mainnet USDC deployment runbook.

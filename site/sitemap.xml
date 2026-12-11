@@ -6,9 +6,49 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://amortia.cloud/docs/amortia_docs.html</loc>
+    <loc>https://amortia.cloud/docs/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://amortia.cloud/docs/getting-started/quickstart/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://amortia.cloud/docs/architecture/overview/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://amortia.cloud/docs/architecture/request-lifecycle/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://amortia.cloud/docs/deployment/docker/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://amortia.cloud/docs/deployment/kubernetes/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://amortia.cloud/docs/demos/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://amortia.cloud/docs/demos/contribution-map.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://amortia.cloud/docs/demos/wire-walkthrough.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://amortia.cloud/brand/brand-kit.html</loc>

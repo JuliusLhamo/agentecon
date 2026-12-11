@@ -12,7 +12,7 @@ image:
   # Overrides the image tag whose default is the chart appVersion ("0.1.2").
   tag: ""
 
-# Required only while ghcr.io/juliuslhamo/econ-proxy is private:
+# Required only if using a private registry mirror:
 #   kubectl create secret docker-registry ghcr-pull \
 #     --docker-server=ghcr.io --docker-username=<USER> --docker-password=<PAT>
 imagePullSecrets: []

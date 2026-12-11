@@ -15,7 +15,7 @@
 [![Solidity 0.8.26](https://img.shields.io/badge/solidity-0.8.26-363636.svg?logo=solidity)](contracts/src/EscrowBatchSettlement.sol)
 [![Base L2](https://img.shields.io/badge/Base-L2%20ETH%20%2B%20USDC-0052FF.svg)](contracts/src/EscrowBatchSettlement.sol)
 
-[**Website & Docs**](https://amortia.cloud/) · [**Brand Kit**](https://amortia.cloud/brand/brand-kit.html) · [**Architecture Guide**](docs/WHAT_IS_AMORTIA.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Security Audit Checklist**](contracts/SECURITY_AUDIT_CHECKLIST.md)
+[**Website**](https://amortia.cloud/) · [**Docs**](https://amortia.cloud/docs/) · [**Interactive Demos**](https://amortia.cloud/docs/demos/) · [**Brand Kit**](https://amortia.cloud/brand/brand-kit.html) · [**6 Runnable Examples**](examples/README.md) · [**Security Audit Checklist**](contracts/SECURITY_AUDIT_CHECKLIST.md)
 
 </div>
 

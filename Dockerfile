@@ -2,7 +2,7 @@
 # Uses `uv` (Astral) for fast parallel wheel resolution & installation.
 #
 # Targets:
-#   - runtime  : slim non-root sidecar for `ghcr.io/juliuslhamo/econ-proxy`
+#   - runtime  : slim non-root sidecar for `ghcr.io/amortia/amortia/econ-proxy`
 #   - examples : ultra-slim unmodified example MCP/A2A servers (`fastapi`, `uvicorn`, `httpx` only)
 #   - dev      : full development & test stack (examples + tests + dev tools)
 

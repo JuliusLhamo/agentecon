@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amortia — Interactive Architecture &amp; Source Reference Map</title>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0f1117;
+      --surface: #171b24;
+      --surface-alt: #1d2230;
+      --surface-hover: #252c3f;
+      --border: #2e3648;
+      --fg: #edf1f7;
+      --muted: #98a4b8;
+      --primary: #3b82f6;
+      --primary-soft: rgba(59, 130, 246, 0.16);
+      --primary-fg: #ffffff;
+      --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    [data-theme="light"] {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --surface-hover: #e2e8f0;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-soft: rgba(29, 78, 216, 0.10);
+      --primary-fg: #ffffff;
+      --success: #15803d;
+      --success-soft: rgba(21, 128, 61, 0.10);
+      --amber: #b45309;
+      --amber-soft: rgba(180, 83, 9, 0.10);
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 18px 40px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .shell {
+      width: 100%;
+      max-width: 1020px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px 22px;
+      box-shadow: var(--shadow);
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title-group h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    .title-group p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .segmented button, .action-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .segmented button.active { background: var(--primary); color: var(--primary-fg); }
+    .action-btn { border: 1px solid var(--border); background: var(--surface-alt); color: var(--fg); }
+    .action-btn:hover { border-color: var(--primary); }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin: 12px 0 8px;
+    }
+    .legend-left { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; }
+    .swatch { width: 13px; height: 13px; border-radius: 3px; display: inline-block; background: var(--surface-alt); }
+    .swatch.existing { border: 1.5px dashed var(--muted); }
+    .swatch.ours { border: 2px solid var(--primary); }
+    .swatch.l2 { border: 2px solid var(--success); }
+    .hint-pill {
+      font-size: 11.5px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .svg-wrap { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 740px; height: auto; display: block; }
+    .box-existing { fill: var(--surface-alt); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .box-ours { fill: var(--surface-alt); stroke: var(--primary); stroke-width: 2.3; }
+    .box-l2 { fill: var(--surface-alt); stroke: var(--success); stroke-width: 2.3; }
+    .wire-line { stroke: var(--muted); stroke-width: 1.8; fill: none; }
+    .wire-ours { stroke: var(--primary); stroke-width: 2.3; fill: none; }
+    .wire-l2 { stroke: var(--success); stroke-width: 1.8; stroke-dasharray: 5 3; fill: none; }
+
+    /* Interactive SVG step hit areas */
+    .step-hit { cursor: pointer; }
+    .step-hit .hit-bg { fill: transparent; transition: fill 0.14s ease, stroke 0.14s ease; }
+    .step-hit:hover .hit-bg { fill: var(--primary-soft); }
+    .step-hit.active .hit-bg { fill: var(--primary-soft); stroke: var(--primary); stroke-width: 1.2; }
+    .step-hit text { transition: fill 0.14s ease; }
+    .step-hit:hover text, .step-hit.active text { fill: var(--fg) !important; text-decoration: underline; }
+    .step-hit-l2:hover .hit-bg { fill: var(--success-soft); }
+    .step-hit-l2.active .hit-bg { fill: var(--success-soft); stroke: var(--success); stroke-width: 1.2; }
+
+    /* Inspector Panel */
+    .inspector {
+      margin-top: 14px;
+      padding: 16px 18px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+    }
+    .inspector.l2-tone { border-left-color: var(--success); }
+    .inspector.existing-tone { border-left-color: var(--muted); }
+    .insp-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .insp-title { font-size: 15px; font-weight: 700; color: var(--fg); margin: 0; }
+    .insp-badge {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .inspector.l2-tone .insp-badge { background: var(--success-soft); color: var(--success); }
+    .inspector.existing-tone .insp-badge { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+    .insp-desc { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+    .insp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .insp-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .insp-card h3 {
+      margin: 0 0 7px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .link-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .link-list li { font-size: 12.5px; line-height: 1.35; }
+    .link-list a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .link-list a:hover { text-decoration: underline; }
+    .code-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      background: var(--surface-alt);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--fg);
+      word-break: break-all;
+    }
+    .sub-note { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+
+    /* Full Reference Index (collapsible, auto-expanded on print) */
+    details.ref-index {
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    details.ref-index summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--fg);
+      user-select: none;
+    }
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    .ref-table th, .ref-table td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .ref-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .ref-table a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .ref-table a:hover { text-decoration: underline; }
+
+    @media print {
+      body { background: #ffffff !important; padding: 0; }
+      .shell { box-shadow: none; border: none; max-width: 100%; padding: 6px; }
+      .controls, .hint-pill { display: none !important; }
+      details.ref-index { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="header">
+      <div class="title-group">
+        <h1>Amortia Interactive Architecture &amp; Source Map (MCP &amp; A2A)</h1>
+        <p>Click any step or component in the diagram to jump to its official paper/spec, open-source code, and documentation page</p>
+      </div>
+      <div class="controls">
+        <a class="action-btn" style="text-decoration:none" href="../">&larr; Amortia Docs</a>
+        <a class="action-btn" style="text-decoration:none" href="wire-walkthrough.html">8-Step Wire Demo</a>
+        <div class="segmented" role="group" aria-label="Protocol mode">
+          <button id="btn-mcp" type="button" onclick="setMode('mcp')">MCP (Client &harr; Tool)</button>
+          <button id="btn-a2a" type="button" onclick="setMode('a2a')">A2A (Agent &harr; Agent)</button>
+        </div>
+        <button id="btn-theme" class="action-btn" type="button" onclick="toggleTheme()">Light Mode</button>
+        <button class="action-btn" type="button" onclick="printWithIndex()">Print / Save PDF</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-left">
+        <span class="legend-item"><span class="swatch existing"></span>Existing (0 lines changed)</span>
+        <span class="legend-item" style="color:var(--fg);font-weight:600"><span class="swatch ours"></span>Amortia Middleware Overlay</span>
+        <span class="legend-item" style="color:var(--fg);font-weight:600"><span class="swatch l2"></span>Base L2 Settlement Anchor (L2-Only)</span>
+      </div>
+      <span class="hint-pill">Click any step below &darr;</span>
+    </div>
+
+    <div class="svg-wrap">
+      <svg viewBox="0 0 880 326" role="img" aria-label="Interactive Amortia architecture boundary between Client, MCP or A2A, Server, and Base L2">
+        <defs>
+          <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0,1 L9,5 L0,9 z" fill="var(--muted)" />
+          </marker>
+          <marker id="arr-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0,1 L9,5 L0,9 z" fill="var(--primary)" />
+          </marker>
+          <marker id="arr-success" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0,1 L9,5 L0,9 z" fill="var(--success)" />
+          </marker>
+        </defs>
+
+        <text x="12" y="16" font-size="12" font-weight="600" fill="var(--muted)">OFF-CHAIN REQUEST PATH (0 ON-CHAIN TX PER CALL)</text>
+
+        <!-- 1. EXISTING CLIENT -->
+        <g id="hit-existing_client" class="step-hit" onclick="selectItem('existing_client')">
+          <rect x="10" y="28" width="146" height="154" rx="10" class="box-existing hit-bg" />
+          <text x="83" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="var(--muted)">EXISTING</text>
+          <text id="client-title" x="83" y="74" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--fg)">Orchestrator</text>
+          <text id="client-sub1" x="83" y="98" text-anchor="middle" font-size="12" fill="var(--muted)">A2A Caller Agent</text>
+          <text id="client-sub2" x="83" y="117" text-anchor="middle" font-size="12" fill="var(--muted)">(High / Low Urgency)</text>
+          <text x="83" y="156" text-anchor="middle" font-size="12" font-weight="600" fill="var(--muted)">Unmodified &#8599;</text>
+        </g>
+
+        <line x1="156" y1="105" x2="192" y2="105" class="wire-line" marker-start="url(#arr-muted)" marker-end="url(#arr-muted)" />
+
+        <!-- 2. AMORTIA CLIENT SDK: econ_router -->
+        <rect x="196" y="28" width="192" height="154" rx="10" class="box-ours" />
+        <text x="292" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--primary)">AMORTIA CLIENT SDK</text>
+        <text x="292" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="var(--fg)">econ_router</text>
+
+        <g id="hit-router_1" class="step-hit" onclick="selectItem('router_1')">
+          <rect x="206" y="76" width="172" height="19" rx="5" class="hit-bg" />
+          <text x="292" y="90" text-anchor="middle" font-size="12" fill="var(--muted)">1. Verify did:erc8004 &#8599;</text>
+        </g>
+        <g id="hit-router_2" class="step-hit" onclick="selectItem('router_2')">
+          <rect x="206" y="97" width="172" height="19" rx="5" class="hit-bg" />
+          <text x="292" y="111" text-anchor="middle" font-size="12" fill="var(--muted)">2. Urgency-aware route &#8599;</text>
+        </g>
+        <g id="hit-router_3" class="step-hit" onclick="selectItem('router_3')">
+          <rect x="206" y="118" width="172" height="19" rx="5" class="hit-bg" />
+          <text x="292" y="132" text-anchor="middle" font-size="12" fill="var(--muted)">3. Sign EIP-712 + cap &#8599;</text>
+        </g>
+        <g id="hit-router_4" class="step-hit" onclick="selectItem('router_4')">
+          <rect x="206" y="139" width="172" height="19" rx="5" class="hit-bg" />
+          <text x="292" y="153" text-anchor="middle" font-size="12" fill="var(--muted)">4. Audit receipt (JSONL) &#8599;</text>
+        </g>
+        <text x="292" y="173" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--primary)">Client SDK</text>
+
+        <!-- WIRE PROTOCOL BRIDGE -->
+        <g id="hit-wire_bridge" class="step-hit" onclick="selectItem('wire_bridge')">
+          <rect x="391" y="42" width="98" height="126" rx="8" class="hit-bg" />
+          <line x1="388" y1="84" x2="490" y2="84" class="wire-ours" marker-end="url(#arr-primary)" />
+          <line x1="490" y1="124" x2="388" y2="124" class="wire-ours" marker-end="url(#arr-primary)" />
+          <rect x="395" y="48" width="90" height="24" rx="6" fill="var(--surface-alt)" stroke="var(--border)" stroke-width="1.2" />
+          <text id="proto-badge" x="440" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="var(--fg)">A2A HTTP</text>
+          <text x="440" y="103" text-anchor="middle" font-size="12" font-weight="600" fill="var(--primary)">+ X-PAYMENT</text>
+          <text x="440" y="142" text-anchor="middle" font-size="12" font-weight="600" fill="var(--primary)">+ RECEIPT</text>
+          <text id="wire-note" x="440" y="160" text-anchor="middle" font-size="12" fill="var(--muted)">tasks/send &#8599;</text>
+        </g>
+
+        <!-- 3. AMORTIA SIDECAR PROXY: econ_proxy -->
+        <rect x="492" y="28" width="192" height="154" rx="10" class="box-ours" />
+        <text x="588" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--primary)">AMORTIA SIDECAR PROXY</text>
+        <text x="588" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="var(--fg)">econ_proxy</text>
+
+        <g id="hit-proxy_1" class="step-hit" onclick="selectItem('proxy_1')">
+          <rect x="500" y="76" width="176" height="19" rx="5" class="hit-bg" />
+          <text x="588" y="90" text-anchor="middle" font-size="12" fill="var(--muted)">1. Serve /.well-known/did &#8599;</text>
+        </g>
+        <g id="hit-proxy_2" class="step-hit" onclick="selectItem('proxy_2')">
+          <rect x="500" y="97" width="176" height="19" rx="5" class="hit-bg" />
+          <text x="588" y="111" text-anchor="middle" font-size="12" fill="var(--muted)">2. EIP-1559 / AMM quote &#8599;</text>
+        </g>
+        <g id="hit-proxy_3" class="step-hit" onclick="selectItem('proxy_3')">
+          <rect x="500" y="118" width="176" height="19" rx="5" class="hit-bg" />
+          <text x="588" y="132" text-anchor="middle" font-size="12" fill="var(--muted)">3. Verify &amp; meter voucher &#8599;</text>
+        </g>
+        <g id="hit-proxy_4" class="step-hit" onclick="selectItem('proxy_4')">
+          <rect x="500" y="139" width="176" height="19" rx="5" class="hit-bg" />
+          <text x="588" y="153" text-anchor="middle" font-size="12" fill="var(--muted)">4. Sign SHA-256 + OTel &#8599;</text>
+        </g>
+        <text x="588" y="173" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--primary)">Drop-in Sidecar</text>
+
+        <line x1="684" y1="105" x2="720" y2="105" class="wire-line" marker-start="url(#arr-muted)" marker-end="url(#arr-muted)" />
+
+        <!-- 4. EXISTING SERVER -->
+        <g id="hit-existing_server" class="step-hit" onclick="selectItem('existing_server')">
+          <rect x="724" y="28" width="146" height="154" rx="10" class="box-existing hit-bg" />
+          <text x="797" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="var(--muted)">EXISTING</text>
+          <text id="server-title" x="797" y="74" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--fg)">A2A Specialist</text>
+          <text id="server-sub1" x="797" y="98" text-anchor="middle" font-size="12" fill="var(--muted)">Fast / Economy Agent</text>
+          <text id="server-sub2" x="797" y="117" text-anchor="middle" font-size="12" fill="var(--muted)">(vLLM / Risk Bot)</text>
+          <text x="797" y="156" text-anchor="middle" font-size="12" font-weight="600" fill="var(--muted)">Unmodified &#8599;</text>
+        </g>
+
+        <!-- Vertical async arrows to Base L2 -->
+        <g id="hit-router_4_l2" class="step-hit step-hit-l2" onclick="selectItem('router_4')">
+          <rect x="175" y="191" width="232" height="24" rx="5" class="hit-bg" />
+          <line x1="292" y1="182" x2="292" y2="230" class="wire-l2" marker-start="url(#arr-success)" marker-end="url(#arr-success)" />
+          <text x="282" y="208" text-anchor="end" font-size="12" fill="var(--muted)">DID owner check</text>
+          <text x="302" y="208" text-anchor="start" font-size="12" fill="var(--muted)">&amp; econ-audit &#8599;</text>
+        </g>
+
+        <g id="hit-l2_stopping" class="step-hit step-hit-l2" onclick="selectItem('l2_stopping')">
+          <rect x="454" y="191" width="268" height="24" rx="5" class="hit-bg" />
+          <line x1="588" y1="182" x2="588" y2="230" class="wire-l2" marker-end="url(#arr-success)" />
+          <text x="578" y="208" text-anchor="end" font-size="12" fill="var(--muted)">Async settleBatch()</text>
+          <text x="598" y="208" text-anchor="start" font-size="12" fill="var(--muted)">(Guarded L2 DP) &#8599;</text>
+        </g>
+
+        <!-- 5. BASE L2 ANCHOR -->
+        <g id="hit-l2_anchor" class="step-hit step-hit-l2" onclick="selectItem('l2_anchor')">
+          <rect x="190" y="234" width="500" height="84" rx="10" class="box-l2 hit-bg" />
+          <text x="440" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="var(--success)">BASE LAYER-2 ANCHOR (ETH &amp; CIRCLE USDC) &#8599;</text>
+          <text x="440" y="278" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--fg)">ERC-8004 Identity Registry  +  EscrowBatchSettlement  +  SLA Slashing</text>
+          <text x="440" y="301" text-anchor="middle" font-size="12" fill="var(--muted)">1,130&times; L2 gas cut (78.8 gas/call) &middot; O(1) Pull-Over-Push claims &middot; Verifiable DID &amp; receipts</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Live Reference Inspector -->
+    <div id="inspector" class="inspector">
+      <div class="insp-head">
+        <h2 id="insp-title" class="insp-title"></h2>
+        <span id="insp-badge" class="insp-badge"></span>
+      </div>
+      <p id="insp-desc" class="insp-desc"></p>
+      <div class="insp-grid">
+        <div class="insp-card">
+          <h3>Official Papers &amp; Specifications</h3>
+          <ul id="insp-papers" class="link-list"></ul>
+        </div>
+        <div class="insp-card">
+          <h3>Where In Amortia (Code &amp; Docs)</h3>
+          <ul id="insp-code" class="link-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full Reference Index for quick browsing & PDF printing -->
+    <details id="ref-index" class="ref-index">
+      <summary>Complete Step-by-Step Reference Index (All 13 Components &amp; Links)</summary>
+      <table class="ref-table">
+        <thead>
+          <tr>
+            <th>Step / Component</th>
+            <th>Official Paper / Specification</th>
+            <th>Project Source Files</th>
+            <th>Amortia Documentation</th>
+          </tr>
+        </thead>
+        <tbody id="ref-tbody"></tbody>
+      </table>
+    </details>
+  </div>
+
+  <script>
+    const REPO = "https://github.com/amortia/amortia/blob/main/";
+
+    const ITEMS = {
+      existing_client: {
+        title: "Existing Client Agent (Unmodified)",
+        badge: "Existing Standard / App (0 lines changed)",
+        tone: "existing-tone",
+        desc: "Any standard MCP host (Claude Desktop, LangGraph, local vLLM agent) or A2A orchestrator. Zero modifications are required inside the agent loop; it simply talks through econ_router.",
+        docs: { label: "System Architecture & Agent Stack", href: "../architecture/overview/" },
+        papers: [
+          { label: "Anthropic (2024) — Model Context Protocol (MCP) Specification", url: "https://modelcontextprotocol.io" },
+          { label: "Google Cloud (2025) — Agent-to-Agent (A2A) Open Protocol Specification", url: "https://google.github.io/A2A/" },
+          { label: "Yao et al. (ICLR 2023) — ReAct: Synergizing Reasoning and Acting in LLMs", url: "https://arxiv.org/abs/2210.03629" }
+        ],
+        code: [
+          { path: "examples/01_gpu_rag_mcp/client.py", note: "MCP client invoking wrapped GPU RAG tool server" },
+          { path: "examples/02_defi_risk_a2a/client.py", note: "A2A orchestrator routing across DeFi specialists" },
+          { path: "examples/live_llm_demo.py", note: "Local vLLM / OpenAI-compatible autonomous tool agent" }
+        ]
+      },
+      router_1: {
+        title: "econ_router · Step 1: Verify did:erc8004 (Decentralized Identity)",
+        badge: "Amortia Router · Pillar 1 (Identity)",
+        tone: "",
+        desc: "Resolves each provider's W3C DID document (/.well-known/did.json) and parses did:erc8004:<chainId>:<registry>:<agentId>, verifying via ERC8004IdentityResolver that the advertised EVM provider address matches the on-chain ERC-8004 owner and meets minimum stake before routing.",
+        docs: { label: "W3C DID Identity (did:erc8004)", href: "../capabilities/identity-and-did/" },
+        papers: [
+          { label: "W3C Recommendation (2022) — Decentralized Identifiers (DIDs) v1.0", url: "https://www.w3.org/TR/did-core/" },
+          { label: "ERC-8004 — Trustless Agents (Identity, Reputation & Validation Registries)", url: "https://eips.ethereum.org/EIPS/eip-8004" }
+        ],
+        code: [
+          { path: "packages/econ_core/identity.py", note: "AgentDID, build_did_document(), ERC8004IdentityResolver" },
+          { path: "packages/econ_router/router.py", note: "discover() — DID + owner + collateral stake filter" },
+          { path: "tests/test_identity_and_audit.py", note: "Unit tests catching spoofed DID owners" }
+        ]
+      },
+      router_2: {
+        title: "econ_router · Step 2: Urgency-Aware Congestion Routing",
+        badge: "Amortia Router · Pillar 2 (Incentives)",
+        tone: "",
+        desc: "Scores verified providers by total client disutility J_ij = alpha_i * L_j + p_j + gamma_i * r_j, steering high-urgency bots to Fast-Premium endpoints and budget-sensitive background tasks to Economy endpoints while approaching Wardrop social optimum (95.6% oracle welfare).",
+        docs: { label: "Dynamic Pricing & Spend Firewall", href: "../capabilities/dynamic-pricing/" },
+        papers: [
+          { label: "Roughgarden & Tardos (JACM 2002) — How Bad is Selfish Routing?", url: "https://doi.org/10.1145/506147.506153" },
+          { label: "Cole, Dodis & Roughgarden (STOC 2003) — Pricing Network Edges for Heterogeneous Users", url: "https://doi.org/10.1145/780542.780618" },
+          { label: "Wardrop (1952) — Some Theoretical Aspects of Road Traffic Research", url: "https://doi.org/10.1680/ipeds.1952.11259" }
+        ],
+        code: [
+          { path: "packages/econ_router/router.py", note: "MultiProviderA2ARouter disutility optimizer & congestion failover" },
+          { path: "examples/02_defi_risk_a2a/client.py", note: "Live Fast-Premium vs Economy-Batch urgency routing example" },
+          { path: "tests/test_a2a_multi_provider.py", note: "Multi-provider A2A routing & settlement integration tests" }
+        ]
+      },
+      router_3: {
+        title: "econ_router · Step 3: Sign EIP-712 Cumulative Voucher + Hard Budget Cap",
+        badge: "Amortia Router · Off-Chain Payments & Safety",
+        tone: "",
+        desc: "Signs monotonic off-chain EIP-712 CumulativeVouchers (X-PAYMENT header) for 0-RTT calls with zero per-call gas, while enforcing a deterministic local budget_wei circuit breaker that halts runaway LLM retry storms (23.9x–31.2x spend reduction).",
+        docs: { label: "Python SDK & Spend Firewall", href: "../sdk/python-sdk/" },
+        papers: [
+          { label: "EIP-712 — Typed Structured Data Hashing and Signing", url: "https://eips.ethereum.org/EIPS/eip-712" },
+          { label: "Coinbase (2025) — x402 Open Standard for HTTP 402 Payments", url: "https://www.x402.org" },
+          { label: "IETF RFC 9110 — HTTP Semantics (Section 15.5.3: 402 Payment Required)", url: "https://www.rfc-editor.org/rfc/rfc9110" }
+        ],
+        code: [
+          { path: "packages/econ_core/vouchers.py", note: "CumulativeVoucher & TokenCumulativeVoucher EIP-712 typed signing" },
+          { path: "packages/econ_router/client.py", note: "EconomicMCPClient — 402 handshake, 0-RTT loop, hard budget cap" },
+          { path: "packages/econ_router/mcp_bridge.py", note: "amortia-bridge stdio <-> HTTP bridge for Claude Desktop / Cursor" }
+        ]
+      },
+      router_4: {
+        title: "econ_router · Step 4: Cryptographic Receipt Verification & Hash-Chained Audit Ledger",
+        badge: "Amortia Router · Pillar 3 (Auditability)",
+        tone: "",
+        desc: "Verifies every provider-signed X-PAYMENT-RESPONSE receipt locally (EIP-191 signer == verified DID owner, SHA-256(body) == output_hash, actualCost <= maxCallCost) and appends a tamper-evident hash-chained JSONL record verifiable offline or against Base RPC via amortia-audit verify.",
+        docs: { label: "Cryptographic Receipts & Audit", href: "../capabilities/cryptographic-audit/" },
+        papers: [
+          { label: "EIP-191 — Ethereum Signed Data Standard", url: "https://eips.ethereum.org/EIPS/eip-191" },
+          { label: "NIST FIPS 180-4 — Secure Hash Standard (SHA-256)", url: "https://csrc.nist.gov/pubs/fips/180-4/upd1/final" }
+        ],
+        code: [
+          { path: "packages/econ_core/vouchers.py", note: "verify_payment_receipt() cryptographic receipt check" },
+          { path: "packages/econ_core/audit.py", note: "AuditLedger (SHA-256 hash chain) & econ-audit verify CLI" },
+          { path: "packages/econ_router/client.py", note: "verify_receipts=True & audit_ledger persistence hook" }
+        ]
+      },
+      wire_bridge: {
+        title: "MCP / A2A Wire Protocol + HTTP Payment & Audit Headers",
+        badge: "Existing Transport + Non-Breaking x-econ Extension",
+        tone: "",
+        desc: "Standard JSON-RPC MCP (tools/call) or A2A (/.well-known/agent.json, tasks/send) payloads pass untouched; economic quotes, EIP-712 vouchers, signed SHA-256 receipts, SLA commitments, and W3C traceparent spans travel cleanly in standard HTTP headers.",
+        docs: { label: "8-Step Request Lifecycle", href: "../architecture/request-lifecycle/" },
+        papers: [
+          { label: "Model Context Protocol (MCP) Specification", url: "https://modelcontextprotocol.io" },
+          { label: "Google Agent-to-Agent (A2A) Specification", url: "https://google.github.io/A2A/" },
+          { label: "x402 HTTP 402 Payment Protocol", url: "https://www.x402.org" },
+          { label: "W3C Trace Context (traceparent Header)", url: "https://www.w3.org/TR/trace-context/" }
+        ],
+        code: [
+          { path: "packages/econ_proxy/app.py", note: "HTTP 402 challenge & X-PAYMENT / X-PAYMENT-RESPONSE headers" },
+          { path: "packages/econ_router/client.py", note: "Client header attachment & receipt verification" },
+          { path: "docs/demos/wire-walkthrough.html", note: "Step-by-step 8-frame wire payload inspector" }
+        ]
+      },
+      proxy_1: {
+        title: "econ_proxy · Step 1: Serve /.well-known/did.json & Enriched Agent Card",
+        badge: "Amortia Proxy · Pillar 1 (Identity)",
+        tone: "",
+        desc: "Exposes a W3C DID Core v1.0 document at GET /.well-known/did.json binding controller key, Base L2 registry, and service endpoints, while injecting the live x-econ quote block (price, utilization, stake, agent_did) into /.well-known/agent.json.",
+        docs: { label: "W3C DID Identity & Agent Card", href: "../capabilities/identity-and-did/" },
+        papers: [
+          { label: "W3C Recommendation (2022) — DID Core v1.0", url: "https://www.w3.org/TR/did-core/" },
+          { label: "IETF RFC 8615 — Well-Known Uniform Resource Identifiers", url: "https://www.rfc-editor.org/rfc/rfc8615" },
+          { label: "Google A2A — Agent Card Discovery (/.well-known/agent.json)", url: "https://google.github.io/A2A/" }
+        ],
+        code: [
+          { path: "packages/econ_proxy/app.py", note: "GET /.well-known/did.json & GET /.well-known/agent.json routes" },
+          { path: "packages/econ_core/identity.py", note: "build_did_document() W3C secp256k1 recovery format" },
+          { path: "packages/econ_proxy/cli.py", note: "econ-proxy CLI entrypoint & ENV configuration" }
+        ]
+      },
+      proxy_2: {
+        title: "econ_proxy · Step 2: Dynamic EIP-1559 & Virtual-AMM Congestion Pricing",
+        badge: "Amortia Proxy · Pillar 2 (Incentives)",
+        tone: "",
+        desc: "Computes real-time quotes via either an EIP-1559 utilization controller (enforcing step_delta <= 0.25 stability bound) or an intra-epoch Virtual Constant-Function Market Maker (V * R = k) providing instantaneous capacity protection.",
+        docs: { label: "Dynamic Pricing & Virtual-AMM", href: "../capabilities/dynamic-pricing/" },
+        papers: [
+          { label: "EIP-1559 — Ethereum Fee Market Change", url: "https://eips.ethereum.org/EIPS/eip-1559" },
+          { label: "Roughgarden (JACM 2024) — Transaction Fee Mechanism Design", url: "https://doi.org/10.1145/3665252" },
+          { label: "Leonardos et al. (ACM AFT 2021) — Dynamical Analysis of EIP-1559", url: "https://doi.org/10.1145/3479722.3480993" },
+          { label: "Angeris & Chitra (ACM AFT 2020) — Constant Function Market Makers", url: "https://doi.org/10.1145/3419614.3423251" }
+        ],
+        code: [
+          { path: "packages/econ_core/pricing.py", note: "EIP1559Controller & VirtualAMMPool dynamic pricing controllers" },
+          { path: "packages/econ_proxy/middleware.py", note: "1-line wrap_fastmcp() / wrap_asgi_app() ASGI middleware" },
+          { path: "examples/04_amm_sandbox_k8s/k8s-sidecar.yaml", note: "Virtual-AMM Kubernetes sidecar deployment blueprint" }
+        ]
+      },
+      proxy_3: {
+        title: "econ_proxy · Step 3: Verify Off-Chain EIP-712 Voucher & Meter Actual Usage",
+        badge: "Amortia Proxy · Off-Chain Channel Accounting",
+        tone: "",
+        desc: "Recovers the client ECDSA signer in sub-millisecond memory, checks strict nonce monotonicity and cumulative escrow delta >= maxCallCost, proxies JSON or SSE streams to the upstream server, persists to SQLite/Postgres, and bills strictly actual_cost <= maxCallCost.",
+        docs: { label: "Durable Storage & SSE Streaming", href: "../capabilities/storage-and-streaming/" },
+        papers: [
+          { label: "EIP-712 — Typed Structured Data Hashing & Signing", url: "https://eips.ethereum.org/EIPS/eip-712" },
+          { label: "Decker & Wattenhofer (SSS 2015) — Duplex Micropayment Channels", url: "https://doi.org/10.1007/978-3-319-25258-2_1" },
+          { label: "Gudgeon et al. (FC 2020) — SoK: Layer-Two Blockchain Protocols", url: "https://doi.org/10.1007/978-3-030-51280-4_12" }
+        ],
+        code: [
+          { path: "packages/econ_core/vouchers.py", note: "verify_voucher() ECDSA recovery & monotonic delta checks" },
+          { path: "packages/econ_core/storage.py", note: "SQLite WAL & PostgreSQL durable VoucherStore backends" },
+          { path: "packages/econ_proxy/app.py", note: "Channel state store, reverse-proxy forwarding, JSON & SSE metering" }
+        ]
+      },
+      proxy_4: {
+        title: "econ_proxy · Step 4: Sign SHA-256 Receipt & Export OpenTelemetry / MLflow 3",
+        badge: "Amortia Proxy · Pillar 3 (Auditability)",
+        tone: "",
+        desc: "Computes SHA-256 over the exact response payload, signs an EIP-191 X-PAYMENT-RESPONSE receipt binding output_hash and actual_cost_wei, serves Prometheus /metrics, and exports GenAI OpenTelemetry spans (W3C traceparent + MLflow 3 OTLP).",
+        docs: { label: "Prometheus, Grafana & MLflow 3", href: "../capabilities/observability/" },
+        papers: [
+          { label: "OpenTelemetry — GenAI Semantic Conventions", url: "https://opentelemetry.io/docs/specs/semconv/gen-ai/" },
+          { label: "MLflow 3 — LLM & Agent Tracing Documentation", url: "https://mlflow.org/docs/latest/tracing/" },
+          { label: "W3C Trace Context Specification", url: "https://www.w3.org/TR/trace-context/" }
+        ],
+        code: [
+          { path: "packages/econ_proxy/app.py", note: "SHA-256 output_hash computation & X-PAYMENT-RESPONSE signing" },
+          { path: "packages/econ_proxy/metrics.py", note: "Zero-dependency Prometheus /metrics OpenMetrics exporter" },
+          { path: "packages/econ_proxy/telemetry.py", note: "ProxyTelemetry OTLP span exporter for MLflow 3 / Jaeger" }
+        ]
+      },
+      existing_server: {
+        title: "Existing Specialist Server (Unmodified)",
+        badge: "Existing Standard / App (0 lines changed)",
+        tone: "existing-tone",
+        desc: "Any unmodified MCP tool server, A2A specialist agent, FastAPI microservice, or local vLLM / OpenAI-compatible inference engine running behind econ_proxy on localhost or a K8s pod.",
+        docs: { label: "Docker & Kubernetes Sidecars", href: "../deployment/kubernetes/" },
+        papers: [
+          { label: "Anthropic (2024) — Model Context Protocol (MCP)", url: "https://modelcontextprotocol.io" },
+          { label: "Google Cloud (2025) — Agent-to-Agent (A2A) Protocol", url: "https://google.github.io/A2A/" },
+          { label: "Kwon et al. (SOSP 2023) — vLLM: Efficient LLM Serving with PagedAttention", url: "https://doi.org/10.1145/3600006.3613165" }
+        ],
+        code: [
+          { path: "examples/01_gpu_rag_mcp/server.py", note: "Unmodified MCP GPU RAG tool server" },
+          { path: "examples/02_defi_risk_a2a/server.py", note: "Unmodified Fast & Economy A2A DeFi risk specialists" },
+          { path: "deploy/k8s-sidecar.yaml", note: "Hardened Kubernetes Pod sidecar deployment manifest" }
+        ]
+      },
+      l2_stopping: {
+        title: "Async settleBatch() Trigger — Strictly Causal Guarded L2 Optimal Stopping",
+        badge: "Amortia Settler · Causal L2 Gas Optimization",
+        tone: "l2-tone",
+        desc: "Defers periodic settleBatch() submissions across volatile Base L2 gas regimes using an expanding-window Markov DP prior, a trailing-CV volatility gate (0.00% overhead in calm L2), and a local OOD + Page-CUSUM breakout guard (+6.14% Burst, +8.14% Surge, +13.39% Shift).",
+        docs: { label: "L2 Batch Settlement & amortia-settler", href: "../capabilities/l2-settlement/" },
+        papers: [
+          { label: "Puterman (1994) — Markov Decision Processes: Discrete Stochastic DP", url: "https://doi.org/10.1002/9780470316887" },
+          { label: "Bertsekas (2012) — Dynamic Programming and Optimal Control", url: "https://www.athenasc.com/dpbook.html" },
+          { label: "OP Labs — OP Stack & Base Rollup Specifications", url: "https://specs.optimism.io" }
+        ],
+        code: [
+          { path: "packages/econ_proxy/settler.py", note: "GuardedL2StoppingPolicy & EconSettlerDaemon (amortia-settler CLI)" },
+          { path: "charts/econ-proxy/templates/cronjob.yaml", note: "Kubernetes CronJob template for scheduled settlement" }
+        ]
+      },
+      l2_anchor: {
+        title: "Base Layer-2 Anchor — Identity, Batched Escrow & Optimistic SLA Slashing",
+        badge: "Amortia Contracts · Base L2 (ETH & Circle USDC)",
+        tone: "l2-tone",
+        desc: "Audited Solidity 0.8.26 contracts (Slither clean + 1,000-run Foundry fuzz) deployed on Base L2: MockERC8004Registry (DID owner & reputation), EscrowBatchSettlement (ETH & ERC-20 USDC batching, 1,130x L2 gas amortization -> 78.8 gas/call; O(1) Pull-Over-Push claimAllRevenue), and StakeSlashingAdapter.",
+        docs: { label: "Smart Contracts & Base L2 Deployment", href: "../deployment/smart-contracts/" },
+        papers: [
+          { label: "OP Labs (2023) — OP Stack / Base Rollup Specification", url: "https://specs.optimism.io" },
+          { label: "ERC-8004 — Trustless Agents Standard", url: "https://eips.ethereum.org/EIPS/eip-8004" },
+          { label: "Atzei, Bartoletti & Cimoli (POST 2017) — SoK: Ethereum Smart Contract Attacks", url: "https://doi.org/10.1007/978-3-662-54455-6_8" },
+          { label: "Base Sepolia Basescan (Verified Contracts, Chain ID 84532)", url: "https://sepolia.basescan.org" }
+        ],
+        code: [
+          { path: "contracts/src/MockERC8004Registry.sol", note: "On-chain ERC-8004 agent owner & reputation registry" },
+          { path: "contracts/src/EscrowBatchSettlement.sol", note: "Pull-Over-Push ETH & ERC-20 USDC settleBatch / settleBatchToken" },
+          { path: "contracts/src/StakeSlashingAdapter.sol", note: "Optimistic SLA challenge FSM, 50/50 comp/burn, ERC-8004 -100 rep" },
+          { path: "contracts/script/DeployBase.s.sol", note: "Deterministic Foundry deployment script for Base Mainnet & Sepolia" }
+        ]
+      }
+    };
+
+    const MODES = {
+      mcp: {
+        clientTitle: "MCP Client",
+        clientSub1: "Claude / LangGraph",
+        clientSub2: "or Local LLM",
+        protoBadge: "MCP JSON",
+        wireNote: "tools/call \u2197",
+        serverTitle: "MCP Server",
+        serverSub1: "Any Tool / API",
+        serverSub2: "or vLLM Model"
+      },
+      a2a: {
+        clientTitle: "Orchestrator",
+        clientSub1: "A2A Caller Agent",
+        clientSub2: "(High / Low Urgency)",
+        protoBadge: "A2A HTTP",
+        wireNote: "tasks/send \u2197",
+        serverTitle: "A2A Specialist",
+        serverSub1: "Fast / Economy Agent",
+        serverSub2: "(vLLM / Risk Bot)"
+      }
+    };
+
+    function setMode(mode) {
+      const m = MODES[mode];
+      document.getElementById("client-title").textContent = m.clientTitle;
+      document.getElementById("client-sub1").textContent = m.clientSub1;
+      document.getElementById("client-sub2").textContent = m.clientSub2;
+      document.getElementById("proto-badge").textContent = m.protoBadge;
+      document.getElementById("wire-note").textContent = m.wireNote;
+      document.getElementById("server-title").textContent = m.serverTitle;
+      document.getElementById("server-sub1").textContent = m.serverSub1;
+      document.getElementById("server-sub2").textContent = m.serverSub2;
+      document.getElementById("btn-mcp").classList.toggle("active", mode === "mcp");
+      document.getElementById("btn-a2a").classList.toggle("active", mode === "a2a");
+    }
+
+    function selectItem(id) {
+      const item = ITEMS[id];
+      if (!item) return;
+
+      document.querySelectorAll(".step-hit").forEach(el => el.classList.remove("active"));
+      const activeHit = document.getElementById("hit-" + id);
+      if (activeHit) activeHit.classList.add("active");
+      if (id === "router_4") {
+        const extra = document.getElementById("hit-router_4_l2");
+        if (extra) extra.classList.add("active");
+      }
+
+      const insp = document.getElementById("inspector");
+      insp.className = "inspector " + (item.tone || "");
+      document.getElementById("insp-title").textContent = item.title;
+      document.getElementById("insp-badge").textContent = item.badge;
+      document.getElementById("insp-desc").textContent = item.desc;
+
+      document.getElementById("insp-papers").innerHTML = item.papers.map(p =>
+        `<li><a href="${p.url}" target="_blank" rel="noopener noreferrer">${p.label} &#8599;</a></li>`
+      ).join("");
+
+      const docsRow = `<li><strong>Docs:</strong> <a href="${item.docs.href}">${item.docs.label} &rarr;</a></li>`;
+      const codeRows = item.code.map(c =>
+        `<li><a href="${REPO}${c.path}" target="_blank" rel="noopener noreferrer"><span class="code-path">${c.path}</span> &#8599;</a><span class="sub-note">${c.note}</span></li>`
+      ).join("");
+      document.getElementById("insp-code").innerHTML = docsRow + codeRows;
+    }
+
+    function buildIndexTable() {
+      const order = [
+        "existing_client", "router_1", "router_2", "router_3", "router_4",
+        "wire_bridge", "proxy_1", "proxy_2", "proxy_3", "proxy_4",
+        "existing_server", "l2_stopping", "l2_anchor"
+      ];
+      document.getElementById("ref-tbody").innerHTML = order.map(id => {
+        const it = ITEMS[id];
+        const pLinks = it.papers.map(p => `<a href="${p.url}" target="_blank" rel="noopener noreferrer">${p.label}</a>`).join("<br/>");
+        const cLinks = it.code.map(c => `<a href="${REPO}${c.path}" target="_blank" rel="noopener noreferrer"><span class="code-path">${c.path}</span></a>`).join("<br/>");
+        return `<tr>
+          <td><a href="#inspector" onclick="selectItem('${id}');">${it.title}</a></td>
+          <td>${pLinks}</td>
+          <td>${cLinks}</td>
+          <td><a href="${it.docs.href}">${it.docs.label}</a></td>
+        </tr>`;
+      }).join("");
+    }
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const isDark = root.getAttribute("data-theme") !== "light";
+      root.setAttribute("data-theme", isDark ? "light" : "dark");
+      document.getElementById("btn-theme").textContent = isDark ? "Dark Mode" : "Light Mode";
+    }
+
+    function printWithIndex() {
+      document.getElementById("ref-index").open = true;
+      window.print();
+    }
+
+    buildIndexTable();
+    setMode("a2a");
+    selectItem("router_1");
+  </script>
+</body>
+</html>

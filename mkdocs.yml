@@ -1,0 +1,130 @@
+site_name: Amortia Docs
+site_url: https://amortia.cloud/docs/
+site_description: Open-source W3C DID identity, EIP-1559/Virtual-AMM dynamic pricing, SHA-256 receipt auditing, and amortized Base L2 USDC/ETH settlement for unmodified MCP servers and A2A agents.
+repo_name: amortia/amortia
+repo_url: https://github.com/amortia/amortia
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 Julius Lhamo Landes (Amortia) — Apache-2.0
+
+docs_dir: docs
+site_dir: build/docs
+
+exclude_docs: |
+  DEPLOYMENT.md
+  WHAT_IS_AMORTIA.md
+
+theme:
+  name: material
+  language: en
+  logo: assets/amortia-mark.svg
+  favicon: assets/favicon.png
+  font:
+    text: Inter
+    code: JetBrains Mono
+  palette:
+    # Default dark mode (slate) with optional light toggle
+    - scheme: slate
+      primary: custom
+      accent: cyan
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: cyan
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.path
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  homepage: https://amortia.cloud
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/amortia/amortia
+      name: Amortia on GitHub
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/amortia/
+      name: Amortia on PyPI
+    - icon: fontawesome/solid/globe
+      link: https://amortia.cloud
+      name: Amortia Website
+    - icon: fontawesome/solid/envelope
+      link: mailto:julius.landes@amortia.cloud
+      name: Contact
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+nav:
+  - Overview:
+      - What is Amortia?: index.md
+      - Quickstart: getting-started/quickstart.md
+  - Architecture:
+      - System & Agent Stack: architecture/overview.md
+      - 8-Step Request Lifecycle: architecture/request-lifecycle.md
+  - Capabilities:
+      - W3C DID Identity (did:erc8004): capabilities/identity-and-did.md
+      - Dynamic Pricing & Spend Firewall: capabilities/dynamic-pricing.md
+      - Cryptographic Receipts & Audit: capabilities/cryptographic-audit.md
+      - L2 Batch Settlement & Settler: capabilities/l2-settlement.md
+      - Storage & SSE Streaming: capabilities/storage-and-streaming.md
+      - Prometheus, Grafana & MLflow 3: capabilities/observability.md
+  - SDK & CLI:
+      - CLI Reference: sdk/cli-reference.md
+      - Python SDK & FastMCP Middleware: sdk/python-sdk.md
+      - IDE & Desktop Bridge (Claude / Cursor): sdk/ide-bridge.md
+  - Deployment:
+      - Docker Images & Compose Sidecars: deployment/docker.md
+      - Kubernetes Sidecars & Helm Chart: deployment/kubernetes.md
+      - Configuration & Env Reference: deployment/configuration.md
+      - Smart Contracts & Base L2: deployment/smart-contracts.md
+  - Examples & Demos:
+      - Interactive Demos: demos/index.md
+      - Runnable Blueprints: reference/examples.md

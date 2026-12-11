@@ -17,7 +17,7 @@
                                      │
                  ┌───────────────────▼────────────────────┐
                  │  econ-proxy (Docker / K8s Sidecar)     │
-                 │  ghcr.io/juliuslhamo/econ-proxy:latest │
+                 │  ghcr.io/amortia/amortia/econ-proxy:latest │
                  │                                        │
                  │  • GET  /healthz      (readiness/live) │
                  │  • GET  /econ/status  (live price/DID) │
@@ -43,7 +43,7 @@
 Pre-built multi-architecture images (`linux/amd64` and `linux/arm64` for Apple Silicon / AWS Graviton) are published automatically via GitHub Actions to **GitHub Container Registry (GHCR)**:
 
 ```bash
-docker pull ghcr.io/juliuslhamo/econ-proxy:latest
+docker pull ghcr.io/amortia/amortia/econ-proxy:latest
 ```
 
 ### Option A: Wrap a local MCP/A2A server on your host machine (Base Sepolia preset)
@@ -59,7 +59,7 @@ docker run --rm -p 8080:8080 \
   -e ECON_NETWORK=base-sepolia \
   -e ECON_PRICING=eip1559 \
   -e ECON_PROVIDER_KEY="$ECON_PROVIDER_KEY" \
-  ghcr.io/juliuslhamo/econ-proxy:latest
+  ghcr.io/amortia/amortia/econ-proxy:latest
 ```
 
 Verify the sidecar is healthy, serving its W3C DID document, and exposing live quotes:
@@ -79,7 +79,7 @@ docker run --rm -p 8080:8080 \
   --add-host=host.docker.internal:host-gateway \
   -e ECON_TARGET=http://host.docker.internal:8000 \
   -e ECON_NETWORK=anvil \
-  ghcr.io/juliuslhamo/econ-proxy:latest
+  ghcr.io/amortia/amortia/econ-proxy:latest
 ```
 
 ### Option C: Full local demo stack (Anvil + unmodified MCP & A2A servers + proxies)
@@ -266,6 +266,6 @@ Verify any client-side hash-chained audit ledger offline (or with live Base Sepo
 
 Pushing to `main` or tagging a release (`git tag v0.2.0 && git push --tags`) triggers [`.github/workflows/docker.yml`](../.github/workflows/docker.yml), which:
 1. Builds the slim `runtime` target and runs a live container smoke test against `/healthz` and `/econ/status`.
-2. Builds and pushes a multi-architecture manifest (`linux/amd64` + `linux/arm64`) to `ghcr.io/juliuslhamo/econ-proxy`.
+2. Builds and pushes a multi-architecture manifest (`linux/amd64` + `linux/arm64`) to `ghcr.io/amortia/amortia/econ-proxy`.
 
-> **First-Time GHCR Step:** By default, newly created GitHub Packages inherit private visibility. After the first workflow run completes, open **GitHub -> Packages -> `econ-proxy` -> Package settings -> Change visibility -> Public** so external developers can run `docker pull ghcr.io/juliuslhamo/econ-proxy:latest` without logging in.
+> **First-Time GHCR Step:** By default, newly created GitHub Packages inherit private visibility. After the first workflow run completes, open **GitHub -> Packages -> `econ-proxy` -> Package settings -> Change visibility -> Public** so external developers can run `docker pull ghcr.io/amortia/amortia/econ-proxy:latest` without logging in.

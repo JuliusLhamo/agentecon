@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amortia — Interactive 8-Step MCP &amp; A2A Wire Walkthrough</title>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0d1117;
+      --card: #161b22;
+      --content: #1c2331;
+      --border: #2b3446;
+      --ink: #e6edf3;
+      --muted: #8b949e;
+      --primary: #38bdf8;
+      --primary-fg: #0b1120;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+      --code-bg: #0b0f17;
+      --code-fg: #e2e8f0;
+      --node-bg: #161b22;
+      --node-up-bg: rgba(52, 211, 153, 0.08);
+      --node-up-border: rgba(52, 211, 153, 0.35);
+      --node-l2-bg: rgba(56, 189, 248, 0.08);
+      --node-l2-border: rgba(56, 189, 248, 0.35);
+    }
+    [data-theme="light"] {
+      --bg: #faf9f6;
+      --card: #ffffff;
+      --content: #f4f6fb;
+      --border: #dfe4ee;
+      --ink: #1a202c;
+      --muted: #5a6473;
+      --primary: #0284c7;
+      --primary-fg: #ffffff;
+      --ok: #047857;
+      --warn: #c2410c;
+      --err: #b91c1c;
+      --code-bg: #111827;
+      --code-fg: #e5e7eb;
+      --node-bg: #f4f6fb;
+      --node-up-bg: #edf8f5;
+      --node-up-border: #b7e1d7;
+      --node-l2-bg: #eef2fc;
+      --node-l2-border: #c3d0f5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 22px 20px 32px; display: flex; flex-direction: column; gap: 14px; }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); }
+    h1 { margin: 3px 0 4px; font-size: 21px; font-weight: 750; letter-spacing: -0.01em; }
+    h1 code { color: var(--primary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 19px; }
+    .sub { margin: 0; font-size: 13px; color: var(--muted); }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+    button.primary:hover { opacity: 0.92; color: var(--primary-fg); }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .hint { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    kbd { font-family: ui-monospace, Menlo, monospace; font-size: 11px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); }
+    .stepper { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .stepper button { white-space: nowrap; padding: 6px 11px; }
+    .stepper button.past { border-color: rgba(0,40,165,0.4); color: var(--primary); }
+    .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 900px) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 540px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .metric { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; }
+    .metric-label { font-size: 11px; color: var(--muted); }
+    .metric-val { font-size: 14px; font-weight: 700; font-family: ui-monospace, Menlo, monospace; margin-top: 3px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 5fr 7fr; gap: 14px; }
+    @media (max-width: 880px) { .grid-2 { grid-template-columns: 1fr; } }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--primary); color: var(--primary-fg); }
+    .role { font-size: 11.5px; font-family: ui-monospace, Menlo, monospace; color: var(--muted); }
+    .stage-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    h2 { margin: 10px 0 8px; font-size: 16px; line-height: 1.3; }
+    .desc { margin: 0 0 12px; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+    .why-box { background: var(--content); border: 1px solid var(--border); border-left: 3px solid var(--primary); border-radius: 7px; padding: 10px 12px; }
+    .why-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary); margin-bottom: 4px; }
+    .why-text { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+    .nav-footer { display: flex; justify-content: space-between; padding-top: 12px; margin-top: 14px; border-top: 1px solid var(--border); }
+    .wire-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .wire-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .wire-method { font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 3px 8px; border-radius: 5px; background: var(--content); border: 1px solid var(--border); }
+    pre {
+      margin: 0;
+      padding: 13px 14px;
+      border-radius: 8px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+    @keyframes dashMove { to { stroke-dashoffset: -28; } }
+    .active-edge { stroke-dasharray: 7 7; animation: dashMove 0.9s linear infinite; }
+    .node-box { transition: opacity 0.25s ease; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <div class="eyebrow">Amortia Interactive Wire Walkthrough · Apache-2.0 · MCP &amp; A2A</div>
+        <h1>How <code>amortia-proxy</code>, <code>econ-router</code> &amp; <code>amortia-audit</code> Coordinate AI Agents</h1>
+        <p class="sub">Interactive wire-level inspector — step through W3C DID (<code>did:erc8004</code>) discovery, dynamic EIP-1559 / Virtual-AMM HTTP 402 quotes, EIP-712 cumulative vouchers, SHA-256 receipt auditing, and Base L2 USDC/ETH settlement.</p>
+      </div>
+      <div class="btn-row">
+        <a href="../" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--ink);font-size:12px;font-weight:600;text-decoration:none;">← Amortia Docs</a>
+        <a href="contribution-map.html" style="display:inline-flex;align-items:center;padding:7px 13px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--ink);font-size:12px;font-weight:600;text-decoration:none;">Architecture Map</a>
+        <button id="btnTheme">Light Mode</button>
+        <button id="btnAuto">▶ Auto-Play</button>
+        <button id="btnReset">↺ Reset</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="btn-row">
+        <button data-mode="mcp" class="mode-tab">1. MCP Tool Call, Audit &amp; Retry Shield (EIP-1559)</button>
+        <button data-mode="a2a" class="mode-tab">2. Multi-Provider A2A: W3C DID, Routing, Failover &amp; Audit</button>
+        <button data-mode="analytics" class="mode-tab">3. Pay-Per-Query Analytics MCP Gateway (Base USDC)</button>
+      </div>
+      <div class="hint">Keys: <kbd>←</kbd> <kbd>→</kbd> or click stages</div>
+    </div>
+
+    <div id="stepper" class="stepper"></div>
+
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Pricing Mode</div><div id="mPricing" class="metric-val">—</div></div>
+      <div class="metric"><div class="metric-label">Live Unit Price</div><div id="mPrice" class="metric-val" style="color:var(--primary)">—</div></div>
+      <div class="metric"><div class="metric-label">Off-Chain Calls</div><div id="mOffchain" class="metric-val">—</div></div>
+      <div class="metric"><div class="metric-label">On-Chain L2 Txs</div><div id="mOnchain" class="metric-val" style="color:var(--ok)">—</div></div>
+      <div class="metric"><div class="metric-label">Channel Metered</div><div id="mMetered" class="metric-val">—</div></div>
+      <div class="metric"><div class="metric-label">Circuit / SLA</div><div id="mGuard" class="metric-val">—</div></div>
+    </div>
+
+    <div class="panel" style="overflow-x:auto">
+      <svg id="archSvg" viewBox="0 0 920 275" style="width:100%;min-width:640px;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--primary)" /></marker>
+          <marker id="arrowWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--warn)" /></marker>
+          <marker id="arrowOk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--ok)" /></marker>
+          <marker id="arrowErr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--err)" /></marker>
+        </defs>
+
+        <line id="edge-c-p" x1="225" y1="68" x2="340" y2="68" stroke="var(--border)" stroke-width="2.5" />
+        <line id="edge-p-c" x1="340" y1="92" x2="225" y2="92" stroke="var(--border)" stroke-width="2.5" />
+        <line id="edge-p-u" x1="575" y1="68" x2="690" y2="68" stroke="var(--border)" stroke-width="2.5" />
+        <line id="edge-u-p" x1="690" y1="92" x2="575" y2="92" stroke="var(--border)" stroke-width="2.5" />
+        <line id="edge-p-l2" x1="458" y1="138" x2="458" y2="188" stroke="var(--border)" stroke-width="2.5" />
+        <line id="edge-c-l2" x1="120" y1="138" x2="250" y2="218" stroke="var(--border)" stroke-width="2" stroke-dasharray="4 4" opacity="0.35" />
+
+        <g id="node-client" class="node-box">
+          <rect x="20" y="22" width="205" height="116" rx="10" fill="var(--node-bg)" stroke="var(--border)" stroke-width="2" />
+          <text x="122" y="45" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--primary)">LAYER 1 · CLIENT &amp; AUDIT</text>
+          <text x="122" y="67" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">AI Agent + econ_router</text>
+          <text x="122" y="88" text-anchor="middle" font-size="12" fill="var(--muted)">W3C DID owner verifier</text>
+          <text x="122" y="106" text-anchor="middle" font-size="12" fill="var(--muted)">EIP-712 signer &amp; budget cap</text>
+          <text x="122" y="124" text-anchor="middle" font-size="12" fill="var(--muted)">SHA-256 receipt + amortia-audit</text>
+        </g>
+
+        <g id="node-proxy" class="node-box">
+          <rect x="340" y="22" width="235" height="116" rx="10" fill="var(--node-bg)" stroke="var(--border)" stroke-width="2" />
+          <text x="458" y="45" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--primary)">LAYER 2 · PRICING &amp; DID SIDECAR</text>
+          <text x="458" y="67" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">amortia-proxy Sidecar</text>
+          <text x="458" y="88" text-anchor="middle" font-size="12" fill="var(--muted)">/.well-known/did.json + x-econ</text>
+          <text x="458" y="106" text-anchor="middle" font-size="12" fill="var(--muted)">HTTP 402 EIP-1559 / V-AMM</text>
+          <text x="458" y="124" text-anchor="middle" font-size="12" fill="var(--muted)">EIP-712 meter, receipts &amp; OTel</text>
+        </g>
+
+        <g id="node-upstream" class="node-box">
+          <rect x="690" y="22" width="210" height="116" rx="10" fill="var(--node-up-bg)" stroke="var(--node-up-border)" stroke-width="2" />
+          <text x="795" y="45" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok)">UPSTREAM · ZERO EDITS</text>
+          <text x="795" y="67" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)" id="upstreamTitle">Unmodified MCP Server</text>
+          <text x="795" y="88" text-anchor="middle" font-size="12" fill="var(--muted)" id="upstreamSub1">Plain JSON-RPC :8000</text>
+          <text x="795" y="106" text-anchor="middle" font-size="12" fill="var(--muted)" id="upstreamSub2">No wallet, no gas, no 402</text>
+          <text x="795" y="124" text-anchor="middle" font-size="12" fill="var(--muted)">Private internal network</text>
+        </g>
+
+        <g id="node-l2" class="node-box">
+          <rect x="195" y="188" width="525" height="72" rx="10" fill="var(--node-l2-bg)" stroke="var(--node-l2-border)" stroke-width="2" />
+          <text x="458" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--primary)">LAYER 3 · BASE L2 SETTLEMENT (ETH &amp; CIRCLE USDC)</text>
+          <text x="458" y="232" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">EscrowBatchSettlement · ERC-8004 Registry · StakeSlashingAdapter</text>
+          <text x="458" y="250" text-anchor="middle" font-size="12" fill="var(--muted)">78.8 L2 gas/call (1,130× amort.) · O(1) Pull-Over-Push · Optional Schema Slashing</text>
+        </g>
+
+        <g id="edgePillGroup">
+          <rect id="edgePillBg" x="235" y="34" width="115" height="22" rx="11" fill="var(--primary)" />
+          <text id="edgePillText" x="292" y="49" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--primary-fg)">POST /mcp</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <div class="stage-head">
+            <span id="stageBadge" class="badge">Stage 1 / 7</span>
+            <span id="stageRole" class="role">Client → Proxy → Upstream</span>
+          </div>
+          <h2 id="stageTitle">—</h2>
+          <p id="stageDesc" class="desc">—</p>
+          <div class="why-box">
+            <div class="why-title">Why This Matters (Architecture Insight)</div>
+            <p id="stageWhy" class="why-text">—</p>
+          </div>
+        </div>
+        <div class="nav-footer">
+          <button id="btnPrev">← Previous Stage</button>
+          <button id="btnNext" class="primary">Next Stage →</button>
+        </div>
+      </div>
+
+      <div class="panel" style="min-width:0">
+        <div class="wire-top">
+          <span class="wire-label">Wire-Level Protocol Inspector</span>
+          <span id="wireMethod" class="wire-method">POST /mcp</span>
+        </div>
+        <pre id="wirePayload"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      mcp: {
+        upstreamTitle: "Unmodified MCP Server",
+        upstreamSub1: "POST /mcp (:8000)",
+        upstreamSub2: "RAG / GPU Tool — zero crypto",
+        stages: [
+          {
+            short: "1. Free Discovery",
+            title: "Free MCP Schema Discovery (tools/list)",
+            role: "Client → econ-proxy → MCP Server",
+            activeNodes: ["client", "proxy", "upstream"],
+            activeEdges: [
+              { id: "edge-c-p", color: "ok", marker: "arrowOk" },
+              { id: "edge-p-u", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 282, y: 46, text: "tools/list ($0)", tone: "ok" },
+            metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "0", onchain: "0", metered: "0 wei", guard: "OK (Free)" },
+            desc: "An autonomous LLM client discovers what tools the server offers by sending a standard JSON-RPC tools/list request. econ-proxy recognizes read-only discovery and forwards it directly to the unmodified MCP server with zero payment required.",
+            why: "Preserves 100% backward compatibility with standard MCP hosts—agents never have to pay just to inspect tool schemas.",
+            wireMethod: "POST /mcp  →  HTTP 200 OK (Pass-through)",
+            payload: `// Request (Client → econ-proxy:8090/mcp)
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/list"
+}
+
+// Response (forwarded unchanged from unmodified MCP server)
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      { "name": "rag_query", "description": "Query indexed PDFs via local GPU/vLLM" }
+    ]
+  }
+}`
+          },
+          {
+            short: "2. HTTP 402 Quote",
+            title: "Unpaid tools/call Triggers Dynamic HTTP 402 Quote",
+            role: "Client ↔ econ-proxy (Intercepted)",
+            activeNodes: ["client", "proxy"],
+            activeEdges: [
+              { id: "edge-c-p", color: "warn", marker: "arrowWarn" },
+              { id: "edge-p-c", color: "warn", marker: "arrowWarn" },
+            ],
+            pill: { x: 282, y: 112, text: "402 Dynamic Quote", tone: "warn" },
+            metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "0", onchain: "0", metered: "0 wei", guard: "402 Quote" },
+            desc: "When the agent invokes tools/call without an X-PAYMENT header, econ-proxy intercepts the request before it touches the GPU server and replies with HTTP 402 Payment Required containing its W3C agent_did (did:erc8004), live EIP-1559 unit price, epoch, and Base Sepolia L2 settlement contract.",
+            why: "Just like blockchain microgrids (Power Ledger in Australia) meter distributed solar supply with cryptographic meter identity, binding every 402 quote to a verifiable DID protects upstream GPU capacity before execution.",
+            wireMethod: "HTTP/1.1 402 Payment Required",
+            payload: `{
+  "error": "payment_required",
+  "reason": "missing X-PAYMENT header",
+  "x402": {
+    "protocol": "x402-dynamic-v1",
+    "pricing_mode": "eip1559",
+    "provider": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "agent_did": "did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:1",
+    "unit_price_wei": 100000000000000,
+    "utilization": 0.0,
+    "epoch": 0,
+    "settlement_contract": "0x82120fFb9F3e073Cc34e7829E2a59295313D9417",
+    "chain_id": 84532
+  }
+}`
+          },
+          {
+            short: "3. EIP-712 Sign",
+            title: "Client Router Verifies DID, Checks Budget & Signs Cumulative Voucher",
+            role: "Local inside econ_router (0 On-Chain Gas)",
+            activeNodes: ["client"],
+            activeEdges: [],
+            pill: { x: 122, y: 158, text: "Local EIP-712 Sign", tone: "blue" },
+            metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "0", onchain: "0", metered: "0 wei", guard: "DID + Budget OK" },
+            desc: "EconomicMCPClient verifies that the provider's agent_did resolves to its ERC-8004 owner, confirms max_call_cost fits within the hard budget ceiling, increments the off-chain channel nonce, and signs a typed EIP-712 CumulativeVoucher bound to Base Sepolia (chainId 84532).",
+            why: "Zero blockchain latency and zero L2 gas per call—subsequent calls reuse the cached quote in 0-RTT (8.95 ms median overhead; 0.47% at 14.8B vLLM scale).",
+            wireMethod: "Header: X-PAYMENT (base64 EIP-712 Voucher)",
+            payload: `// Signed locally by econ_router (no RPC call, ~1 ms)
+{
+  "domain": {
+    "name": "A2AMCPEcon",
+    "version": "1",
+    "chainId": 84532,
+    "verifyingContract": "0x82120fFb9F3e073Cc34e7829E2a59295313D9417"
+  },
+  "voucher": {
+    "client": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "provider": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "channelId": 69186185057010,
+    "cumulativeAuthorized": 1000000000000000,
+    "maxCallCost": 1000000000000000,
+    "nonce": 1
+  },
+  "signature": "0x9b4f...e11c"
+}`
+          },
+          {
+            short: "4. Verify & Forward",
+            title: "Sidecar Verifies Signature & Forwards Plain JSON-RPC",
+            role: "Client → econ-proxy → Unmodified MCP Server",
+            activeNodes: ["client", "proxy", "upstream"],
+            activeEdges: [
+              { id: "edge-c-p", color: "blue", marker: "arrowBlue" },
+              { id: "edge-p-u", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 632, y: 46, text: "Plain JSON-RPC", tone: "ok" },
+            metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "1", onchain: "0", metered: "100.0T wei", guard: "Verified" },
+            desc: "econ-proxy recovers the ECDSA signer off-chain, checks that maxCallCost >= current dynamic price and cumulativeAuthorized covers prior metered spend, then forwards plain JSON-RPC to the unmodified MCP server on the private internal network.",
+            why: "Upstream tool developers never touch Web3, wallets, or billing code—and the upstream port is never exposed publicly, preventing payment bypass.",
+            wireMethod: "POST http://rag-mcp:8000/mcp (Internal Network)",
+            payload: `// Upstream MCP server receives a completely standard request:
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "rag_query",
+    "arguments": { "query": "How does EIP-1559 keep utilization stable?" }
+  }
+}
+
+// Upstream returns result + token usage:
+{
+  "result": {
+    "content": [{ "type": "text", "text": "EIP-1559 multiplicative base fees..." }],
+    "usage": { "output_tokens": 116 }
+  }
+}`
+          },
+          {
+            short: "5. Audit & Receipt",
+            title: "Post-Call Metering, Client-Verified Receipt & Hash-Chained Audit Log",
+            role: "MCP Server → econ-proxy → Client (verify_metered_receipt)",
+            activeNodes: ["upstream", "proxy", "client"],
+            activeEdges: [
+              { id: "edge-u-p", color: "ok", marker: "arrowOk" },
+              { id: "edge-p-c", color: "blue", marker: "arrowBlue" },
+            ],
+            pill: { x: 282, y: 112, text: "200 + Verified Receipt", tone: "blue" },
+            metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "1", onchain: "0", metered: "1100.0T wei", guard: "SHA-256 ✓" },
+            desc: "econ-proxy meters output tokens, clamps actual_cost <= maxCallCost, signs X-PAYMENT-RESPONSE (with SHA-256 output_hash), and emits an OTel/MLflow 3 span. On receipt, econ_router cryptographically verifies the EIP-191 signature + canonical JSON output_hash and appends a hash-chained record to the JSONL audit ledger.",
+            why: "Closes the auditability loop: single-wei overcharges or tampered responses fail client verification immediately, and the entire trail (agent_did → task_hash → voucher → output_hash) is auditable offline via econ-audit verify.",
+            wireMethod: "HTTP/1.1 200 OK  +  X-PAYMENT-RESPONSE  +  econ-audit JSONL",
+            payload: `// X-PAYMENT-RESPONSE (verified client-side by verify_metered_receipt)
+{
+  "request_id": "2",
+  "actual_cost": 1100000000000000,
+  "output_hash": "0x55d7430c0dcf2253...",   // == sha256(canonical_json(body))
+  "provider_signature": "0x8a1c...f42b"     // recovered == ERC-8004 owner
+}
+
+// Offline tamper-evident audit check:
+$ econ-audit verify /tmp/mlflow_econ_audit.jsonl
+[econ-audit] PASS | records=4 | vouchers=4 | receipts=4 | identities=4
+  DIDs: did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:1`
+          },
+          {
+            short: "6. Retry Cutoff",
+            title: "Runaway Retry Loop Triggers EIP-1559 Surge & Hard Cutoff",
+            role: "Client Circuit Breaker Halts Flood",
+            activeNodes: ["client", "proxy"],
+            activeEdges: [
+              { id: "edge-p-c", color: "err", marker: "arrowErr" },
+            ],
+            pill: { x: 282, y: 112, text: "HALTED: Budget Cap", tone: "err" },
+            metrics: { pricing: "EIP-1559 (Ep 2)", price: "126.6T wei ↑", offchain: "7", onchain: "0", metered: "776.6T wei", guard: "TRIPPED" },
+            desc: "When a buggy LLM agent enters a retry storm, utilization saturates the epoch window. EIP-1559 escalates the base fee geometrically (100T → 112.5T → 126.56T wei). On Attempt 8, EconomicMCPClient raises BudgetExceededError and halts immediately.",
+            why: "Protects both the provider's GPU capacity and the client operator's wallet automatically—no manual rate-limit rules required.",
+            wireMethod: "EconomicMCPClient  →  BudgetExceededError",
+            payload: `[Runaway Retry-Loop Shield]
+  Attempt 1..2 : paid 100.00T wei  (Epoch 0 base fee)
+  Attempt 3..6 : paid 112.50T wei  (Epoch 1: +12.5% EIP-1559 step)
+  Attempt 7    : paid 126.56T wei  (Epoch 2: +12.5% EIP-1559 step)
+  Attempt 8    : HALTED by EconomicMCPClient circuit breaker ->
+                 "Quote max_call_cost=800T exceeds remaining budget 723.4T"
+
+// On-chain transactions spent so far: ZERO (0 gas)`
+          },
+          {
+            short: "7. L2 Batch Settle",
+            title: "Amortized Multi-Channel L2 Batch Settlement (Pure L2 Gas)",
+            role: "econ-proxy → Base Sepolia L2 Escrow (L2-Only)",
+            activeNodes: ["proxy", "l2"],
+            activeEdges: [
+              { id: "edge-p-l2", color: "blue", marker: "arrowBlue" },
+            ],
+            pill: { x: 545, y: 162, text: "settleBatch() [78.8 gas/call]", tone: "blue" },
+            metrics: { pricing: "EIP-1559", price: "126.6T wei", offchain: "7,500", onchain: "1 L2 Tx", metered: "0.493 nETH/call", guard: "O(1) Claim" },
+            desc: "Triggered by channel depth K or strictly causal volatility-gated expanding-window OOD + Page-CUSUM guarded L2 optimal stopping (+6.1% Burst / +8.1% Surge / +13.4% Shift on 57,600 real Base Mainnet blocks), econ-proxy submits ONLY the latest cumulative EIP-712 voucher per channel in one EscrowBatchSettlement.settleBatch() tx on Base Sepolia.",
+            why: "Running strictly on low-fee L2 (zero L1 settlement), C=15, K=500 batching compresses execution gas by 1,130× (89,132 → 78.8 L2 gas/call, 0.493 nETH/call) while Pull-Over-Push claimAllRevenue() withdraws in constant O(1) gas (37,478 gas across 33 channels).",
+            wireMethod: "POST /admin/settle  →  Base Sepolia EscrowBatchSettlement.settleBatch()",
+            payload: `// Verified Live Base Sepolia L2 Batch Receipt (chainId 84532)
+{
+  "settled": true,
+  "contract": "0x82120fFb9F3e073Cc34e7829E2a59295313D9417",
+  "channels_settled": 15,
+  "calls_amortized": 7500,
+  "l2_gas_used": 591369,
+  "l2_gas_per_call": 78.8,              // 1,130x vs unbatched x402 (89,132)
+  "l2_fee_per_call_neth": 0.493,        // ~$0.0000015 / tool call
+  "tx_hash": "0x31717bc8...",
+  "pull_withdrawal": "claimAllRevenue() — O(1) 37,478 L2 gas (33 channels)"
+}`
+          }
+        ]
+      },
+      a2a: {
+        upstreamTitle: "Fast & Economy A2A Agents",
+        upstreamSub1: "/.well-known/{did,agent}.json",
+        upstreamSub2: "POST /a2a (tasks/send)",
+        stages: [
+          {
+            short: "1. DID & Card",
+            title: "W3C DID Document (/.well-known/did.json) & A2A Agent Card",
+            role: "Client → econ-proxy (Fast & Economy) → A2A Agents",
+            activeNodes: ["client", "proxy", "upstream"],
+            activeEdges: [
+              { id: "edge-c-p", color: "blue", marker: "arrowBlue" },
+              { id: "edge-p-u", color: "ok", marker: "arrowOk" },
+              { id: "edge-p-c", color: "blue", marker: "arrowBlue" },
+            ],
+            pill: { x: 282, y: 46, text: "GET did.json + agent.json", tone: "blue" },
+            metrics: { pricing: "EIP-1559 / AMM", price: "250T vs 80T", offchain: "0", onchain: "0", metered: "0 wei", guard: "2 DIDs ✓" },
+            desc: "MultiProviderA2ARouter discovers competing DeFi risk-audit specialists via /.well-known/did.json (W3C DID Core v1.0) and /.well-known/agent.json. Each econ-proxy sidecar injects its canonical did:erc8004 URI, live unit price, latency EWMA, and collateral stake without modifying the upstream A2A agent.",
+            why: "Decentralized identity makes heterogeneous AI agents tradable commodities across organizational boundaries—clients can verify exactly who owns an endpoint before routing a task.",
+            wireMethod: "GET /.well-known/did.json & /.well-known/agent.json",
+            payload: `// GET /.well-known/did.json (W3C DID Core v1.0)
+{
+  "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/suites/secp256k1recovery-2020/v2"],
+  "id": "did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:1",
+  "controller": "did:pkh:eip155:84532:0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "verificationMethod": [{
+    "type": "EcdsaSecp256k1RecoveryMethod2020",
+    "blockchainAccountId": "eip155:84532:0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+  }]
+}
+
+// Injected inside GET /.well-known/agent.json -> "x-econ":
+{
+  "agent_did": "did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:1",
+  "pricing_mode": "eip1559", "unit_price_wei": 250000000000000,
+  "staked_collateral_wei": 1000000000000000000, "chain_id": 84532
+}`
+          },
+          {
+            short: "2. DID & Score",
+            title: "ERC-8004 Owner Verification, Stake Filter & Disutility Routing",
+            role: "Local inside MultiProviderA2ARouter (+ cached L2 RPC)",
+            activeNodes: ["client", "l2"],
+            activeEdges: [
+              { id: "edge-c-l2", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 185, y: 185, text: "ERC-8004 DID Check", tone: "ok" },
+            metrics: { pricing: "Wardrop BR", price: "250T vs 80T", offchain: "0", onchain: "0", metered: "0 wei", guard: "DID + Stake ✓" },
+            desc: "ERC8004IdentityResolver parses each specialist's did:erc8004 URI and verifies that the advertised provider address matches the on-chain ERC-8004 owner (rejecting spoofed cheaper endpoints). Admitted specialists are ranked by generalized disutility J_i(j) = α_i · latency_j + price_j · units + γ_i · risk_j.",
+            why: "Combines cryptographic admission filtering with congestion-game best-response routing (PoA ≈ 1.05, 95.6% of omniscient oracle welfare vs. 76.3% under unpriced FIFO).",
+            wireMethod: "ERC8004IdentityResolver + score_provider(alpha, gamma)",
+            payload: `// Admission filter (rejects spoofed DIDs & unstaked providers):
+//   Fast    : did:erc8004:84532:0x502D...51Cca:1 -> owner OK, stake 1.0 ETH ✓
+//   Economy : did:erc8004:84532:0x502D...51Cca:2 -> owner OK, stake 1.0 ETH ✓
+//   Spoofed : claimed agentId=1 with wrong key  -> REJECTED ✗
+
+// High-Urgency Liquidation Bot (alpha = 5e15 wei/s):
+//   Fast    : 5e15 * 0.02s + 250T = 350T  <-- SELECTED ✓
+//   Economy : 5e15 * 0.18s +  80T = 980T
+
+// Low-Urgency Batch Analyst (alpha = 1e12 wei/s):
+//   Economy : 1e12 * 0.18s +  80T =  80.18T <-- SELECTED ✓`
+          },
+          {
+            short: "3. High-Urgency",
+            title: "High-Urgency Task Dispatched to Fast (EIP-1559)",
+            role: "Client → Fast econ-proxy → Fast Auditor",
+            activeNodes: ["client", "proxy", "upstream"],
+            activeEdges: [
+              { id: "edge-c-p", color: "blue", marker: "arrowBlue" },
+              { id: "edge-p-u", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 282, y: 46, text: "tasks/send → Fast", tone: "blue" },
+            metrics: { pricing: "EIP-1559", price: "250.0T wei", offchain: "1", onchain: "0", metered: "250.0T wei", guard: "15 ms ✓" },
+            desc: "Because x-econ already supplied a fresh quote in the Agent Card, the high-urgency bot attaches a signed EIP-712 voucher immediately on its very first POST /a2a (0-RTT) and gets a structured JSON risk audit in ~15 ms.",
+            why: "Zero extra round trips for time-critical A2A delegations, while the provider records utilization and updates its EIP-1559 controller.",
+            wireMethod: "POST :8090/a2a (tasks/send + X-PAYMENT)",
+            payload: `{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tasks/send",
+  "params": {
+    "id": "audit-w3",
+    "message": { "role": "user", "parts": [{ "type": "text", "text": "Check Aave v3 WETH/USDC health factor" }] }
+  }
+}
+// Response: status=completed | paid=250.0T wei | latency=15 ms`
+          },
+          {
+            short: "4. Economy AMM",
+            title: "Low-Urgency Tasks Route to Economy (Virtual AMM Curve)",
+            role: "Client → Economy econ-proxy → Economy Auditor",
+            activeNodes: ["client", "proxy", "upstream"],
+            activeEdges: [
+              { id: "edge-c-p", color: "ok", marker: "arrowOk" },
+              { id: "edge-p-u", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 282, y: 46, text: "tasks/send → Economy", tone: "ok" },
+            metrics: { pricing: "Virtual AMM", price: "400T→711T", offchain: "5", onchain: "0", metered: "2.69P wei", guard: "SHA-256 ✓" },
+            desc: "Low-urgency waves route to the Economy specialist behind ECON_PRICING=amm. Each 5-unit task smoothly moves along the convex constant-product capacity curve (400T → 455T → 522T → 606T → 711T wei) while every response receipt is cryptographically verified.",
+            why: "Virtual AMMs provide an automatic convex pricing barrier (Lemma 4.1) that protects finite worker slots from saturation with zero epoch lag.",
+            wireMethod: "POST :8081/a2a (Virtual AMM Live Waves)",
+            payload: `Wave 2 (LOW-URGENCY) -> Economy | paid=455.1T wei | output_hash=0xc18db7edecee...
+Wave 4 (LOW-URGENCY) -> Economy | paid=522.4T wei | output_hash=0x038de75b1357...
+Wave 6 (LOW-URGENCY) -> Economy | paid=605.9T wei | output_hash=0x2b1994180b3a...
+Wave 8 (LOW-URGENCY) -> Economy | paid=711.1T wei | output_hash=0xe2d58061e56f...`
+          },
+          {
+            short: "5. Live Failover",
+            title: "Mid-Flight Congestion Failover on Dynamic 402 Re-Quote",
+            role: "Fast 402 Spike → Router Reroutes to Economy",
+            activeNodes: ["client", "proxy"],
+            activeEdges: [
+              { id: "edge-p-c", color: "warn", marker: "arrowWarn" },
+              { id: "edge-c-p", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 282, y: 112, text: "402 Spike → Reroute!", tone: "warn" },
+            metrics: { pricing: "EIP-1559 ↑", price: "281.3T wei", offchain: "8", onchain: "0", metered: "6.60P wei", guard: "Failover ✓" },
+            desc: "When Fast gets congested and its EIP-1559 fee surges past an agent's cached voucher or indifference threshold, Fast replies HTTP 402 with the updated quote. MultiProviderA2ARouter re-scores all verified candidates mid-flight and transparently fails over to Economy (84/84 waves across 7 live vLLM models).",
+            why: "Turns dynamic pricing into decentralized load balancing—traffic shifts away from congested GPUs automatically without a central orchestrator.",
+            wireMethod: "402 Quote Escalation  →  Automatic Reroute",
+            payload: `// Fast sidecar responds HTTP 402 (new epoch base fee = 281.25T wei)
+// MultiProviderA2ARouter updates Fast quote in-memory, re-ranks verified DIDs:
+//   -> Economy now minimizes J_i(j) for moderate-urgency agent
+//   -> Signs fresh voucher for Economy and completes task transparently!`
+          },
+          {
+            short: "6. Audit & SLA",
+            title: "Cryptographic Audit Ledger (econ-audit) & Optional L2 SLA Slashing",
+            role: "Client → econ-audit CLI + Base Sepolia StakeSlashingAdapter",
+            activeNodes: ["client", "l2"],
+            activeEdges: [
+              { id: "edge-c-l2", color: "err", marker: "arrowErr" },
+            ],
+            pill: { x: 185, y: 185, text: "econ-audit + SLA Slash", tone: "ok" },
+            metrics: { pricing: "EIP-1559", price: "281.3T wei", offchain: "8", onchain: "Audited ✓", metered: "8/8 DIDs ✓", guard: "econ-audit PASS" },
+            desc: "Every verified call is hash-chained into a tamper-evident JSONL ledger verifiable via econ-audit verify. If a faulty specialist violates its signed X-SLA-COMMITMENT schema hash, the client escalates optimistically to StakeSlashingAdapter on Base Sepolia (20% slash, 50/50 burn, ERC-8004 −100).",
+            why: "Zero on-chain overhead on the happy path—complete cryptographic auditability offline via econ-audit, backed by enforceable L2 economic slashing when objective JSON schemas fail.",
+            wireMethod: "econ-audit verify  |  StakeSlashingAdapter.openSLAChallenge()",
+            payload: `$ .venv/bin/econ-audit verify /tmp/defi_risk_a2a_audit.jsonl
+[econ-audit] PASS | records=8 | vouchers=8 | receipts=8 | identities=8 | total_metered_wei=6600838361577370
+  DIDs: did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:1,
+        did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:2
+
+// Optional on-chain dispute if SchemaMismatch occurs (Base Sepolia L2):
+//   openSLAChallenge -> 20% slash (50% victim / 50% burned to 0x...dEaD) -> ERC-8004 -100`
+          }
+        ]
+      },
+      analytics: {
+        upstreamTitle: "Pay-Per-Query Data MCP",
+        upstreamSub1: "readonly=1 SQLite / ClickHouse",
+        upstreamSub2: "examples/03_pay_per_query_data_mcp",
+        stages: [
+          {
+            short: "1. Free Catalog",
+            title: "Free Discovery of Read-Only SQL & Analytics MCP Tools",
+            role: "Client → amortia-proxy → Data MCP Gateway",
+            activeNodes: ["client", "proxy", "upstream"],
+            activeEdges: [
+              { id: "edge-c-p", color: "ok", marker: "arrowOk" },
+              { id: "edge-p-u", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 282, y: 46, text: "tools/list ($0)", tone: "ok" },
+            metrics: { pricing: "EIP-1559", price: "0.001 USDC", offchain: "0", onchain: "0", metered: "0 USDC", guard: "5 Tools Free" },
+            desc: "An autonomous analytics agent calls tools/list for free (and inspects /.well-known/did.json) to discover parameterized, read-only SQLite / ClickHouse query tools—no manual API key signup or monthly enterprise contract required.",
+            why: "Makes institutional and public analytical datasets agent-accessible with micro-metered pay-per-query economics and cryptographic provenance.",
+            wireMethod: "POST /mcp (tools/list)  →  HTTP 200 OK",
+            payload: `{
+  "tools": [
+    "list_tables",
+    "query_block_gas_window",
+    "query_pool_liquidity_window",
+    "get_gas_percentiles",
+    "detect_fee_shock_windows"
+  ]
+}`
+          },
+          {
+            short: "2. Metered Query",
+            title: "Parameterized Read-Only Query Metered in Circle USDC",
+            role: "Client ↔ amortia-proxy ↔ ClickHouse / SQLite MCP",
+            activeNodes: ["client", "proxy", "upstream"],
+            activeEdges: [
+              { id: "edge-c-p", color: "blue", marker: "arrowBlue" },
+              { id: "edge-p-u", color: "ok", marker: "arrowOk" },
+              { id: "edge-u-p", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 632, y: 46, text: "readonly=1 Query", tone: "ok" },
+            metrics: { pricing: "EIP-1559", price: "0.001 USDC", offchain: "1", onchain: "0", metered: "0.006 USDC", guard: "Span Guard ✓" },
+            desc: "The agent executes a bounded window query over the SQLite/ClickHouse backend behind amortia-proxy. The server enforces MAX_BLOCK_SPAN=10,000 and readonly=1, metering 6 complexity units against the client's TokenCumulativeVoucher (Base USDC).",
+            why: "Eliminates volatile-token haircut and client bank-run exposure by denominating cumulative channels directly in Circle USDC.",
+            wireMethod: "tools/call: query_pool_liquidity_window (Base USDC)",
+            payload: `{
+  "backend": "clickhouse-readonly (examples/03_pay_per_query_data_mcp)",
+  "settlement_token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "rows_returned": 600,
+  "usage": { "output_tokens": 60 }
+}
+// Metered by amortia-proxy: 6 units × 0.001 USDC = 0.006 USDC (verified output_hash)`
+          },
+          {
+            short: "3. 0-RTT Streaming",
+            title: "0-RTT Multi-Query Session with Durable SQLite WAL Storage",
+            role: "Client ↔ amortia-proxy ↔ ClickHouse / SQLite MCP",
+            activeNodes: ["client", "proxy", "upstream"],
+            activeEdges: [
+              { id: "edge-c-p", color: "blue", marker: "arrowBlue" },
+              { id: "edge-p-u", color: "ok", marker: "arrowOk" },
+              { id: "edge-p-c", color: "blue", marker: "arrowBlue" },
+            ],
+            pill: { x: 282, y: 112, text: "0-RTT Channel", tone: "blue" },
+            metrics: { pricing: "EIP-1559", price: "0.001 USDC", offchain: "5", onchain: "0", metered: "0.017 USDC", guard: "SQLite WAL ✓" },
+            desc: "Subsequent analytics queries reuse the cached EIP-1559 quote with zero 402 round-trips, incrementing the cumulative USDC voucher nonce in memory and persisting each updated record to SQLite WAL / PostgreSQL so container restarts never lose revenue.",
+            why: "Delivers sub-10ms middleware overhead per call while keeping every signed SHA-256 receipt verified in the client's hash-chained audit ledger.",
+            wireMethod: "tools/call: detect_fee_shock_windows (0-RTT Warm Loop)",
+            payload: `{
+  "channel_id": 1,
+  "nonce": 5,
+  "cumulative_authorized_usdc": "0.025000",
+  "cumulative_metered_usdc": "0.017000",
+  "storage_backend": "sqlite:////data/vouchers.db (WAL)",
+  "receipt_status": "EIP-191 + SHA-256 output_hash verified"
+}`
+          },
+          {
+            short: "4. Guarded Settle",
+            title: "amortia-settler Flushes USDC Batch to Base L2",
+            role: "amortia-settler → amortia-proxy → Base L2",
+            activeNodes: ["proxy", "l2"],
+            activeEdges: [
+              { id: "edge-p-l2", color: "ok", marker: "arrowOk" },
+            ],
+            pill: { x: 545, y: 162, text: "POST /admin/settle (L2)", tone: "ok" },
+            metrics: { pricing: "EIP-1559", price: "0.001 USDC", offchain: "5+", onchain: "1 L2 Tx", metered: "0.017 Settled", guard: "+13.4% L2 Saved" },
+            desc: "The autonomous amortia-settler daemon (Docker Compose or Kubernetes CronJob) polls live Base L2 baseFeePerGas and triggers POST /admin/settle via Guarded L2 Optimal Stopping, settling all accumulated USDC channels in one atomic settleBatchToken() call.",
+            why: "Amortizes hundreds of sub-cent analytics queries into a single Base L2 transaction (78.8 L2 gas/call) with Pull-Over-Push provider withdrawal.",
+            wireMethod: "POST /admin/settle  →  EscrowBatchSettlement.settleBatchToken()",
+            payload: `{
+  "active_channels": 1,
+  "queries_batched": 5,
+  "settlement_asset": "Base Circle USDC",
+  "total_metered_usdc": "0.017000",
+  "l2_transactions": 1,
+  "guarded_dp_policy": "CV gate + OOD/Page-CUSUM + Markov Bellman",
+  "audit_ledger": "amortia-audit verify PASS + Prometheus /metrics + MLflow OTLP"
+}`
+          }
+        ]
+      }
+    };
+
+    let currentMode = "mcp";
+    let currentIdx = 0;
+    let autoTimer = null;
+
+    const EDGE_IDS = ["edge-c-p", "edge-p-c", "edge-p-u", "edge-u-p", "edge-p-l2", "edge-c-l2"];
+    const NODE_IDS = ["client", "proxy", "upstream", "l2"];
+    const TONE_COLOR = { blue: "var(--primary)", ok: "var(--ok)", warn: "var(--warn)", err: "var(--err)" };
+
+    function render() {
+      const sc = SCENARIOS[currentMode];
+      const st = sc.stages[currentIdx];
+
+      document.querySelectorAll(".mode-tab").forEach(btn => {
+        btn.className = "mode-tab" + (btn.dataset.mode === currentMode ? " primary" : "");
+      });
+
+      const stepper = document.getElementById("stepper");
+      stepper.innerHTML = "";
+      sc.stages.forEach((s, i) => {
+        const b = document.createElement("button");
+        b.className = i === currentIdx ? "primary" : (i < currentIdx ? "past" : "");
+        b.textContent = s.short;
+        b.onclick = () => { stopAuto(); currentIdx = i; render(); };
+        stepper.appendChild(b);
+      });
+
+      document.getElementById("upstreamTitle").textContent = sc.upstreamTitle;
+      document.getElementById("upstreamSub1").textContent = sc.upstreamSub1;
+      document.getElementById("upstreamSub2").textContent = sc.upstreamSub2;
+
+      document.getElementById("mPricing").textContent = st.metrics.pricing;
+      document.getElementById("mPrice").textContent = st.metrics.price;
+      document.getElementById("mOffchain").textContent = st.metrics.offchain;
+      document.getElementById("mOnchain").textContent = st.metrics.onchain;
+      document.getElementById("mMetered").textContent = st.metrics.metered;
+      document.getElementById("mGuard").textContent = st.metrics.guard;
+
+      NODE_IDS.forEach(nid => {
+        const g = document.getElementById("node-" + nid);
+        const rect = g.querySelector("rect");
+        const active = st.activeNodes.includes(nid);
+        g.setAttribute("opacity", active ? "1" : "0.35");
+        rect.setAttribute("stroke", active ? "var(--primary)" : "var(--border)");
+        rect.setAttribute("stroke-width", active ? "2.6" : "1.5");
+      });
+
+      EDGE_IDS.forEach(eid => {
+        const el = document.getElementById(eid);
+        el.setAttribute("stroke", "var(--border)");
+        el.setAttribute("stroke-width", "2");
+        el.setAttribute("opacity", eid === "edge-c-l2" ? "0.25" : "0.55");
+        el.removeAttribute("marker-end");
+        el.classList.remove("active-edge");
+      });
+      st.activeEdges.forEach(ae => {
+        const el = document.getElementById(ae.id);
+        el.setAttribute("stroke", TONE_COLOR[ae.color] || "#0028a5");
+        el.setAttribute("stroke-width", "3.2");
+        el.setAttribute("opacity", "1");
+        el.setAttribute("marker-end", `url(#${ae.marker})`);
+        el.classList.add("active-edge");
+      });
+
+      const pillBg = document.getElementById("edgePillBg");
+      const pillText = document.getElementById("edgePillText");
+      pillText.textContent = st.pill.text;
+      const pillW = Math.max(115, st.pill.text.length * 7.4 + 22);
+      pillBg.setAttribute("x", st.pill.x - pillW / 2);
+      pillBg.setAttribute("y", st.pill.y - 11);
+      pillBg.setAttribute("width", pillW);
+      pillBg.setAttribute("fill", TONE_COLOR[st.pill.tone] || "#0028a5");
+      pillText.setAttribute("x", st.pill.x);
+      pillText.setAttribute("y", st.pill.y + 4);
+
+      document.getElementById("stageBadge").textContent = `Stage ${currentIdx + 1} / ${sc.stages.length}`;
+      document.getElementById("stageRole").textContent = st.role;
+      document.getElementById("stageTitle").textContent = st.title;
+      document.getElementById("stageDesc").textContent = st.desc;
+      document.getElementById("stageWhy").textContent = st.why;
+      document.getElementById("wireMethod").textContent = st.wireMethod;
+      document.getElementById("wirePayload").textContent = st.payload;
+
+      document.getElementById("btnPrev").disabled = currentIdx === 0;
+      document.getElementById("btnNext").textContent =
+        currentIdx === sc.stages.length - 1 ? "Restart Scenario ↺" : "Next Stage →";
+    }
+
+    function stopAuto() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        document.getElementById("btnAuto").textContent = "▶ Auto-Play";
+      }
+    }
+
+    document.querySelectorAll(".mode-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        stopAuto();
+        currentMode = btn.dataset.mode;
+        currentIdx = 0;
+        document.getElementById("btnTheme").addEventListener("click", () => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute("data-theme") !== "light";
+      root.setAttribute("data-theme", isDark ? "light" : "dark");
+      document.getElementById("btnTheme").textContent = isDark ? "Dark Mode" : "Light Mode";
+    });
+
+    render();
+      });
+    });
+
+    document.getElementById("btnPrev").addEventListener("click", () => {
+      stopAuto();
+      if (currentIdx > 0) { currentIdx--; render(); }
+    });
+
+    document.getElementById("btnNext").addEventListener("click", () => {
+      stopAuto();
+      const len = SCENARIOS[currentMode].stages.length;
+      currentIdx = (currentIdx + 1) % len;
+      document.getElementById("btnTheme").addEventListener("click", () => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute("data-theme") !== "light";
+      root.setAttribute("data-theme", isDark ? "light" : "dark");
+      document.getElementById("btnTheme").textContent = isDark ? "Dark Mode" : "Light Mode";
+    });
+
+    render();
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      stopAuto();
+      currentIdx = 0;
+      document.getElementById("btnTheme").addEventListener("click", () => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute("data-theme") !== "light";
+      root.setAttribute("data-theme", isDark ? "light" : "dark");
+      document.getElementById("btnTheme").textContent = isDark ? "Dark Mode" : "Light Mode";
+    });
+
+    render();
+    });
+
+    document.getElementById("btnAuto").addEventListener("click", () => {
+      if (autoTimer) {
+        stopAuto();
+      } else {
+        document.getElementById("btnAuto").textContent = "⏸ Pause";
+        autoTimer = setInterval(() => {
+          const len = SCENARIOS[currentMode].stages.length;
+          currentIdx = (currentIdx + 1) % len;
+          document.getElementById("btnTheme").addEventListener("click", () => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute("data-theme") !== "light";
+      root.setAttribute("data-theme", isDark ? "light" : "dark");
+      document.getElementById("btnTheme").textContent = isDark ? "Dark Mode" : "Light Mode";
+    });
+
+    render();
+        }, 3200);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        stopAuto();
+        const len = SCENARIOS[currentMode].stages.length;
+        if (currentIdx < len - 1) { currentIdx++; render(); }
+      } else if (e.key === "ArrowLeft") {
+        stopAuto();
+        if (currentIdx > 0) { currentIdx--; render(); }
+      }
+    });
+
+    document.getElementById("btnTheme").addEventListener("click", () => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute("data-theme") !== "light";
+      root.setAttribute("data-theme", isDark ? "light" : "dark");
+      document.getElementById("btnTheme").textContent = isDark ? "Dark Mode" : "Light Mode";
+    });
+
+    render();
+  </script>
+</body>
+</html>

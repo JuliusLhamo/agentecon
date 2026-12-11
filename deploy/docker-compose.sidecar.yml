@@ -25,7 +25,7 @@ services:
 
   # 2. The `econ-proxy` non-invasive economic sidecar (publicly exposed on :8080).
   econ-proxy:
-    image: ghcr.io/juliuslhamo/econ-proxy:latest
+    image: ghcr.io/amortia/amortia/econ-proxy:latest
     ports:
       - "8080:8080"
     environment:

@@ -43,7 +43,7 @@ spec:
 
         # 2. Non-invasive `econ-proxy` sidecar (sole container exposed by Service)
         - name: econ-proxy
-          image: ghcr.io/juliuslhamo/econ-proxy:latest
+          image: ghcr.io/amortia/amortia/econ-proxy:latest
           imagePullPolicy: Always
           ports:
             - name: http-econ
