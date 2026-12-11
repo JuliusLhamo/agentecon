@@ -6,23 +6,7 @@ Amortia ships a production **Helm v3 chart** (`charts/econ-proxy`, published to 
 
 ## 1. Two Supported Topologies
 
-```mermaid
-flowchart TB
-    subgraph T1["Topology 1: Standalone Gateway (Default)"]
-        direction LR
-        S1["K8s Service (:8080)"] --> P1["Pod: econ-proxy"]
-        P1 -- "Cluster DNS<br/>econ.target" --> S2["Existing Internal Service (:8000)"]
-        S2 --> U1["Existing MCP/A2A Deployment"]
-    end
-
-    subgraph T2["Topology 2: Co-Located Pod Sidecar (upstreamSidecar.enabled=true)"]
-        direction LR
-        S3["K8s Service (:8080)"] --> P2
-        subgraph P2["Single Pod (Shared Loopback)"]
-            EP["econ-proxy (:8080)<br/>UID 10001 · readOnlyRootFS"] -- "http://127.0.0.1:8000" --> UP["upstream-agent (:8000)<br/>Not exposed by Service"]
-        end
-    end
-```
+Choose between wrapping an existing internal `Service` or co-locating `econ-proxy` inside the same Pod over loopback (`127.0.0.1:8000`):
 
 | Topology | When to Choose | Network Hop | Upstream Changes |
 | :--- | :--- | :--- | :--- |

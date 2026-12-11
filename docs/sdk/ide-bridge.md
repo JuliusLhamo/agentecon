@@ -6,13 +6,7 @@ Desktop and IDE agents (**Claude Desktop**, **Cursor**, **Windsurf**, **Cline**)
 
 ## How It Works
 
-```mermaid
-flowchart LR
-    IDE["Claude Desktop / Cursor<br/>(MCP stdio)"] -- "JSON-RPC 2.0 stdin/stdout" --> Bridge["amortia-bridge<br/>Hard Budget Cap · DID Check · Audit"]
-    Bridge -- "Free: initialize, tools/list" --> Proxy["Remote amortia-proxy<br/>(HTTP /mcp)"]
-    Bridge -- "Paid: tools/call + X-PAYMENT" --> Proxy
-    Bridge --> Log[("~/.amortia/stdio_audit.jsonl")]
-```
+`amortia-bridge` sits between your local IDE MCP host (`stdin`/`stdout`) and any remote `amortia-proxy` (`POST /mcp`):
 
 - **Protocol hygiene:** Strict newline-delimited JSON-RPC 2.0 goes to `stdout`; diagnostic spend/receipt logs go strictly to `stderr`.
 - **Free discovery:** `initialize`, `ping`, `tools/list`, `resources/list`, `resources/templates/list`, and `prompts/list` pass through without signing vouchers.

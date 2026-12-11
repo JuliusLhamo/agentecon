@@ -84,12 +84,7 @@ curl -fsS http://127.0.0.1:8080/metrics | head -n 20
 
 The canonical sidecar template at `deploy/docker-compose.sidecar.yml` isolates your unmodified MCP/A2A container on a private Docker bridge network so clients **cannot bypass `econ-proxy`**:
 
-```mermaid
-flowchart LR
-    Client["External Client (:8080)"] --> Proxy["econ-proxy<br/>ports: 8080:8080<br/>read_only: true · UID 10001"]
-    Proxy -- "Private bridge: econ-internal" --> Agent["your-agent<br/>expose: 8000 (NO host ports)"]
-    Proxy --> Vol[("Named Volume<br/>/data/vouchers.db")]
-```
+`econ-proxy` publishes host port `8080`, while `your-agent` uses `expose: ["8000"]` on the private `econ-internal` bridge network (zero host port binding, zero payment bypass).
 
 ```yaml
 services:

@@ -92,11 +92,7 @@ markdown_extensions:
   - pymdownx.inlinehilite
   - pymdownx.keys
   - pymdownx.snippets
-  - pymdownx.superfences:
-      custom_fences:
-        - name: mermaid
-          class: mermaid
-          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.tasklist:
@@ -109,6 +105,7 @@ nav:
   - Architecture:
       - System & Agent Stack: architecture/overview.md
       - 8-Step Request Lifecycle: architecture/request-lifecycle.md
+      - Source & Spec Index: architecture/source-map.md
   - Capabilities:
       - W3C DID Identity (did:erc8004): capabilities/identity-and-did.md
       - Dynamic Pricing & Spend Firewall: capabilities/dynamic-pricing.md

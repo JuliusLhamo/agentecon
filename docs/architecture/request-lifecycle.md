@@ -6,39 +6,27 @@ This page traces the exact wire protocol between an `econ_router` client, an `am
 
 ## Sequence Diagram
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant C as Client (econ_router)
-    participant P as Sidecar (amortia-proxy)
-    participant U as Upstream MCP / A2A
-    participant L2 as Base L2 (ERC-8004 & Escrow)
-
-    C->>P: GET /.well-known/did.json & /.well-known/agent.json
-    P-->>C: W3C DID document + Agent Card enriched with x-econ pricing & stake
-    opt require_verified_identity=True
-        C->>L2: eth_call ownerOf(agentId)
-        L2-->>C: Verified provider EVM owner address
-    end
-
-    C->>P: POST /mcp (tools/call) or POST /a2a (tasks/send) [no X-PAYMENT]
-    P-->>C: HTTP 402 Payment Required (quote: unit_price, channel params, settlement_token, DID)
-
-    Note over C: Check budget ceiling & circuit breaker.<br/>Sign EIP-712 CumulativeVoucher (or TokenCumulativeVoucher).
-
-    C->>P: POST /mcp or /a2a + X-PAYMENT: <signed EIP-712 voucher JSON>
-    Note over P: Verify EIP-712 signature, nonce monotonicity, expiry,<br/>and cumulative headroom >= quoted call ceiling.
-    P->>U: Forward original unmodified HTTP request (JSON or SSE)
-    U-->>P: Upstream response (JSON-RPC result or SSE token stream)
-
-    Note over P: Meter output tokens / units.<br/>Advance EIP-1559 or Virtual-AMM state.<br/>Persist voucher in SQLite/Postgres.<br/>Sign SHA-256 output_hash receipt + optional SLA commitment.
-
-    P-->>C: HTTP 200 OK + X-PAYMENT-RESPONSE + X-SLA-COMMITMENT
-    Note over C: Verify provider EIP-191 signature & SHA-256(body) == output_hash.<br/>Append hash-chained record to JSONL audit ledger.
-
-    Note over P,L2: Asynchronous batch flush (amortia-settler / CronJob)
-    P->>L2: settleBatch() / settleBatchToken() — 1 tx for all active channels
-    L2-->>P: ChannelSettled events (Pull-Over-Push providerBalance credited)
+```text
+Client (econ_router)              Sidecar (amortia-proxy)          Upstream (:8000)       Base L2
+        │                                    │                            │                  │
+        │ 1. GET /.well-known/did.json       │                            │                  │
+        │    GET /.well-known/agent.json     │                            │                  │
+        ├───────────────────────────────────▶│                            │                  │
+        │ 2. [Optional] eth_call agents(id)  │                            │                  │
+        ├────────────────────────────────────┼────────────────────────────┼─────────────────▶│
+        │ 3. POST /mcp or /a2a (no payment)  │                            │                  │
+        ├───────────────────────────────────▶│                            │                  │
+        │ 4. HTTP 402 Quote (price, DID, L2) │                            │                  │
+        │◀───────────────────────────────────┤                            │                  │
+        │ 5. Budget cap -> Sign EIP-712      │                            │                  │
+        │    POST + X-PAYMENT                │                            │                  │
+        ├───────────────────────────────────▶│ 6. Forward unmodified call │                  │
+        │                                    ├───────────────────────────▶│                  │
+        │                                    │    JSON-RPC or SSE stream  │                  │
+        │ 7. HTTP 200 + X-PAYMENT-RESPONSE   │◀───────────────────────────┤                  │
+        │◀───────────────────────────────────┤                            │                  │
+        │    Verify SHA-256 -> Audit JSONL   │ 8. [Async] settleBatch() / settleBatchToken() │
+        │                                    ├────────────────────────────┼─────────────────▶│
 ```
 
 ---

@@ -8,22 +8,11 @@ Amortia operates as a **non-invasive economic, identity, and audit control plane
 
 Each layer of the modern agent stack answers a distinct engineering concern:
 
-```mermaid
-flowchart TB
-    subgraph L4["Layer 4 — Economic, Identity & Audit Middleware (Amortia)"]
-        A1["W3C DID Identity (did:erc8004) · HTTP 402 Dynamic Pricing · EIP-712 Channels · SHA-256 Receipts · L2 Batch Settlement"]
-    end
-    subgraph L3["Layer 3 — Agent-to-Agent Coordination (A2A)"]
-        A2["Agent Cards (/.well-known/agent.json) · Task Delegation · Multi-Turn Negotiation"]
-    end
-    subgraph L2["Layer 2 — Tool & Data Context (MCP)"]
-        A3["JSON-RPC 2.0 (/mcp) · tools/list · tools/call · Resources & Prompts"]
-    end
-    subgraph L1["Layer 1 — Reasoning & Execution"]
-        A4["LLMs (vLLM, Claude, GPT, Gemini) · Frameworks (LangGraph, CrewAI, ADK, FastMCP)"]
-    end
-
-    L4 --> L3 --> L2 --> L1
+```text
+Layer 4  Amortia      W3C DID (did:erc8004) · HTTP 402 Pricing · EIP-712 Channels · SHA-256 Receipts · Base L2 Batching
+Layer 3  A2A          Agent Cards (/.well-known/agent.json + x-econ) · Multi-Provider Task Delegation
+Layer 2  MCP          JSON-RPC 2.0 (/mcp) · tools/list · tools/call · Resources, Prompts & Streamable SSE
+Layer 1  Runtime      LLMs (vLLM, Claude, GPT, Gemini) · Frameworks (FastMCP, LangGraph, CrewAI, ADK)
 ```
 
 - **MCP** connects an agent to stateless tools and data sources (`POST /mcp`).
@@ -34,34 +23,19 @@ flowchart TB
 
 ## End-to-End Component Topology
 
-```mermaid
-flowchart LR
-    subgraph ClientSide["Client / Orchestrator"]
-        Agent["LLM / IDE Agent"]
-        Router["econ_router / amortia-bridge<br/>Budget Cap · DID Check · Receipt Audit"]
-        Ledger[("Hash-Chained<br/>JSONL Audit Ledger")]
-    end
-
-    subgraph ProviderSide["Provider Pod / Host (Isolated Internal Network)"]
-        Proxy["amortia-proxy (:8080)<br/>HTTP 402 · EIP-1559 / AMM · /metrics · OTLP"]
-        Store[("Voucher Store<br/>SQLite WAL / Postgres")]
-        Upstream["Unmodified MCP or A2A Server (:8000)<br/>Not publicly exposed"]
-    end
-
-    subgraph Settlement["Base Layer-2 (8453 / 84532)"]
-        Settler["amortia-settler<br/>Guarded L2 DP Daemon"]
-        Escrow["EscrowBatchSettlement.sol<br/>ETH + ERC-20 USDC"]
-        Reg["ERC-8004 Registry &<br/>StakeSlashingAdapter.sol"]
-    end
-
-    Agent --> Router
-    Router --> Ledger
-    Router -- "HTTP + X-PAYMENT / X-PAYMENT-RESPONSE" --> Proxy
-    Proxy --> Store
-    Proxy -- "127.0.0.1 / Private Bridge" --> Upstream
-    Settler -- "POST /admin/settle" --> Proxy
-    Proxy -- "settleBatch / settleBatchToken" --> Escrow
-    Router -. "Optional eth_call ownerOf()" .-> Reg
+```text
+Client / Orchestrator                       Provider Pod / Host (Private Network)
+┌─────────────────────────────────┐         ┌────────────────────────┐      ┌─────────────────────────┐
+│ AI Agent / IDE Host             │         │ amortia-proxy (:8080)  │      │ Unmodified MCP / A2A    │
+│   └─ econ_router / bridge       │──HTTP──▶│  · HTTP 402 / EIP-1559 │─────▶│  Server (:8000)         │
+│        └─ JSONL Audit Ledger    │◀─200────│  · SHA-256 receipts    │ 127  │  (Not publicly exposed) │
+└────────────────┬────────────────┘         │  · /metrics & OTLP     │ .0.0 └─────────────────────────┘
+                 │                          └───────────┬────────────┘  .1
+                 │ eth_call agents(id)                  │ SQLite WAL / Postgres
+                 ▼                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Base Layer-2 (8453 / 84532):  ERC-8004 Registry  ·  EscrowBatchSettlement (ETH/USDC)  ·  Settler    │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Key Architectural Boundaries

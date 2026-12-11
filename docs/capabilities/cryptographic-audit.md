@@ -6,16 +6,7 @@ Every paid MCP or A2A call routed through Amortia produces a verifiable cryptogr
 
 ## What Gets Signed on Every Call
 
-```mermaid
-flowchart LR
-    Req["Canonical Request JSON<br/>task_hash = SHA-256(req)"] --> Rec["Hash-Chained AuditRecord"]
-    DID["Provider DID<br/>did:erc8004:..."] --> Rec
-    V["Client EIP-712 Voucher<br/>X-PAYMENT"] --> Rec
-    Resp["Canonical Response JSON<br/>output_hash = SHA-256(resp)"] --> Receipt["Provider EIP-191 Receipt<br/>X-PAYMENT-RESPONSE"]
-    Receipt --> Rec
-    Prev["prev_record_hash"] --> Rec
-    Rec --> Hash["record_hash = SHA-256(record)"]
-```
+Every entry in `AuditLedger` binds the full execution context into a deterministic SHA-256 chain:
 
 1. **Client Authorization (`X-PAYMENT`):** EIP-712 typed signature over the cumulative channel voucher (`client`, `provider`, `channelId`, `cumulativeAuthorized`, `maxCallCost`, `nonce`, `expiry`, and optional `token`).
 2. **Provider Receipt (`X-PAYMENT-RESPONSE`):** Provider EIP-191 signature over the metered execution result, including `actual_cost`, `metered_units`, `output_tokens`, `channel_id`, `nonce`, and `output_hash = SHA-256(canonical_response_json)`.

@@ -46,20 +46,12 @@ Instead of flushing on a blind fixed timer (which may settle right into an L2 ba
 
 `amortia-settler` polls `/econ/status` alongside live Base L2 `baseFeePerGas` (`eth_getBlockByNumber("latest")`) and runs a strictly causal **Guarded L2 Optimal Stopping** policy (`GuardedL2StoppingPolicy`):
 
-```mermaid
-flowchart TD
-    Poll["Poll /econ/status & L2 baseFeePerGas"] --> Check{"unsettled_wei >= min_unsettled_wei?"}
-    Check -- No --> Idle["Observe gas & stay idle"]
-    Check -- Yes --> Age{"deferral_age >= max_defer_epochs?"}
-    Age -- Yes --> Settle["POST /admin/settle (deadline)"]
-    Age -- No --> CV{"Trailing CV < 0.12 (flat regime)?"}
-    CV -- Yes --> Settle2["POST /admin/settle (flat_fee_cv_gate)"]
-    CV -- No --> Guard{"OOD > 1.25 * Q95 or Page-CUSUM >= 4.0?"}
-    Guard -- Yes --> Settle3["POST /admin/settle (ood_cusum_guard)"]
-    Guard -- No --> DP{"gas <= Markov DP reservation G*(t)?"}
-    DP -- Yes --> Settle4["POST /admin/settle (below_reservation_threshold)"]
-    DP -- No --> Defer["Defer settlement (increment deferral_age)"]
-```
+On each polling tick (`--interval-s`, default `120s`), `GuardedL2StoppingPolicy` evaluates four ordered gates:
+
+1. **Balance check:** If `unsettled_wei < min_unsettled_wei`, observe gas and remain idle.
+2. **Deadline & warmup:** Flush immediately if `deferral_age >= max_defer_epochs` or history `< min_history`.
+3. **Calm-regime CV gate & breakout guard:** Flush immediately if trailing volatility `CV < 0.12` (flat fee regime), or if `gas > 1.25 * Q95` or upward Page-CUSUM `>= 4.0` (breakout regime shift).
+4. **Markov Bellman reservation threshold:** Compute `G*(t)` via backward induction over empirical L2 gas quantiles; settle if `gas <= G*(t)`, otherwise defer one epoch.
 
 ### Policy Safeguards
 

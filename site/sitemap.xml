@@ -41,7 +41,7 @@
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://amortia.cloud/docs/demos/contribution-map.html</loc>
+    <loc>https://amortia.cloud/docs/architecture/source-map/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
