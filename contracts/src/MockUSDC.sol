@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Julius Lhamo Landes (Amortia)
 pragma solidity ^0.8.26;
 
 /// @title MockUSDC

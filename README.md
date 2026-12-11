@@ -153,6 +153,8 @@ cd contracts && forge test -vv
 
 Amortia originated from an MSc thesis in Artificial Intelligence at the **University of Zurich (BDLT Group)**. For the complete thesis, 1,000-agent simulator, and 57,600-block Base Mainnet L2 empirical benchmarks, see the frozen academic research repository: [**`JuliusLhamo/a2a-mcp-econ`**](https://github.com/JuliusLhamo/a2a-mcp-econ) (tag `v1.0.0-thesis`).
 
-## License
+## License & Copyright
 
-Licensed under the [Apache License 2.0](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for guidelines.
+Copyright &copy; 2026 **Julius Lhamo Landes** (**Amortia™**).
+
+The open-source software in this repository is licensed under the [Apache License 2.0](LICENSE) (see [NOTICE](NOTICE)). The **Amortia™** name, Amortia Prism logo, brand assets in `brand/`, and the commercial `Amortia Cloud` control plane are proprietary assets of Julius Lhamo Landes (all rights reserved). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for guidelines.

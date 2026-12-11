@@ -1,4 +1,6 @@
-"""Shared pricing engines and EIP-712 voucher/SLA schemas for a2a-mcp-econ."""
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Julius Lhamo Landes (Amortia)
+"""Shared pricing engines, W3C DID identity, and EIP-712 voucher/audit schemas for Amortia."""
 
 from econ_core.pricing import EIP1559Controller, VirtualAMMPool
 from econ_core.schemas import (

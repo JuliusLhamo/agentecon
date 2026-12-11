@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Julius Lhamo Landes (Amortia)
 """Amortia — Economic & Audit Middleware for Unmodified MCP Servers and A2A Agents.
 
 Top-level convenience facade re-exporting the core symbols from ``econ_core``,

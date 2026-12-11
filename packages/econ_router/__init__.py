@@ -1,4 +1,6 @@
-"""[NEW +1] Client Economic Router SDK."""
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Julius Lhamo Landes (Amortia)
+"""Client Economic Router SDK & stdio MCP bridge for Amortia."""
 
 from __future__ import annotations
 
