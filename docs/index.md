@@ -73,3 +73,4 @@ Amortia ships as a single Python package (`pip install amortia`), a multi-arch c
 - **[Docker Images & Compose](deployment/docker.md)** — Production container setup, multi-stage image targets, and internal network isolation.
 - **[Kubernetes Sidecars & Helm](deployment/kubernetes.md)** — Standalone gateway vs. co-located Pod sidecar topologies, HPA, Ingress hardening, and `ServiceMonitor`.
 - **[Capabilities](capabilities/identity-and-did.md)** — Deep dive into `did:erc8004`, EIP-1559 / Virtual-AMM pricing, `amortia-audit`, and Base L2 USDC settlement.
+- **[Amortia Cloud (Enterprise)](cloud/index.md)** — Multi-tenant Spend Firewall, Global Kill-Switch, Traefik/NGINX `ext_authz`, WORM Audit Vault, and EU AI Act / FINMA / SOC2 exports.

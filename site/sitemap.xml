@@ -51,6 +51,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://amortia.cloud/docs/cloud/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
     <loc>https://amortia.cloud/brand/brand-kit.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
