@@ -1,0 +1,57 @@
+name: Smart-Contract Security (Slither + 1,000-Run Fuzz)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - ".github/workflows/security.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - ".github/workflows/security.yml"
+  workflow_dispatch:
+
+jobs:
+  slither-and-deep-fuzz:
+    name: Slither Static Analysis & Foundry Deep Fuzz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile contracts & run 1,000-run Foundry fuzz + gas report
+        working-directory: contracts
+        run: |
+          forge build
+          forge test -vv --fuzz-runs 1000 --gas-report
+
+      - name: Dry-run Base deployment script compilation & simulation
+        working-directory: contracts
+        run: |
+          forge script script/DeployBase.s.sol
+
+      - name: Install Slither & run static analysis on production contracts
+        working-directory: contracts
+        run: |
+          python -m pip install --upgrade pip slither-analyzer
+          slither . \
+            --foundry-compile-all \
+            --filter-paths "test/|script/|MockUSDC.sol|MockERC8004Registry.sol" \
+            --exclude naming-convention,solc-version,low-level-calls,assembly,timestamp \
+            --fail-medium \
+            --checklist > slither-report.md || (cat slither-report.md && exit 1)
+          cat slither-report.md
+
+      - name: Upload Slither security report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: slither-security-report
+          path: contracts/slither-report.md

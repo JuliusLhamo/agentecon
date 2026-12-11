@@ -81,9 +81,18 @@ contract StakeSlashingAdapter {
     int256 public immutable reputationPenalty; // e.g., -100
     IERC8004ReputationRegistry public immutable reputationRegistry;
 
+    uint256 private _reentrancyLock = 1;
+
     mapping(address => uint256) public providerStake;
     mapping(address => uint256) public activeChallenges;
     mapping(bytes32 => Challenge) public challenges;
+
+    modifier nonReentrant() {
+        require(_reentrancyLock == 1, "reentrant call");
+        _reentrancyLock = 2;
+        _;
+        _reentrancyLock = 1;
+    }
 
     event StakeDeposited(address indexed provider, uint256 addedAmount, uint256 totalStake);
     event StakeWithdrawn(address indexed provider, uint256 withdrawnAmount, uint256 remainingStake);
@@ -144,7 +153,8 @@ contract StakeSlashingAdapter {
         emit StakeDeposited(msg.sender, msg.value, providerStake[msg.sender]);
     }
 
-    function unstake(uint256 amount) external {
+    function unstake(uint256 amount) external nonReentrant {
+        require(amount > 0, "zero unstake");
         require(activeChallenges[msg.sender] == 0, "active challenge lock");
         require(providerStake[msg.sender] >= amount, "insufficient stake");
         providerStake[msg.sender] -= amount;
@@ -250,7 +260,7 @@ contract StakeSlashingAdapter {
     }
 
     /// @notice Finalize slashing after the optimistic challenge window expires unrefuted.
-    function finalizeSlash(bytes32 requestId) external returns (uint256 slashAmount) {
+    function finalizeSlash(bytes32 requestId) external nonReentrant returns (uint256 slashAmount) {
         Challenge storage ch = challenges[requestId];
         require(ch.status == ChallengeStatus.Open, "challenge not open");
         require(block.timestamp > ch.challengeDeadline, "challenge window active");

@@ -203,6 +203,7 @@ contract EscrowBatchSettlement {
             CumulativeVoucher calldata v = vouchers[i];
             uint256 claimedTotal = actualTotals[i];
 
+            require(v.provider != address(0), "zero provider");
             require(block.timestamp <= v.expiry, "voucher expired");
             require(claimedTotal <= v.cumulativeAuthorized, "exceeds authorized");
 
@@ -328,6 +329,7 @@ contract EscrowBatchSettlement {
             uint256 claimedTotal = actualTotals[i];
 
             require(v.token != address(0), "zero token");
+            require(v.provider != address(0), "zero provider");
             require(block.timestamp <= v.expiry, "voucher expired");
             require(claimedTotal <= v.cumulativeAuthorized, "exceeds authorized");
 
@@ -363,6 +365,7 @@ contract EscrowBatchSettlement {
     // =========================================================================
 
     function _safeTransfer(address token, address to, uint256 value) internal {
+        require(token.code.length > 0, "token not contract");
         (bool ok, bytes memory data) = token.call(
             abi.encodeWithSelector(IERC20Minimal.transfer.selector, to, value)
         );
@@ -370,6 +373,7 @@ contract EscrowBatchSettlement {
     }
 
     function _safeTransferFrom(address token, address from, address to, uint256 value) internal {
+        require(token.code.length > 0, "token not contract");
         (bool ok, bytes memory data) = token.call(
             abi.encodeWithSelector(IERC20Minimal.transferFrom.selector, from, to, value)
         );

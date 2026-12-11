@@ -539,10 +539,13 @@
           <p style="font-size:14px;color:var(--muted);">
             Originating from University of Zurich (BDLT Group) research. Currently onboarding our first 5 Zurich/EU &amp; global design partners.
           </p>
-          <div class="contact-chip">
-            <span style="color:var(--emerald)">&#9679;</span>
-            <span>julius.landes@amortia.cloud</span>
-            <button class="copy-btn" type="button" onclick="copyText('julius.landes@amortia.cloud', 'Copied email!')">Copy</button>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
+            <a class="btn btn-primary" href="https://cal.com/amortia-julius-landes/amortia-demo" target="_blank" rel="noopener">Open Cal.com Calendar &rarr;</a>
+            <div class="contact-chip">
+              <span style="color:var(--emerald)">&#9679;</span>
+              <span>julius.landes@amortia.cloud</span>
+              <button class="copy-btn" type="button" onclick="copyText('julius.landes@amortia.cloud', 'Copied email!')">Copy</button>
+            </div>
           </div>
         </div>
 
@@ -565,9 +568,9 @@
             <label for="demo-notes">Stack / Use Case (Optional)</label>
             <textarea id="demo-notes" rows="3" placeholder="e.g., FastMCP + LiteLLM gateway, need spend caps and audit logs..."></textarea>
           </div>
-          <button class="btn btn-primary btn-lg" type="submit" style="width:100%;">Request 15-Min Demo &rarr;</button>
+          <button class="btn btn-primary btn-lg" type="submit" style="width:100%;">Book 15-Min Slot on Cal.com &rarr;</button>
           <div style="font-size:12px;color:var(--muted);text-align:center;">
-            Opens a pre-filled inquiry to <strong>julius.landes@amortia.cloud</strong> &middot; Zero tracking cookies.
+            Opens <strong>cal.com/amortia-julius-landes/amortia-demo</strong> with your details pre-filled &middot; or <a href="mailto:julius.landes@amortia.cloud" style="color:var(--sky);">email directly</a>.
           </div>
         </form>
       </div>
@@ -607,8 +610,7 @@
   <div class="toast" id="toast">Copied!</div>
 
   <script>
-    // Optional: drop your Cal.com URL here (e.g. "https://cal.com/julius-landes/amortia-demo") to open instant calendar booking
-    const CAL_BOOKING_URL = "";
+    const CAL_BOOKING_URL = "https://cal.com/amortia-julius-landes/amortia-demo";
 
     const SNIPPETS = {
       cli: {
@@ -657,13 +659,18 @@
     }
     function handleDemoSubmit(e) {
       e.preventDefault();
-      if (CAL_BOOKING_URL) {
-        window.open(CAL_BOOKING_URL, "_blank", "noopener");
-        return;
-      }
       const track = document.getElementById("demo-track").value;
       const name = document.getElementById("demo-name").value.trim();
       const notes = document.getElementById("demo-notes").value.trim();
+      const combinedNotes = `[Track: ${track}]` + (notes ? ` ${notes}` : "");
+      if (CAL_BOOKING_URL) {
+        const params = new URLSearchParams();
+        if (name) params.set("name", name);
+        if (combinedNotes) params.set("notes", combinedNotes);
+        window.open(`${CAL_BOOKING_URL}?${params.toString()}`, "_blank", "noopener");
+        showToast("Opening Cal.com with your details pre-filled...");
+        return;
+      }
       const subject = encodeURIComponent(`[Amortia Demo] ${track} — ${name}`);
       const body = encodeURIComponent(
         `Hi Julius,\n\nI'd like to schedule a 15-minute Amortia demo.\n\n` +
