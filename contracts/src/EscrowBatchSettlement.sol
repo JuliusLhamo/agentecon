@@ -232,6 +232,7 @@ contract EscrowBatchSettlement {
 
     /// @notice Deposit ERC-20 tokens (e.g., Base USDC) into the client's escrow balance.
     /// @dev Measures exact balance delta so fee-on-transfer tokens cannot break solvency.
+    // slither-disable-next-line reentrancy-balance,reentrancy-benign
     function depositToken(address token, uint256 amount) external nonReentrant returns (uint256 received) {
         require(token != address(0), "zero token");
         require(amount > 0, "zero deposit");

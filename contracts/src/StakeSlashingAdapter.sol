@@ -208,6 +208,7 @@ contract StakeSlashingAdapter {
         BreachType breachType
     ) external {
         require(msg.sender == commitment.client, "only client");
+        // slither-disable-next-line incorrect-equality
         require(challenges[commitment.requestId].status == ChallengeStatus.None, "challenge exists");
         require(providerStake[commitment.provider] > 0, "provider has no stake");
 
