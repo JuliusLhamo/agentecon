@@ -87,8 +87,8 @@ docker run --rm -p 8080:8080 \
 Clone the repository and launch the reference 5-container demo stack:
 
 ```bash
-git clone https://github.com/JuliusLhamo/a2a-mcp-econ.git
-cd a2a-mcp-econ
+git clone https://github.com/amortia/amortia.git
+cd amortia
 docker compose up --build
 ```
 
@@ -180,7 +180,7 @@ Every CLI flag on `econ-proxy` has a matching 12-factor environment variable. Ex
 
 ## 5. Calling a Proxied Agent from Python (`econ_router`)
 
-Install the lightweight client SDK (`pip install git+https://github.com/JuliusLhamo/a2a-mcp-econ.git`) and call any proxied MCP tool or A2A fleet with automatic HTTP `402` quote negotiation, EIP-712 voucher signing, retry-storm circuit breaking, and congestion failover:
+Install the lightweight client SDK (`pip install amortia`) and call any proxied MCP tool or A2A fleet with automatic HTTP `402` quote negotiation, EIP-712 voucher signing, retry-storm circuit breaking, and congestion failover:
 
 ### Single MCP Tool Server (`EconomicMCPClient` + Audit Ledger)
 

@@ -1,6 +1,6 @@
-# What is Amortia (`a2a-mcp-econ`)?
+# What is Amortia?
 
-**Amortia** (`a2a-mcp-econ`) is an open, non-invasive **economic coordination, decentralized identity, and cryptographic audit overlay** for AI agent networks built on the **Model Context Protocol (MCP)** and the **Agent-to-Agent (A2A)** protocol.
+**Amortia** is an open, non-invasive **economic coordination, decentralized identity, and cryptographic audit overlay** for AI agent networks built on the **Model Context Protocol (MCP)** and the **Agent-to-Agent (A2A)** protocol.
 
 While MCP connects models to tools and A2A gives autonomous agents a shared communication language, neither protocol defines how independent agents across organizational boundaries establish **verifiable identity**, **price scarce compute dynamically under congestion**, **settle micro-payments economically on Layer-2**, or **prove what was delivered and billed**.
 
@@ -317,4 +317,4 @@ Pick the path that fits you:
 - **Visual Overview (30 seconds):** Open the interactive [Contribution & Source Reference Map](https://juliuslhamo.github.io/a2a-mcp-econ/thesis/contribution_map.html) to click every step between Client, MCP/A2A, Server, and Base L2 and jump straight to papers and code.
 - **Wire-Level Walkthrough (3 minutes):** Open the 8-step [Interactive Middleware Walkthrough](https://juliuslhamo.github.io/a2a-mcp-econ/thesis/interactive_middleware_walkthrough.html) to inspect live HTTP `402`, EIP-712, receipt, and `settleBatch()` payloads.
 - **Hands-On Quickstart:** Scaffold a sidecar with `econ-proxy init`, run the live Docker Compose A2A multi-provider demo in [`examples/02_defi_risk_a2a/`](../examples/02_defi_risk_a2a/README.md), or deploy on Kubernetes using [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
-- **Complete Academic Research Archive:** Read the complete UZH MSc thesis (`v1.0.0-thesis`) and 57,600-block Base Mainnet benchmarks in [`JuliusLhamo/a2a-mcp-econ`](https://github.com/JuliusLhamo/a2a-mcp-econ).
+- **Security & Base Mainnet Readiness:** Review [`contracts/SECURITY_AUDIT_CHECKLIST.md`](../contracts/SECURITY_AUDIT_CHECKLIST.md) for Slither dispositions, 1,000-run Foundry fuzz invariants, and the Base Mainnet USDC deployment runbook.

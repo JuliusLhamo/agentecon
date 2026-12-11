@@ -15,7 +15,7 @@
 [![Solidity 0.8.26](https://img.shields.io/badge/solidity-0.8.26-363636.svg?logo=solidity)](contracts/src/EscrowBatchSettlement.sol)
 [![Base L2](https://img.shields.io/badge/Base-L2%20ETH%20%2B%20USDC-0052FF.svg)](contracts/src/EscrowBatchSettlement.sol)
 
-[**Interactive Docs**](https://amortia.cloud/) · [**Brand Kit**](https://amortia.cloud/brand/brand-kit.html) · [**Architecture Guide**](docs/WHAT_IS_AMORTIA.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Academic Thesis & Benchmarks**](https://github.com/JuliusLhamo/a2a-mcp-econ)
+[**Website & Docs**](https://amortia.cloud/) · [**Brand Kit**](https://amortia.cloud/brand/brand-kit.html) · [**Architecture Guide**](docs/WHAT_IS_AMORTIA.md) · [**Deployment Guide**](docs/DEPLOYMENT.md) · [**6 Runnable Examples**](examples/README.md) · [**Security Audit Checklist**](contracts/SECURITY_AUDIT_CHECKLIST.md)
 
 </div>
 
@@ -151,7 +151,7 @@ cd contracts && forge test -vv
 
 ## Research & Citation
 
-Amortia originated from an MSc thesis in Artificial Intelligence at the **University of Zurich (BDLT Group)**. For the complete thesis, 1,000-agent simulator, and 57,600-block Base Mainnet L2 empirical benchmarks, see the frozen academic research repository: [**`JuliusLhamo/a2a-mcp-econ`**](https://github.com/JuliusLhamo/a2a-mcp-econ) (tag `v1.0.0-thesis`).
+Amortia originated from M.Sc. thesis research in Artificial Intelligence at the **University of Zurich (BDLT Group)**, backed by empirical evaluation across 57,600 Base Mainnet blocks, 276,937 live DEX events, and 7 open-weights LLMs. For research inquiries or academic collaboration, reach out via [julius.landes@amortia.cloud](mailto:julius.landes@amortia.cloud).
 
 ## License & Copyright
 
