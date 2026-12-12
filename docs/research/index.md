@@ -16,12 +16,12 @@ Browse the full visual showcase on **[amortia.cloud/research.html](https://amort
 | **TN-04 · Stablecoin Denomination & Depeg Risk** | $276{,}937$ live Uniswap V2 `Sync` events across 4 crises | **USDC $20.9\times$ safer** ($-4.73\%$ SVB worst haircut vs. $-98.93\%$ `WLUNA/WETH`; $94.69\%$ eff.) | [Read HTML](https://amortia.cloud/research/usdc-depeg-solvency.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-usdc-depeg-solvency.pdf) |
 | **TN-05 · Tail-Latency PID vs. Call-Count EIP-1559** | 10-seed $G/G/8$ GPU heavy-tailed reasoning benchmark (unified 42 req/s baseline) | **$88.9\%$–$90.4\%$** urgent SLA goodput · **$0.70\text{ s}$** wave p95 ($21.6\times$ lower) · **#1 SLA welfare** in all 3 regimes | [Read HTML](https://amortia.cloud/research/latency-pid-vs-eip1559.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-latency-pid-vs-eip1559.pdf) |
 | **TN-06 · Priority SLA Lanes & Tip-Spread Equilibrium** | 10-seed $G/G/8$ sweep ($\rho \le 1.35$), Wardrop IC equilibrium, & live `asyncio` `AsyncPriorityGate` | **$190.5\text{ ms}$** urgent p95 (**$99.8\%$** SLA) @ 135% load · **$65.1\% \to 0.7\%$** starvation cut · **$9.50\times$** live speedup ($0.71\,\mu\text{s}$/op) | [Read HTML](https://amortia.cloud/research/priority-lanes-isolation.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-priority-lanes-isolation.pdf) |
+| **TN-07 · Outcome Billing & Optimistic Schema Slashing** | 800 live signed ASGI fault-injection calls + Foundry Solc 0.8.26 (`StakeSlashingAdapter.sol`) | **$100\%$** 0-wei fault protection (**$0.34\,\mu\text{s}$**) · **$356\times$–$3{,}563\times$** L2 gas cut · **$3.71\times$** refute defense | [Read HTML](https://amortia.cloud/research/outcome-slashing.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-outcome-slashing.pdf) |
 
 ---
 
-## Upcoming `amortia-research` Benchmarks *(v0.4.1+ Engines)*
+## Upcoming `amortia-research` Benchmark *(v0.4.1+ Engines)*
 
-- **Outcome-Conditional Billing & SLA Slashing (`outcome`):** Zero-cost breach settlement paired with `StakeSlashingAdapter.sol` under injected timeouts and schema faults. *(Coming Soon)*
 - **Base Mainnet USDC & ERC-4337 / ERC-1271 Signers:** End-to-end gas & paymaster benchmarks for smart-wallet agent accounts. *(Coming Soon)*
 
 ---

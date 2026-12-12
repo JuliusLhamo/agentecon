@@ -290,7 +290,7 @@
       <div class="sec-head">
         <div class="eyebrow">Published Technical Notes &middot; Empirical Benchmarks</div>
         <h2>Measured Results Powering Amortia</h2>
-        <p>Six empirical benchmark studies published as standalone HTML technical notes (with KaTeX math) and downloadable LaTeX PDF papers.</p>
+        <p>Seven empirical benchmark studies published as standalone HTML technical notes (with KaTeX math) and downloadable LaTeX PDF papers.</p>
       </div>
 
       <div class="grid-2">
@@ -413,6 +413,26 @@
             <a class="link-live link-live-pdf" href="research/papers/amortia-priority-lanes-isolation.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
           </div>
         </article>
+
+        <article class="paper-card" style="border-color: rgba(56, 189, 248, 0.4);">
+          <div class="paper-top">
+            <span class="badge badge-verified">800 LIVE ASGI CALLS + FOUNDRY</span>
+            <span class="badge badge-format">TN-07 &middot; PUBLISHED (HTML &amp; PDF)</span>
+          </div>
+          <h3><a href="research/outcome-slashing.html" style="color:inherit;">Outcome-Conditional Billing &amp; Optimistic Schema Slashing Overhead</a></h3>
+          <p>
+            Evaluates zero-cost breach metering (<code>metering="outcome"</code>) paired with <code>StakeSlashingAdapter.sol</code> across injected HTTP 503s, timeouts, and schema hallucinations&mdash;proving 100% fault protection at 0.34&nbsp;&mu;s and 356&times;&ndash;3,563&times; L2 gas compression.
+          </p>
+          <div class="stat-row">
+            <span class="stat-pill"><strong>100%</strong> 0-wei fault protection</span>
+            <span class="stat-pill"><strong>0.34 &mu;s</strong> inline check</span>
+            <span class="stat-pill"><strong>3.71&times;</strong> refute gas defense</span>
+          </div>
+          <div class="paper-actions">
+            <a class="link-live link-live-primary" href="research/outcome-slashing.html">Read HTML Article &rarr;</a>
+            <a class="link-live link-live-pdf" href="research/papers/amortia-outcome-slashing.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
+          </div>
+        </article>
       </div>
     </div>
   </section>
@@ -422,22 +442,11 @@
     <div class="container">
       <div class="sec-head">
         <div class="eyebrow">Upcoming Benchmark Suite &middot; Amortia v0.4.1+</div>
-        <h2>Next Benchmarks in Progress</h2>
-        <p>New open benchmarks targeting enterprise SLA enforcement and Base Mainnet smart-wallet settlement rails.</p>
+        <h2>Next Benchmark in Progress</h2>
+        <p>Upcoming evaluation targeting Base Mainnet multi-tenant USDC and ERC-4337 smart-wallet settlement rails.</p>
       </div>
 
       <div class="grid-2">
-        <article class="paper-card">
-          <div class="paper-top">
-            <span class="badge badge-soon">COMING SOON &middot; BENCHMARK</span>
-            <span class="badge badge-format">OUTCOME SLA &amp; SLASHING</span>
-          </div>
-          <h3>Outcome-Conditional Billing &amp; Optimistic Schema Slashing Overhead</h3>
-          <p>
-            Evaluates zero-cost breach settlement (<code>metering_mode="outcome"</code>) paired with <code>StakeSlashingAdapter.sol</code> under injected upstream timeouts, malformed JSON payloads, and adversarial false-challenge refutation.
-          </p>
-        </article>
-
         <article class="paper-card">
           <div class="paper-top">
             <span class="badge badge-soon">COMING SOON &middot; BENCHMARK</span>
