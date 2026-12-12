@@ -501,13 +501,13 @@
         </table>
       </div>
 
-      <h2 id="blueprint">5. <code>EscrowBatchSettlement v2</code> Blueprint &amp; BibTeX</h2>
-      <div class="callout amber">
-        <div class="callout-title">Concrete v0.5.0 Contract Upgrade Roadmap</div>
+      <h2 id="blueprint">5. <code>EscrowBatchSettlement v2</code> &amp; BibTeX</h2>
+      <div class="callout emerald">
+        <div class="callout-title">Shipped Upstream in Amortia v0.5.0</div>
         <ul>
-          <li><strong>Gas-Bounded ERC-1271 + ERC-6492:</strong> Upgrade <code>EscrowBatchSettlement</code> to dispatch <code>staticcall{gas: 50_000}</code> for smart-wallet tenants (plus ERC-6492 wrapper support for counterfactual undeployed Coinbase Smart Wallets).</li>
-          <li><strong>Graceful <code>VoucherSkipped</code> Fault Isolation:</strong> Never let one expired, underfunded, or adversarial smart-wallet voucher revert an entire multi-tenant settlement batch.</li>
-          <li><strong>Session-Key Default for Production Agents:</strong> Recommend ephemeral ERC-1271 session keys with on-chain expiry over raw EOA keys in Kubernetes pods—full custody isolation for <strong>+$0.23 per million calls</strong>.</li>
+          <li><strong>Gas-Bounded ERC-1271 Verification (Shipped in <code>v0.5.0</code>):</strong> <code>EscrowBatchSettlement</code> v2 dispatches read-only <code>staticcall{gas: 50_000}</code> for smart-wallet tenants (1-of-1, Session-Key, 2-of-3 Safe) alongside zero-overhead 65-byte EOA <code>ecrecover</code>. <em>(ERC-6492 counterfactual undeployed wallet wrappers remain an optional future extension.)</em></li>
+          <li><strong>Graceful <code>VoucherSkipped</code> Fault Isolation &amp; Sponsored Funding (Shipped in <code>v0.5.0</code>):</strong> <code>settleBatchSafe()</code> and <code>settleBatchTokenSafe()</code> isolate expired, underfunded, stale, or <code>GasBombSmartWallet</code> vouchers without reverting honest co-tenants, and <code>depositTokenFor()</code> / <code>depositFor()</code> enable atomic ERC-4337 Paymaster &amp; treasury pre-funding.</li>
+          <li><strong>Production Base Mainnet USDC Deployment Script (Shipped in <code>v0.5.0</code>):</strong> <code>contracts/script/DeployBaseMainnetUSDC.s.sol</code> enforces <code>chainId == 8453</code> and live Circle USDC bytecode verification; ephemeral ERC-1271 session keys remain the recommended default for Kubernetes agent pods (+<strong>$0.23 per million calls</strong>).</li>
         </ul>
       </div>
 

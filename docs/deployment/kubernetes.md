@@ -92,7 +92,7 @@ Key hardened defaults included in `deploy/k8s-sidecar.yaml`:
 | :--- | :--- | :--- |
 | `replicaCount` | `1` | Number of `amortia-proxy` Pods |
 | `image.repository` | `ghcr.io/amortia/amortia/amortia-proxy` | Container image repository |
-| `image.tag` | `""` *(defaults to `appVersion` `0.2.0`)* | Container image tag override |
+| `image.tag` | `""` *(defaults to `appVersion` `0.5.0`)* | Container image tag override |
 | `econ.target` | `http://my-mcp-server:8000` | Upstream Service URL (overridden to `127.0.0.1:<port>` when `upstreamSidecar.enabled=true`) |
 | `econ.network` | `base-sepolia` | Preset: `base-sepolia`, `base-mainnet`, or `anvil` |
 | `econ.pricing` | `eip1559` | Pricing engine: `eip1559` or `amm` |

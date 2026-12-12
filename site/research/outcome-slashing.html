@@ -526,12 +526,12 @@
         </table>
       </div>
 
-      <h2 id="roadmap">5. Honest Audit Findings, v0.5.0 Upgrade &amp; BibTeX</h2>
-      <div class="callout amber">
-        <div class="callout-title">Two Concrete Upstream Improvements Uncovered by TN-07</div>
+      <h2 id="roadmap">5. Honest Audit Findings, v0.5.0 Upgrades &amp; BibTeX</h2>
+      <div class="callout emerald">
+        <div class="callout-title">Shipped Upstream in Amortia v0.5.0</div>
         <ul>
-          <li><strong><code>EconomicMCPClient</code> HTTP 5xx Channel Sync (<code>v0.4.2</code>):</strong> In <code>per_call</code> mode, HTTP 503 responses carrying <code>X-PAYMENT-RESPONSE</code> raise <code>HTTPStatusError</code> before updating the local cumulative counter. Syncing the receipt header prior to raising keeps non-outcome clients synchronized even under 5xx bursts.</li>
-          <li><strong>Refundable Challenger Bond in <code>StakeSlashingAdapter v2</code> (<code>v0.5.0</code>):</strong> Requiring a small refundable deposit (\(B_{\text{ch}} \ge \$0.50\)) on <code>openSLAChallenge()</code> that forfeits to the honest provider on <code>refuteChallenge()</code> eliminates low-cost Base L2 spam-griefing of <code>unstake()</code> completely.</li>
+          <li><strong><code>EconomicMCPClient</code> &amp; <code>MultiProviderA2ARouter</code> HTTP 5xx Channel Sync (Shipped in <code>v0.5.0</code>):</strong> Metered non-200 responses carrying <code>X-PAYMENT-RESPONSE</code> now decode, verify, and advance local cumulative spend &amp; audit ledgers before raising <code>HTTPStatusError</code>, eliminating post-5xx HTTP 402 channel desync.</li>
+          <li><strong>Refundable Challenger Bond in <code>StakeSlashingAdapter v2</code> (Shipped in <code>v0.5.0</code>):</strong> Added optional immutable <code>challengerBond</code> (default <code>0.0002 ETH</code> on Base Mainnet via <code>DeployBaseMainnetUSDC.s.sol</code>; <code>0</code> for bondless testnets) on <code>openSLAChallenge() payable</code> that forfeits to honest providers on <code>refuteChallenge()</code> (<code>nonReentrant</code> + CEI) and refunds to clients on <code>finalizeSlash()</code>.</li>
         </ul>
       </div>
 

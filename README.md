@@ -34,7 +34,7 @@ The **Model Context Protocol (MCP)** standardizes how AI agents call tools, and 
 1. **Verifiable Decentralized Identity (`did:erc8004`):** Serves W3C DID Documents (`/.well-known/did.json`) and verifies on-chain ERC-8004 ownership and staked collateral before a single request is sent.
 2. **Composable Pricing Engines & Metering (`x402`):** Combines 6 pricing engines (`fixed`, `tiered`, `eip1559`, `amm`, `latency_pid` p95 SLA control, `priority_lanes`) with 6 metering schedules (`per_call`, `per_tool`, 4× `token_asymmetric`, `cost_plus` margin pass-through, `outcome` SLA billing, `legacy_output`) and hard client-side EIP-712 budget caps (`24×–31×` retry-storm cutoff).
 3. **Cryptographic Auditability (`amortia-audit`):** Every response returns a provider-signed SHA-256 `output_hash` receipt verified client-side and appended to a tamper-evident hash-chained JSONL ledger (`amortia-audit verify`), alongside native **Prometheus `/metrics`**, **Grafana dashboards**, and **OpenTelemetry / MLflow 3** spans.
-4. **Layer-2 ETH & ERC-20 USDC Batch Settlement (`EscrowBatchSettlement.sol`):** Off-chain cumulative EIP-712 payment vouchers settle asynchronously on Base L2 with `settleBatch()` / `settleBatchToken()` (`1,130×` L2 gas compression — `78.8` L2 gas/call), **$O(1)$ Pull-Over-Push** payouts, and an autonomous **Guarded-DP `amortia-settler`** daemon.
+4. **Layer-2 ETH & ERC-20 USDC Batch Settlement (`EscrowBatchSettlement.sol` v2):** Off-chain cumulative EIP-712 payment vouchers settle asynchronously on Base L2 with `settleBatch()` / `settleBatchToken()` and fault-isolated `settleBatchSafe()` / `settleBatchTokenSafe()` (`1,130×` L2 gas compression — `78.8` L2 gas/call), supporting both **EOA and gas-bounded ERC-1271 smart wallets** (`staticcall{gas: 50_000}`), **$O(1)$ Pull-Over-Push** payouts, sponsored Paymaster funding (`depositTokenFor()`), refundable challenger-bond SLA slashing (`StakeSlashingAdapter.sol` v2), and an autonomous **Guarded-DP `amortia-settler`** daemon.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/amortia/amortia/main/docs/assets/demo_walkthrough.gif" alt="Amortia Live Demo Walkthrough" width="92%" />
@@ -120,11 +120,11 @@ amortia-audit verify /tmp/defi_risk_a2a_audit.jsonl
 | [`packages/amortia/core/`](packages/amortia/core/) | EIP-712 voucher & receipt cryptography, W3C `did:erc8004`, composable `PricingEngine` (`fixed`, `tiered`, `eip1559`, `amm`, `latency_pid`, `priority_lanes`) & `MeteringSchedule` (`per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, `outcome`), SQLite/PostgreSQL `VoucherStore`, `amortia-audit` CLI |
 | [`packages/amortia/proxy/`](packages/amortia/proxy/) | FastAPI reverse proxy sidecar, 1-line `wrap_asgi_app` / `wrap_fastmcp` middleware, SSE streaming token metering, `GET /metrics` Prometheus exporter, `amortia-settler` Guarded-DP daemon |
 | [`packages/amortia/router/`](packages/amortia/router/) | `EconomicMCPClient`, `EconomicA2ARouter` (urgency-aware routing + failover + budget circuit breaker), and `amortia-bridge` stdio CLI |
-| [`contracts/`](contracts/) | Solidity `0.8.26` Foundry suite: `EscrowBatchSettlement.sol` (ETH + ERC-20 USDC, $O(1)$ Pull-Over-Push), `MockERC8004Registry.sol`, `StakeSlashingAdapter.sol`, `MockUSDC.sol` (15/15 unit + fuzz tests) |
+| [`contracts/`](contracts/) | Solidity `0.8.26` Foundry suite: `EscrowBatchSettlement.sol` v2 (ETH + ERC-20 USDC, gas-bounded ERC-1271, `settleBatchTokenSafe`, `depositTokenFor`, $O(1)$ Pull-Over-Push), `StakeSlashingAdapter.sol` v2 (refundable `challengerBond`), `MockERC8004Registry.sol`, `DeployBaseMainnetUSDC.s.sol` (20/20 unit + 1,000-run fuzz tests) |
 | [`charts/amortia-proxy/`](charts/amortia-proxy/) | Production Helm v3 chart (Gateway or Pod Sidecar, HPA, PDB, Ingress, `ServiceMonitor`, `CronJob` settler) |
 | [`deploy/`](deploy/) | Docker Compose sidecar, Kubernetes manifests, and auto-provisioned Prometheus + Grafana + Alertmanager stack |
 | [`examples/`](examples/) | 6 self-contained runnable blueprints (GPU/vLLM RAG MCP, DeFi Risk A2A marketplace, SQLite/ClickHouse pay-per-query MCP, AMM Kubernetes sandbox, zero-crypto budget firewall, MLflow 3 tracing) |
-| [`tests/`](tests/) | Unit, plugin, storage, streaming, Prometheus, and live Foundry Anvil on-chain settlement integration tests |
+| [`tests/`](tests/) | 55/55 unit, pricing/metering, storage, streaming, Prometheus, and live Foundry Anvil on-chain settlement integration tests |
 
 ---
 
