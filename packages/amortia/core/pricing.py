@@ -1,8 +1,241 @@
-"""Dynamic pricing engines shared by amortia.proxy and amortia.router."""
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Julius Lhamo Landes (Amortia)
+"""Composable Pricing Engine abstractions shared by ``amortia.proxy`` and ``amortia.router``.
+
+Separates **how the base unit price evolves** (``PricingEngine``) from **what is measured per call**
+(``amortia.core.metering.MeteringSchedule``), so providers can freely compose e.g.:
+  - ``fixed`` + ``per_tool`` (predictable per-tool API pricing)
+  - ``tiered`` + ``per_call`` (freemium quota + volume discounts OR progressive anti-abuse brackets)
+  - ``eip1559`` + ``token_asymmetric`` (congestion-adaptive 4x output-weighted LLM token billing)
+  - ``amm`` + ``per_tool`` (convex capacity-barrier pricing across heterogeneous tools)
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from collections import defaultdict, deque
+from dataclasses import dataclass, field
+from typing import Any, Literal, Protocol, runtime_checkable
+
+import numpy as np
+
+from amortia.core.schemas import PricingMode
+
+
+@runtime_checkable
+class PricingEngine(Protocol):
+    """Protocol implemented by every Amortia base unit-price engine."""
+
+    mode: PricingMode
+
+    def quote_unit_price(
+        self,
+        *,
+        token_usd_price: float = 1.0,
+        client_id: str | None = None,
+    ) -> float:
+        """Return the current base unit price (in base units / wei or USD-scaled units)."""
+        ...
+
+    def record_usage(
+        self,
+        *,
+        units_used: float,
+        observed_latency_s: float = 0.0,
+        client_id: str | None = None,
+    ) -> None:
+        """Update internal engine state after a completed metered call."""
+        ...
+
+    def metadata(self, *, client_id: str | None = None) -> dict[str, Any]:
+        """Return engine-specific telemetry exposed in x402 quotes and /econ/status."""
+        ...
+
+
+@dataclass
+class FixedPricingEngine:
+    """Constant predictable unit price with zero congestion drift."""
+
+    base_fee: float
+    total_calls: int = 0
+    mode: PricingMode = field(default="fixed", init=False)
+
+    def __post_init__(self) -> None:
+        if self.base_fee < 0:
+            raise ValueError("base_fee must be non-negative")
+
+    def quote_unit_price(
+        self,
+        *,
+        token_usd_price: float = 1.0,
+        client_id: str | None = None,
+    ) -> float:
+        return self.base_fee * token_usd_price
+
+    def record_usage(
+        self,
+        *,
+        units_used: float,
+        observed_latency_s: float = 0.0,
+        client_id: str | None = None,
+    ) -> None:
+        self.total_calls += 1
+
+    def metadata(self, *, client_id: str | None = None) -> dict[str, Any]:
+        return {
+            "pricing_mode": self.mode,
+            "base_fee": self.base_fee,
+            "total_calls": self.total_calls,
+        }
+
+
+@dataclass(frozen=True)
+class PriceTier:
+    """Single graduated pricing bracket.
+
+    ``up_to_calls=100`` covers calls 1..100 (inclusive). ``up_to_calls=None`` is the open-ended
+    top bracket covering all calls beyond the previous tier.
+    """
+
+    up_to_calls: int | None
+    unit_price: float
+
+    def __post_init__(self) -> None:
+        if self.up_to_calls is not None and self.up_to_calls <= 0:
+            raise ValueError("up_to_calls must be a positive integer or None")
+        if self.unit_price < 0:
+            raise ValueError("unit_price must be non-negative")
+
+
+def parse_price_tiers(spec: str | list[dict[str, Any]] | list[PriceTier]) -> list[PriceTier]:
+    """Parse tiered pricing brackets from a compact CLI string or JSON list.
+
+    Accepted formats:
+      - Compact string: ``"100:0,1000:50000000000000,*:20000000000000"``
+      - JSON string: ``'[{"up_to": 100, "price": 0}, {"up_to": null, "price": 50000}]'``
+      - Python list of ``PriceTier`` or ``dict`` objects.
+    """
+    if isinstance(spec, list):
+        out: list[PriceTier] = []
+        for item in spec:
+            if isinstance(item, PriceTier):
+                out.append(item)
+            elif isinstance(item, dict):
+                raw_up = item.get("up_to", item.get("up_to_calls"))
+                up_to = None if raw_up in (None, "*", "inf", "") else int(raw_up)
+                price = float(item.get("price", item.get("unit_price", 0)))
+                out.append(PriceTier(up_to_calls=up_to, unit_price=price))
+            else:
+                raise TypeError(f"Unsupported tier entry: {item!r}")
+        return _validate_tiers(out)
+
+    text = spec.strip()
+    if not text:
+        raise ValueError("Tier specification cannot be empty")
+    if text.startswith("["):
+        return parse_price_tiers(json.loads(text))
+
+    parsed: list[PriceTier] = []
+    for chunk in text.split(","):
+        part = chunk.strip()
+        if not part:
+            continue
+        if ":" not in part:
+            raise ValueError(f"Invalid tier bracket {part!r}; expected '<up_to>:<price>' or '*:<price>'")
+        lhs, rhs = part.split(":", 1)
+        lhs = lhs.strip()
+        up_to = None if lhs in ("*", "inf", "unlimited", "null", "None") else int(lhs)
+        parsed.append(PriceTier(up_to_calls=up_to, unit_price=float(rhs.strip())))
+    return _validate_tiers(parsed)
+
+
+def _validate_tiers(tiers: list[PriceTier]) -> list[PriceTier]:
+    if not tiers:
+        raise ValueError("TieredPricingEngine requires at least one PriceTier")
+    prev_limit = 0
+    seen_open = False
+    for idx, t in enumerate(tiers):
+        if seen_open:
+            raise ValueError("Open-ended tier (up_to_calls=None) must be the final bracket")
+        if t.up_to_calls is None:
+            seen_open = True
+        else:
+            if t.up_to_calls <= prev_limit:
+                raise ValueError(
+                    f"Tier {idx} up_to_calls={t.up_to_calls} must be strictly greater than {prev_limit}"
+                )
+            prev_limit = t.up_to_calls
+    return tiers
+
+
+class TieredPricingEngine:
+    """Graduated volume-discount, freemium-quota, or progressive anti-abuse tier engine.
+
+    Supports both ``scope="per_client"`` (each client wallet gets its own free quota / bracket
+    progression) and ``scope="global"`` (shared server-wide call volume brackets).
+    """
+
+    mode: PricingMode = "tiered"
+
+    def __init__(
+        self,
+        tiers: list[PriceTier] | str | list[dict[str, Any]],
+        *,
+        scope: Literal["per_client", "global"] = "per_client",
+    ) -> None:
+        self.tiers: list[PriceTier] = parse_price_tiers(tiers)
+        if scope not in ("per_client", "global"):
+            raise ValueError(f"Unsupported tier scope {scope!r}; choose 'per_client' or 'global'")
+        self.scope: Literal["per_client", "global"] = scope
+        self.global_calls: int = 0
+        self.client_calls: dict[str, int] = defaultdict(int)
+
+    def _call_count(self, client_id: str | None) -> int:
+        if self.scope == "global" or not client_id:
+            return self.global_calls
+        return self.client_calls[client_id.lower()]
+
+    def current_tier(self, client_id: str | None = None) -> tuple[int, PriceTier]:
+        """Return ``(tier_index, PriceTier)`` that applies to the *next* call."""
+        next_call_num = self._call_count(client_id) + 1
+        for idx, tier in enumerate(self.tiers):
+            if tier.up_to_calls is None or next_call_num <= tier.up_to_calls:
+                return idx, tier
+        return len(self.tiers) - 1, self.tiers[-1]
+
+    def quote_unit_price(
+        self,
+        *,
+        token_usd_price: float = 1.0,
+        client_id: str | None = None,
+    ) -> float:
+        _, tier = self.current_tier(client_id)
+        return tier.unit_price * token_usd_price
+
+    def record_usage(
+        self,
+        *,
+        units_used: float,
+        observed_latency_s: float = 0.0,
+        client_id: str | None = None,
+    ) -> None:
+        self.global_calls += 1
+        if client_id:
+            self.client_calls[client_id.lower()] += 1
+
+    def metadata(self, *, client_id: str | None = None) -> dict[str, Any]:
+        tier_idx, tier = self.current_tier(client_id)
+        return {
+            "pricing_mode": self.mode,
+            "tier_scope": self.scope,
+            "active_tier_index": tier_idx,
+            "active_tier_up_to": tier.up_to_calls,
+            "calls_observed": self._call_count(client_id),
+            "tiers": [
+                {"up_to": t.up_to_calls, "unit_price": t.unit_price}
+                for t in self.tiers
+            ],
+        }
 
 
 @dataclass
@@ -16,6 +249,7 @@ class EIP1559Controller:
     min_fee: float = 1e-6
     epoch: int = 0
     allow_unstable_delta: bool = False
+    mode: PricingMode = field(default="eip1559", init=False)
 
     def __post_init__(self) -> None:
         if not (0.0 < self.target_utilization <= self.max_capacity):
@@ -38,6 +272,33 @@ class EIP1559Controller:
         """Return unit price in USD (set token_usd_price != 1.0 for volatile-token mode)."""
         return self.base_fee * token_usd_price
 
+    def quote_unit_price(
+        self,
+        *,
+        token_usd_price: float = 1.0,
+        client_id: str | None = None,
+    ) -> float:
+        return self.quote_usd(token_usd_price)
+
+    def record_usage(
+        self,
+        *,
+        units_used: float,
+        observed_latency_s: float = 0.0,
+        client_id: str | None = None,
+    ) -> None:
+        # Epoch stepping is coordinated by EconProxyState.epoch_calls_window
+        return None
+
+    def metadata(self, *, client_id: str | None = None) -> dict[str, Any]:
+        return {
+            "pricing_mode": self.mode,
+            "base_fee": self.base_fee,
+            "epoch": self.epoch,
+            "target_utilization": self.target_utilization,
+            "max_capacity": self.max_capacity,
+        }
+
 
 @dataclass
 class VirtualAMMPool:
@@ -50,6 +311,7 @@ class VirtualAMMPool:
     capacity_reserve: float
     virtual_usd_reserve: float
     initial_capacity: float | None = None
+    mode: PricingMode = field(default="amm", init=False)
 
     def __post_init__(self) -> None:
         if self.capacity_reserve <= 0 or self.virtual_usd_reserve <= 0:
@@ -91,3 +353,145 @@ class VirtualAMMPool:
         new_r = min(max_r, self.capacity_reserve + units)
         self.virtual_usd_reserve = self.invariant_k / new_r
         self.capacity_reserve = new_r
+
+    def quote_unit_price(
+        self,
+        *,
+        token_usd_price: float = 1.0,
+        client_id: str | None = None,
+    ) -> float:
+        return self.marginal_price * token_usd_price
+
+    def record_usage(
+        self,
+        *,
+        units_used: float,
+        observed_latency_s: float = 0.0,
+        client_id: str | None = None,
+    ) -> None:
+        if 0 < units_used < self.capacity_reserve:
+            self.reserve_capacity(units_used)
+
+    def metadata(self, *, client_id: str | None = None) -> dict[str, Any]:
+        return {
+            "pricing_mode": self.mode,
+            "marginal_price": self.marginal_price,
+            "capacity_reserve": self.capacity_reserve,
+            "virtual_usd_reserve": self.virtual_usd_reserve,
+        }
+
+
+@dataclass
+class LatencyPIDController:
+    """Tail-latency PID SLA controller adjusting unit price from live p95 upstream latency.
+
+    Solves heavy-tailed LLM / RAG / reasoning congestion where call-count EIP-1559 is blind:
+    one 10-second reasoning prompt saturates GPU queues far more than 20 fast lookups.
+    Uses a sliding latency window, empirical quantile (default p95), anti-windup integral
+    clamping, and a bounded per-step multiplier so single outliers cannot destabilize pricing.
+    """
+
+    base_fee: float
+    target_latency_ms: float = 250.0
+    kp: float = 0.25
+    ki: float = 0.05
+    kd: float = 0.08
+    window_size: int = 20
+    latency_quantile: float = 0.95
+    min_fee: float | None = None
+    max_fee: float | None = None
+    max_step_fraction: float = 0.25
+    integral_clamp: float = 4.0
+    mode: PricingMode = field(default="latency_pid", init=False)
+    _samples_ms: deque[float] = field(init=False, repr=False)
+    _integral: float = field(default=0.0, init=False, repr=False)
+    _prev_error: float = field(default=0.0, init=False, repr=False)
+    _last_tail_ms: float = field(default=0.0, init=False, repr=False)
+    _updates: int = field(default=0, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.base_fee <= 0:
+            raise ValueError("base_fee must be strictly positive")
+        if self.target_latency_ms <= 0:
+            raise ValueError("target_latency_ms must be strictly positive")
+        if not (0.0 < self.latency_quantile <= 1.0):
+            raise ValueError("latency_quantile must lie in (0, 1]")
+        if not (0.0 < self.max_step_fraction <= 0.5):
+            raise ValueError("max_step_fraction must lie in (0, 0.5]")
+        if self.min_fee is None:
+            self.min_fee = max(1.0, self.base_fee * 0.1)
+        if self.max_fee is None:
+            self.max_fee = self.base_fee * 25.0
+        if self.max_fee < self.min_fee:
+            raise ValueError("max_fee must be >= min_fee")
+        self.base_fee = max(self.min_fee, min(self.max_fee, self.base_fee))
+        self._samples_ms = deque(maxlen=max(2, self.window_size))
+
+    @property
+    def tail_latency_ms(self) -> float:
+        if not self._samples_ms:
+            return 0.0
+        return float(np.quantile(np.asarray(self._samples_ms, dtype=float), self.latency_quantile))
+
+    def observe_latency(self, observed_latency_ms: float) -> float:
+        """Record an upstream execution latency (ms) and return the updated unit price."""
+        lat_ms = max(0.0, float(observed_latency_ms))
+        self._samples_ms.append(lat_ms)
+        tail_ms = self.tail_latency_ms
+        self._last_tail_ms = tail_ms
+
+        error = (tail_ms - self.target_latency_ms) / self.target_latency_ms
+        self._integral = max(
+            -self.integral_clamp,
+            min(self.integral_clamp, self._integral + error),
+        )
+        derivative = (error - self._prev_error) if self._updates > 0 else 0.0
+        self._prev_error = error
+        self._updates += 1
+
+        raw_u = self.kp * error + self.ki * self._integral + self.kd * derivative
+        clamped_u = max(-self.max_step_fraction, min(self.max_step_fraction, raw_u))
+        lo = float(self.min_fee if self.min_fee is not None else 1.0)
+        hi = float(self.max_fee if self.max_fee is not None else self.base_fee * 25.0)
+        self.base_fee = max(lo, min(hi, self.base_fee * (1.0 + clamped_u)))
+        return self.base_fee
+
+    def quote_unit_price(
+        self,
+        *,
+        token_usd_price: float = 1.0,
+        client_id: str | None = None,
+    ) -> float:
+        return self.base_fee * token_usd_price
+
+    def record_usage(
+        self,
+        *,
+        units_used: float,
+        observed_latency_s: float = 0.0,
+        client_id: str | None = None,
+    ) -> None:
+        self.observe_latency(observed_latency_s * 1000.0)
+
+    def metadata(self, *, client_id: str | None = None) -> dict[str, Any]:
+        return {
+            "pricing_mode": self.mode,
+            "base_fee": round(self.base_fee, 4),
+            "target_latency_ms": self.target_latency_ms,
+            "tail_latency_ms": round(self._last_tail_ms, 3),
+            "latency_quantile": self.latency_quantile,
+            "samples": len(self._samples_ms),
+            "integral": round(self._integral, 4),
+            "kp": self.kp,
+            "ki": self.ki,
+            "kd": self.kd,
+        }
+
+
+def default_tiers_for_base_fee(base_fee: float) -> list[PriceTier]:
+    """Sensible default graduated volume-discount schedule when ``--pricing tiered`` is used without ``--tiers``."""
+    return [
+        PriceTier(up_to_calls=10, unit_price=float(base_fee)),
+        PriceTier(up_to_calls=100, unit_price=float(base_fee) * 0.75),
+        PriceTier(up_to_calls=None, unit_price=float(base_fee) * 0.50),
+    ]

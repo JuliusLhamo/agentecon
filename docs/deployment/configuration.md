@@ -29,7 +29,21 @@ Explicit CLI Flag  >  Environment Variable (AMORTIA_*)  >  Network Preset (AMORT
 | `AMORTIA_NETWORK` | `--network` | `anvil` | Network preset (`anvil`, `base-sepolia`, `base-mainnet`) |
 | `AMORTIA_HOST` | `--host` | `127.0.0.1` (`0.0.0.0` in Docker) | Bind interface |
 | `AMORTIA_PORT` | `--port` | `8080` | Bind TCP port (also read by Docker `HEALTHCHECK`) |
-| `AMORTIA_PRICING` | `--pricing` | `eip1559` | Dynamic pricing controller: `eip1559` or `amm` |
+| `AMORTIA_PRICING` | `--pricing` | `eip1559` | Pricing engine: `fixed`, `tiered`, `eip1559`, `amm`, or `latency_pid` |
+| `AMORTIA_TARGET_LATENCY_MS` | `--target-latency-ms` | `250.0` | Target p95 latency SLA in ms (`latency_pid`) |
+| `AMORTIA_PID_KP` / `KI` / `KD` | `--pid-kp` / `ki` / `kd` | `0.25` / `0.05` / `0.08` | PID feedback gains (`latency_pid`) |
+| `AMORTIA_TIERS` | `--tiers` | *(default curve)* | Graduated tier brackets for `tiered` pricing (`100:0,1000:500,*:200` or JSON) |
+| `AMORTIA_TIER_SCOPE` | `--tier-scope` | `per_client` | Tier counter scope: `per_client` or `global` |
+| `AMORTIA_METERING` | `--metering` | `legacy_output` | Metering schedule: `legacy_output`, `per_call`, `per_tool`, `token_asymmetric`, or `cost_plus` |
+| `AMORTIA_COST_PLUS_MARGIN` | `--cost-plus-margin` | `0.20` | Markup fraction (`0.20` = +20%) on upstream cost (`cost_plus`) |
+| `AMORTIA_USD_TO_WEI_RATE` | `--usd-to-wei-rate` | `1000000.0` | `1 USD` to settlement base units (`1e6` = Base USDC micro-units) |
+| `AMORTIA_COST_PLUS_FLOOR_WEI` | `--cost-plus-floor-wei` | `0` | Minimum gateway floor charge in base units (`cost_plus`) |
+| `AMORTIA_TOOL_MULTIPLIERS` | `--tool-multipliers` | *(none)* | Per-tool weight multipliers (`search=0.5,deep_audit=10` or JSON) |
+| `AMORTIA_TOOL_PRICES` | `--tool-prices` | *(none)* | Explicit per-tool fixed unit prices (`search=500,deep_audit=15000` or JSON) |
+| `AMORTIA_INPUT_TOKEN_WEIGHT` | `--input-token-weight` | `1.0` | Input token weight (`token_asymmetric`) |
+| `AMORTIA_OUTPUT_TOKEN_WEIGHT` | `--output-token-weight` | `4.0` | Output token weight (`token_asymmetric`) |
+| `AMORTIA_CACHED_TOKEN_WEIGHT` | `--cached-token-weight` | `0.25` | Cached input token weight (`token_asymmetric`) |
+| `AMORTIA_TOKENS_PER_UNIT` | `--tokens-per-unit` | `1000` | Weighted tokens per billable unit (`token_asymmetric`) |
 | `AMORTIA_BASE_FEE_WEI` | `--base-fee-wei` | `100000000000000` | Initial unit price in base units (wei or USDC micro-units) |
 | `AMORTIA_MAX_CAPACITY` | `--max-capacity` | `4.0` | Provider utilization capacity per epoch |
 | `AMORTIA_EPOCH_CALLS` | `--epoch-calls` | `4` | Paid calls per EIP-1559 adjustment window |

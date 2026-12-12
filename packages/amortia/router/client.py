@@ -94,8 +94,30 @@ class EconomicMCPClient:
                 expected_chain_id=int(quote["chain_id"]),
             )
 
-    def _build_signed_voucher(self, quote: dict[str, Any], tracker: ChannelTracker) -> CumulativeVoucher:
-        unit_price = int(quote["unit_price_wei"])
+    def _effective_quote_unit_price(self, quote: dict[str, Any], tool_name: str = "") -> int:
+        if tool_name:
+            fixed_map = quote.get("tool_fixed_prices")
+            if isinstance(fixed_map, dict) and tool_name in fixed_map:
+                return max(0, int(fixed_map[tool_name]))
+            mult_map = quote.get("tool_multipliers")
+            if isinstance(mult_map, dict) and tool_name in mult_map:
+                base = int(quote.get("base_unit_price_wei", quote["unit_price_wei"]))
+                mult = float(mult_map[tool_name])
+                if base == 0 or mult == 0:
+                    return 0
+                return max(1, round(base * mult))
+            if quote.get("tool_name") and quote.get("tool_name") != tool_name:
+                return int(quote.get("base_unit_price_wei", quote["unit_price_wei"]))
+        return int(quote["unit_price_wei"])
+
+    def _build_signed_voucher(
+        self,
+        quote: dict[str, Any],
+        tracker: ChannelTracker,
+        *,
+        tool_name: str = "",
+    ) -> CumulativeVoucher:
+        unit_price = self._effective_quote_unit_price(quote, tool_name=tool_name)
         max_call_cost = unit_price * self.max_units_per_call
         if self.total_spent_wei + max_call_cost > self.budget_wei:
             raise BudgetExceededError(
@@ -153,7 +175,7 @@ class EconomicMCPClient:
                     )
                     if not dec.allowed:
                         raise CloudPolicyBlockedError(dec.decision, dec.reason, dec.http_status)
-                voucher = self._build_signed_voucher(tracker.last_quote, tracker)
+                voucher = self._build_signed_voucher(tracker.last_quote, tracker, tool_name=tool_name)
                 headers["X-PAYMENT"] = encode_payment_header(voucher)
 
             for attempt in range(self.max_retries_per_call + 1):
@@ -228,7 +250,7 @@ class EconomicMCPClient:
                         if not dec.allowed:
                             raise CloudPolicyBlockedError(dec.decision, dec.reason, dec.http_status)
                     tracker.last_quote = quote
-                    voucher = self._build_signed_voucher(quote, tracker)
+                    voucher = self._build_signed_voucher(quote, tracker, tool_name=tool_name)
                     headers["X-PAYMENT"] = encode_payment_header(voucher)
                     continue
 

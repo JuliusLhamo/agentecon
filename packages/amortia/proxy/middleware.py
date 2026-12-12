@@ -28,6 +28,9 @@ from fastapi import FastAPI
 
 from amortia.core.cloud import CloudControlPlaneClient
 from amortia.core.env import get_env
+from amortia.core.metering import MeteringSchedule
+from amortia.core.pricing import PriceTier, PricingEngine
+from amortia.core.schemas import MeteringMode, PricingMode
 from amortia.proxy.app import EconProxyState, create_proxy_app
 from amortia.proxy.cli import DEFAULT_DEV_PK, NETWORK_PRESETS
 from amortia.proxy.telemetry import ProxyTelemetry, TelemetryConfig
@@ -38,7 +41,7 @@ def wrap_asgi_app(
     *,
     provider_private_key: str | None = None,
     network: str = "base-sepolia",
-    pricing_mode: Literal["eip1559", "amm"] = "eip1559",
+    pricing_mode: PricingMode = "eip1559",
     initial_unit_price_wei: int = 10**14,
     max_capacity: float = 8.0,
     epoch_calls_window: int = 4,
@@ -60,6 +63,26 @@ def wrap_asgi_app(
     cloud_agent_id: str | None = None,
     cloud_fail_mode: str = "closed",
     cloud_client: CloudControlPlaneClient | None = None,
+    pricing_engine: PricingEngine | None = None,
+    tiers: list[PriceTier] | str | list[dict[str, Any]] | None = None,
+    tier_scope: Literal["per_client", "global"] = "per_client",
+    metering_mode: MeteringMode = "legacy_output",
+    metering_schedule: MeteringSchedule | None = None,
+    tool_multipliers: dict[str, float] | None = None,
+    tool_fixed_prices: dict[str, int] | None = None,
+    input_token_weight: float = 1.0,
+    output_token_weight: float = 4.0,
+    cached_token_weight: float = 0.25,
+    tokens_per_unit: int = 1000,
+    target_latency_ms: float = 250.0,
+    pid_kp: float = 0.25,
+    pid_ki: float = 0.05,
+    pid_kd: float = 0.08,
+    pid_window: int = 20,
+    cost_plus_margin: float = 0.20,
+    usd_to_wei_rate: float = 1_000_000.0,
+    cost_plus_floor_wei: int = 0,
+    model_rates_usd_per_1m: dict[str, tuple[float, float]] | None = None,
 ) -> FastAPI:
     """Wrap any unmodified ASGI MCP/A2A app in-process with the full Amortia sidecar."""
     if network not in NETWORK_PRESETS:
@@ -96,6 +119,26 @@ def wrap_asgi_app(
         storage_url=storage_url or get_env("AMORTIA_STORAGE_URL"),
         settlement_token=settlement_token or get_env("AMORTIA_SETTLEMENT_TOKEN"),
         cloud_client=eff_cloud,
+        pricing_engine=pricing_engine,
+        tiers=tiers,
+        tier_scope=tier_scope,
+        metering_mode=metering_mode,
+        metering_schedule=metering_schedule,
+        tool_multipliers=tool_multipliers,
+        tool_fixed_prices=tool_fixed_prices,
+        input_token_weight=input_token_weight,
+        output_token_weight=output_token_weight,
+        cached_token_weight=cached_token_weight,
+        tokens_per_unit=tokens_per_unit,
+        target_latency_ms=target_latency_ms,
+        pid_kp=pid_kp,
+        pid_ki=pid_ki,
+        pid_kd=pid_kd,
+        pid_window=pid_window,
+        cost_plus_margin=cost_plus_margin,
+        usd_to_wei_rate=usd_to_wei_rate,
+        cost_plus_floor_wei=cost_plus_floor_wei,
+        model_rates_usd_per_1m=model_rates_usd_per_1m,
     )
     obs = telemetry or ProxyTelemetry(
         TelemetryConfig(

@@ -26,6 +26,8 @@ from fastapi import FastAPI
 from amortia.core.cloud import CloudControlPlaneClient
 from amortia.core.env import get_env
 from amortia.core.identity import BASE_SEPOLIA_ERC8004_REGISTRY, DEFAULT_ANVIL_ERC8004_REGISTRY
+from amortia.core.metering import parse_tool_map
+from amortia.core.schemas import MeteringMode, PricingMode
 from amortia.proxy.app import EconProxyState, create_proxy_app
 from amortia.proxy.telemetry import ProxyTelemetry, TelemetryConfig
 
@@ -114,9 +116,108 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--pricing",
-        choices=["eip1559", "amm"],
+        choices=["fixed", "tiered", "eip1559", "amm", "latency_pid"],
         default=get_env("AMORTIA_PRICING", "eip1559"),
-        help="Dynamic pricing engine (or env AMORTIA_PRICING; default: eip1559)",
+        help="Pricing engine: fixed | tiered | eip1559 | amm | latency_pid (env AMORTIA_PRICING; default: eip1559)",
+    )
+    parser.add_argument(
+        "--target-latency-ms",
+        type=float,
+        default=_env_float("AMORTIA_TARGET_LATENCY_MS", 250.0),
+        help="Target p95 upstream latency SLA in ms for --pricing latency_pid (default: 250.0)",
+    )
+    parser.add_argument(
+        "--pid-kp",
+        type=float,
+        default=_env_float("AMORTIA_PID_KP", 0.25),
+        help="Proportional gain Kp for latency_pid controller (default: 0.25)",
+    )
+    parser.add_argument(
+        "--pid-ki",
+        type=float,
+        default=_env_float("AMORTIA_PID_KI", 0.05),
+        help="Integral gain Ki for latency_pid controller (default: 0.05)",
+    )
+    parser.add_argument(
+        "--pid-kd",
+        type=float,
+        default=_env_float("AMORTIA_PID_KD", 0.08),
+        help="Derivative gain Kd for latency_pid controller (default: 0.08)",
+    )
+    parser.add_argument(
+        "--tiers",
+        default=get_env("AMORTIA_TIERS"),
+        help=(
+            "Tiered pricing brackets for --pricing tiered, e.g. '100:0,1000:500,*:200' "
+            "or JSON list (env AMORTIA_TIERS)"
+        ),
+    )
+    parser.add_argument(
+        "--tier-scope",
+        choices=["per_client", "global"],
+        default=get_env("AMORTIA_TIER_SCOPE", "per_client"),
+        help="Tier volume counter scope: per_client (default) | global (env AMORTIA_TIER_SCOPE)",
+    )
+    parser.add_argument(
+        "--metering",
+        choices=["legacy_output", "per_call", "per_tool", "token_asymmetric", "cost_plus"],
+        default=get_env("AMORTIA_METERING", "legacy_output"),
+        help=(
+            "Metering schedule: legacy_output | per_call | per_tool | token_asymmetric | cost_plus "
+            "(env AMORTIA_METERING; default: legacy_output)"
+        ),
+    )
+    parser.add_argument(
+        "--cost-plus-margin",
+        type=float,
+        default=_env_float("AMORTIA_COST_PLUS_MARGIN", 0.20),
+        help="Markup fraction for --metering cost_plus (default: 0.20 = +20%% margin)",
+    )
+    parser.add_argument(
+        "--usd-to-wei-rate",
+        type=float,
+        default=_env_float("AMORTIA_USD_TO_WEI_RATE", 1_000_000.0),
+        help="Conversion rate from 1 USD to settlement base units for cost_plus (default: 1e6 = USDC micro-units)",
+    )
+    parser.add_argument(
+        "--cost-plus-floor-wei",
+        type=int,
+        default=_env_int("AMORTIA_COST_PLUS_FLOOR_WEI", 0),
+        help="Minimum charge floor in base units for cost_plus metering (default: 0)",
+    )
+    parser.add_argument(
+        "--tool-multipliers",
+        default=get_env("AMORTIA_TOOL_MULTIPLIERS"),
+        help="Per-tool unit multipliers, e.g. 'search=0.5,deep_audit=10' or JSON (env AMORTIA_TOOL_MULTIPLIERS)",
+    )
+    parser.add_argument(
+        "--tool-prices",
+        default=get_env("AMORTIA_TOOL_PRICES"),
+        help="Explicit per-tool fixed unit prices, e.g. 'search=500,deep_audit=15000' (env AMORTIA_TOOL_PRICES)",
+    )
+    parser.add_argument(
+        "--input-token-weight",
+        type=float,
+        default=_env_float("AMORTIA_INPUT_TOKEN_WEIGHT", 1.0),
+        help="Input token weight for token_asymmetric metering (default: 1.0)",
+    )
+    parser.add_argument(
+        "--output-token-weight",
+        type=float,
+        default=_env_float("AMORTIA_OUTPUT_TOKEN_WEIGHT", 4.0),
+        help="Output token weight for token_asymmetric metering (default: 4.0)",
+    )
+    parser.add_argument(
+        "--cached-token-weight",
+        type=float,
+        default=_env_float("AMORTIA_CACHED_TOKEN_WEIGHT", 0.25),
+        help="Cached input token weight for token_asymmetric metering (default: 0.25)",
+    )
+    parser.add_argument(
+        "--tokens-per-unit",
+        type=int,
+        default=_env_int("AMORTIA_TOKENS_PER_UNIT", 1000),
+        help="Weighted tokens per billable unit for token_asymmetric metering (default: 1000)",
     )
     parser.add_argument(
         "--base-fee-wei",
@@ -255,9 +356,9 @@ def build_init_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--pricing",
-        choices=["eip1559", "amm"],
+        choices=["fixed", "tiered", "eip1559", "amm", "latency_pid"],
         default="eip1559",
-        help="Dynamic pricing engine (default: eip1559)",
+        help="Pricing engine: fixed | tiered | eip1559 | amm | latency_pid (default: eip1559)",
     )
     parser.add_argument(
         "--asset",
@@ -451,7 +552,9 @@ def build_app_from_args(argv: Sequence[str] | None = None) -> tuple[argparse.Nam
         fail_mode=args.cloud_fail_mode,
         usd_per_unit=args.cloud_usd_per_unit,
     )
-    mode: Literal["eip1559", "amm"] = args.pricing
+    mode: PricingMode = args.pricing
+    metering_mode: MeteringMode = args.metering
+    tier_scope: Literal["per_client", "global"] = args.tier_scope
     state = EconProxyState(
         upstream_url=args.target,
         provider_private_key=args.provider_key,
@@ -468,6 +571,22 @@ def build_app_from_args(argv: Sequence[str] | None = None) -> tuple[argparse.Nam
         storage_url=args.storage_url,
         settlement_token=args.settlement_token,
         cloud_client=cloud_client,
+        tiers=args.tiers,
+        tier_scope=tier_scope,
+        metering_mode=metering_mode,
+        tool_multipliers=parse_tool_map(args.tool_multipliers, as_int=False),
+        tool_fixed_prices=parse_tool_map(args.tool_prices, as_int=True),
+        input_token_weight=args.input_token_weight,
+        output_token_weight=args.output_token_weight,
+        cached_token_weight=args.cached_token_weight,
+        tokens_per_unit=args.tokens_per_unit,
+        target_latency_ms=args.target_latency_ms,
+        pid_kp=args.pid_kp,
+        pid_ki=args.pid_ki,
+        pid_kd=args.pid_kd,
+        cost_plus_margin=args.cost_plus_margin,
+        usd_to_wei_rate=args.usd_to_wei_rate,
+        cost_plus_floor_wei=args.cost_plus_floor_wei,
     )
     telemetry = ProxyTelemetry(
         TelemetryConfig(

@@ -22,10 +22,22 @@ from amortia.core.identity import (
     build_did_document,
     format_agent_did,
 )
-from amortia.core.pricing import EIP1559Controller, VirtualAMMPool
+from amortia.core.metering import MeteringSchedule
+from amortia.core.pricing import (
+    EIP1559Controller,
+    FixedPricingEngine,
+    LatencyPIDController,
+    PriceTier,
+    PricingEngine,
+    TieredPricingEngine,
+    VirtualAMMPool,
+    default_tiers_for_base_fee,
+)
 from amortia.core.schemas import (
     CumulativeVoucher,
     MeteredReceipt,
+    MeteringMode,
+    PricingMode,
     SLACommitment,
     TokenCumulativeVoucher,
 )
@@ -107,7 +119,7 @@ class EconProxyState:
         provider_private_key: str,
         settlement_contract: str,
         chain_id: int,
-        pricing_mode: Literal["eip1559", "amm"] = "eip1559",
+        pricing_mode: PricingMode = "eip1559",
         initial_unit_price_wei: int = 10**14,  # 0.0001 ETH in local Anvil test units
         target_utilization: float | None = None,
         max_capacity: float = 4.0,
@@ -126,6 +138,26 @@ class EconProxyState:
         voucher_store: VoucherStore | None = None,
         settlement_token: str | None = None,
         cloud_client: CloudControlPlaneClient | None = None,
+        pricing_engine: PricingEngine | None = None,
+        tiers: list[PriceTier] | str | list[dict[str, Any]] | None = None,
+        tier_scope: Literal["per_client", "global"] = "per_client",
+        metering_mode: MeteringMode = "legacy_output",
+        metering_schedule: MeteringSchedule | None = None,
+        tool_multipliers: dict[str, float] | None = None,
+        tool_fixed_prices: dict[str, int] | None = None,
+        input_token_weight: float = 1.0,
+        output_token_weight: float = 4.0,
+        cached_token_weight: float = 0.25,
+        tokens_per_unit: int = 1000,
+        target_latency_ms: float = 250.0,
+        pid_kp: float = 0.25,
+        pid_ki: float = 0.05,
+        pid_kd: float = 0.08,
+        pid_window: int = 20,
+        cost_plus_margin: float = 0.20,
+        usd_to_wei_rate: float = 1_000_000.0,
+        cost_plus_floor_wei: int = 0,
+        model_rates_usd_per_1m: dict[str, tuple[float, float]] | None = None,
     ) -> None:
         self.upstream_url = upstream_url.rstrip("/")
         self.provider_private_key = provider_private_key
@@ -137,7 +169,7 @@ class EconProxyState:
             else None
         )
         self.chain_id = chain_id
-        self.pricing_mode = pricing_mode
+        self.pricing_mode: PricingMode = pricing_engine.mode if pricing_engine is not None else pricing_mode
         self.quote_ttl_seconds = quote_ttl_seconds
         self.rpc_url = rpc_url
         self.erc8004_agent_id = erc8004_agent_id
@@ -157,14 +189,54 @@ class EconProxyState:
         self.calls_in_current_epoch = 0
         eff_target = target_utilization if target_utilization is not None else 0.5 * max_capacity
         self.eip1559 = EIP1559Controller(
-            base_fee=float(initial_unit_price_wei),
+            base_fee=float(max(1, initial_unit_price_wei)),
             target_utilization=eff_target,
             max_capacity=max_capacity,
             min_fee=float(max(1, initial_unit_price_wei // 100)),
         )
         self.amm = VirtualAMMPool(
             capacity_reserve=max_capacity * 10.0,
-            virtual_usd_reserve=float(initial_unit_price_wei) * max_capacity * 10.0,
+            virtual_usd_reserve=float(max(1, initial_unit_price_wei)) * max_capacity * 10.0,
+        )
+        if pricing_engine is not None:
+            self.pricing_engine: PricingEngine = pricing_engine
+        elif pricing_mode == "fixed":
+            self.pricing_engine = FixedPricingEngine(base_fee=float(initial_unit_price_wei))
+        elif pricing_mode == "tiered":
+            eff_tiers = tiers if tiers is not None else default_tiers_for_base_fee(float(initial_unit_price_wei))
+            self.pricing_engine = TieredPricingEngine(eff_tiers, scope=tier_scope)
+        elif pricing_mode == "amm":
+            self.pricing_engine = self.amm
+        elif pricing_mode == "eip1559":
+            self.pricing_engine = self.eip1559
+        elif pricing_mode == "latency_pid":
+            self.pricing_engine = LatencyPIDController(
+                base_fee=float(max(1, initial_unit_price_wei)),
+                target_latency_ms=target_latency_ms,
+                kp=pid_kp,
+                ki=pid_ki,
+                kd=pid_kd,
+                window_size=pid_window,
+            )
+        else:
+            raise ValueError(f"Unsupported pricing_mode: {pricing_mode!r}")
+
+        self.metering: MeteringSchedule = (
+            metering_schedule
+            if metering_schedule is not None
+            else MeteringSchedule(
+                mode=metering_mode,
+                tool_multipliers=dict(tool_multipliers or {}),
+                tool_fixed_prices=dict(tool_fixed_prices or {}),
+                input_token_weight=input_token_weight,
+                output_token_weight=output_token_weight,
+                cached_token_weight=cached_token_weight,
+                tokens_per_unit=tokens_per_unit,
+                cost_plus_margin=cost_plus_margin,
+                usd_to_wei_rate=usd_to_wei_rate,
+                cost_plus_floor_wei=cost_plus_floor_wei,
+                model_rates_usd_per_1m=dict(model_rates_usd_per_1m or {}),
+            )
         )
         self.store: VoucherStore = (
             voucher_store if voucher_store is not None else create_voucher_store(storage_url)
@@ -207,20 +279,40 @@ class EconProxyState:
             entry.last_settled_wei = max(entry.last_settled_wei, int(settled_wei))
         self.store.mark_settled(chan_key[0], chan_key[1], int(settled_wei))
 
-    def current_unit_price_wei(self) -> int:
-        if self.pricing_mode == "eip1559":
-            base = self.eip1559.quote_usd(self.token_usd_price)
-        else:
-            base = self.amm.marginal_price * self.token_usd_price
-        return max(1, round(base))
+    def base_unit_price_wei(self, *, client_id: str | None = None) -> int:
+        raw = self.pricing_engine.quote_unit_price(
+            token_usd_price=self.token_usd_price,
+            client_id=client_id,
+        )
+        if raw <= 0:
+            return 0
+        return max(1, round(raw))
 
-    def build_x_econ_metadata(self) -> dict[str, Any]:
+    def current_unit_price_wei(
+        self,
+        *,
+        client_id: str | None = None,
+        tool_name: str = "",
+    ) -> int:
+        base = self.base_unit_price_wei(client_id=client_id)
+        return self.metering.effective_unit_price_wei(base, tool_name)
+
+    def build_x_econ_metadata(
+        self,
+        *,
+        client_id: str | None = None,
+        tool_name: str = "",
+    ) -> dict[str, Any]:
         now = int(time.time())
-        return {
+        base_price = self.base_unit_price_wei(client_id=client_id)
+        eff_price = self.metering.effective_unit_price_wei(base_price, tool_name)
+        meta: dict[str, Any] = {
             "protocol": "x402-dynamic-v1",
             "pricing_mode": self.pricing_mode,
+            "metering_mode": self.metering.mode,
             "provider": self.provider_address,
-            "unit_price_wei": self.current_unit_price_wei(),
+            "base_unit_price_wei": base_price,
+            "unit_price_wei": eff_price,
             "min_tip_wei": 0,
             "utilization": float(self.calls_in_current_epoch),
             "estimated_latency_s": round(self.estimated_latency_s, 6),
@@ -236,22 +328,49 @@ class EconProxyState:
             "failure_risk": self.failure_risk,
             "token_usd_price": self.token_usd_price,
         }
+        if tool_name:
+            meta["tool_name"] = tool_name
+        metering_meta = self.metering.metadata()
+        for k in ("tool_multipliers", "tool_fixed_prices", "token_rates", "cost_plus"):
+            if k in metering_meta:
+                meta[k] = metering_meta[k]
+        if self.pricing_mode == "tiered":
+            meta["tier_info"] = self.pricing_engine.metadata(client_id=client_id)
+        elif self.pricing_mode == "latency_pid":
+            meta["pid_info"] = self.pricing_engine.metadata(client_id=client_id)
+        return meta
 
-    def build_402_payload(self, reason: str) -> dict[str, Any]:
+    def build_402_payload(
+        self,
+        reason: str,
+        *,
+        client_id: str | None = None,
+        tool_name: str = "",
+    ) -> dict[str, Any]:
         return {
             "error": "payment_required",
             "reason": reason,
-            "x402": self.build_x_econ_metadata(),
+            "x402": self.build_x_econ_metadata(client_id=client_id, tool_name=tool_name),
         }
 
-    def record_call_utilization(self, units_used: float, observed_latency_s: float) -> None:
+    def record_call_utilization(
+        self,
+        units_used: float,
+        observed_latency_s: float,
+        *,
+        client_id: str | None = None,
+    ) -> None:
         # EWMA latency estimate exposed in Agent Card / x402 quotes
         self.estimated_latency_s = 0.7 * self.estimated_latency_s + 0.3 * observed_latency_s
         self.calls_in_current_epoch += 1
-        if self.pricing_mode == "amm" and units_used < self.amm.capacity_reserve:
-            self.amm.reserve_capacity(units_used)
+        self.pricing_engine.record_usage(
+            units_used=units_used,
+            observed_latency_s=observed_latency_s,
+            client_id=client_id,
+        )
         if self.calls_in_current_epoch >= self.epoch_calls_window:
-            self.eip1559.step_epoch(float(self.calls_in_current_epoch) * 2.0)
+            if self.pricing_mode == "eip1559":
+                self.eip1559.step_epoch(float(self.calls_in_current_epoch) * 2.0)
             self.calls_in_current_epoch = 0
 
 
@@ -321,7 +440,14 @@ def create_proxy_app(
         span_name = "amortia.proxy.mcp.tools_call" if upstream_path == "/mcp" else "amortia.proxy.a2a.tasks_send"
         span_type = "TOOL" if upstream_path == "/mcp" else "AGENT"
 
-        def _reject_402(root_span: Any, verify_span: Any, reason: str) -> JSONResponse:
+        def _reject_402(
+            root_span: Any,
+            verify_span: Any,
+            reason: str,
+            *,
+            client_id: str | None = None,
+        ) -> JSONResponse:
+            eff_price = state.current_unit_price_wei(client_id=client_id, tool_name=tool_name)
             state.metrics.record_request(upstream_path, method, 402, "402_rejected")
             verify_span.set_attribute("econ.x402.result", "402_rejected")
             verify_span.set_attribute("econ.x402.reason", reason)
@@ -335,10 +461,14 @@ def create_proxy_app(
                 status_code=402,
                 reason=reason,
                 pricing_mode=state.pricing_mode,
-                unit_price_wei=state.current_unit_price_wei(),
+                metering_mode=state.metering.mode,
+                unit_price_wei=eff_price,
                 epoch=state.eip1559.epoch,
             )
-            return JSONResponse(status_code=402, content=state.build_402_payload(reason))
+            return JSONResponse(
+                status_code=402,
+                content=state.build_402_payload(reason, client_id=client_id, tool_name=tool_name),
+            )
 
         with obs.start_span(
             span_name,
@@ -390,20 +520,30 @@ def create_proxy_app(
                     recovered = recover_voucher_signer(
                         voucher, state.chain_id, state.settlement_contract
                     )
-                if Web3.to_checksum_address(recovered) != Web3.to_checksum_address(voucher.client):
+                client_addr = Web3.to_checksum_address(voucher.client)
+                if Web3.to_checksum_address(recovered) != client_addr:
                     return _reject_402(root_span, verify_span, "invalid EIP-712 signature")
 
-                unit_price = state.current_unit_price_wei()
+                base_unit_price = state.base_unit_price_wei(client_id=client_addr)
+                unit_price = state.metering.effective_unit_price_wei(base_unit_price, tool_name)
                 if voucher.max_call_cost < unit_price:
                     return _reject_402(
-                        root_span, verify_span, "max_call_cost below current dynamic unit price"
+                        root_span,
+                        verify_span,
+                        "max_call_cost below current dynamic unit price",
+                        client_id=client_addr,
                     )
 
-                chan_key = (Web3.to_checksum_address(voucher.client), voucher.channel_id)
+                chan_key = (client_addr, voucher.channel_id)
                 existing = state.channels.get(chan_key)
                 prev_metered = existing.cumulative_metered_wei if existing else 0
                 if voucher.cumulative_authorized < prev_metered + voucher.max_call_cost:
-                    return _reject_402(root_span, verify_span, "insufficient cumulative authorization")
+                    return _reject_402(
+                        root_span,
+                        verify_span,
+                        "insufficient cumulative authorization",
+                        client_id=client_addr,
+                    )
 
                 verify_span.set_attributes(
                     {
@@ -470,6 +610,7 @@ def create_proxy_app(
                     est_tokens = 0
                     explicit_tokens: int | None = None
                     status_code = 200
+                    stream_resp_headers: dict[str, str] = {}
                     async with (
                         httpx.AsyncClient(transport=upstream_transport) as stream_client,
                         stream_client.stream(
@@ -480,6 +621,7 @@ def create_proxy_app(
                         ) as upstream_stream,
                     ):
                         status_code = upstream_stream.status_code
+                        stream_resp_headers = dict(upstream_stream.headers)
                         async for chunk in upstream_stream.aiter_bytes():
                             if not chunk:
                                 continue
@@ -494,8 +636,17 @@ def create_proxy_app(
 
                     elapsed_stream_s = time.perf_counter() - stream_t0
                     final_tokens = explicit_tokens if explicit_tokens is not None else max(1, est_tokens)
-                    stream_units = max(1, (final_tokens + 9) // 10)
-                    stream_cost = min(voucher.max_call_cost, unit_price * stream_units)
+                    stream_metered = state.metering.meter_call(
+                        base_unit_price_wei=base_unit_price,
+                        max_call_cost_wei=voucher.max_call_cost,
+                        tool_name=tool_name,
+                        req_body=body,
+                        upstream_headers=stream_resp_headers,
+                        explicit_output_tokens=final_tokens,
+                        is_sse=True,
+                    )
+                    stream_units = stream_metered.billable_units
+                    stream_cost = stream_metered.actual_cost_wei
                     new_stream_metered = prev_metered + stream_cost
                     state.save_channel_entry(
                         chan_key,
@@ -505,7 +656,11 @@ def create_proxy_app(
                             last_settled_wei=existing.last_settled_wei if existing else 0,
                         ),
                     )
-                    state.record_call_utilization(float(stream_units), elapsed_stream_s)
+                    state.record_call_utilization(
+                        float(stream_units),
+                        elapsed_stream_s,
+                        client_id=client_addr,
+                    )
 
                     stream_hash = "0x" + hasher.hexdigest()
                     stream_receipt = sign_metered_receipt(
@@ -583,20 +738,33 @@ def create_proxy_app(
                     upstream_resp = await client.post(f"{state.upstream_url}{upstream_path}", json=body)
                 elapsed_s = time.perf_counter() - t0
                 resp_json = upstream_resp.json()
-                output_tokens = _extract_output_tokens(resp_json)
-                metered_units = max(1, output_tokens // 10)
+                metered = state.metering.meter_call(
+                    base_unit_price_wei=base_unit_price,
+                    max_call_cost_wei=voucher.max_call_cost,
+                    tool_name=tool_name,
+                    req_body=body,
+                    resp_json=resp_json,
+                    upstream_headers=upstream_resp.headers,
+                )
+                output_tokens = metered.usage.output_tokens
+                input_tokens = metered.usage.input_tokens
+                cached_tokens = metered.usage.cached_tokens
+                metered_units = metered.billable_units
                 fwd_span.set_attributes(
                     {
                         "http.status_code": upstream_resp.status_code,
                         "econ.upstream_latency_ms": round(elapsed_s * 1000.0, 3),
+                        "gen_ai.usage.input_tokens": input_tokens,
                         "gen_ai.usage.output_tokens": output_tokens,
+                        "gen_ai.usage.cached_tokens": cached_tokens,
+                        "econ.metering_mode": state.metering.mode,
                         "econ.metered_units": metered_units,
                     }
                 )
 
             # Meter actual execution units and clamp actual_cost <= max_call_cost
             with obs.start_span("amortia.proxy.receipt.sign") as sign_span:
-                actual_cost = min(voucher.max_call_cost, unit_price * metered_units)
+                actual_cost = metered.actual_cost_wei
 
                 new_metered = prev_metered + actual_cost
                 state.save_channel_entry(
@@ -607,7 +775,11 @@ def create_proxy_app(
                         last_settled_wei=existing.last_settled_wei if existing else 0,
                     ),
                 )
-                state.record_call_utilization(float(metered_units), elapsed_s)
+                state.record_call_utilization(
+                    float(metered_units),
+                    elapsed_s,
+                    client_id=client_addr,
+                )
 
                 output_hash = "0x" + hashlib.sha256(
                     json.dumps(resp_json, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -723,6 +895,7 @@ def create_proxy_app(
         return {
             "status": "ok",
             "pricing_mode": state.pricing_mode,
+            "metering_mode": state.metering.mode,
             "provider": state.provider_address,
             "agent_did": state.agent_did,
             "chain_id": state.chain_id,
