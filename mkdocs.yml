@@ -129,5 +129,7 @@ nav:
   - Examples & Demos:
       - Interactive Demos: demos/index.md
       - Runnable Blueprints: reference/examples.md
+  - Research:
+      - Benchmarks & Papers: research/index.md
   - Amortia Cloud:
       - Enterprise Control Plane: cloud/index.md

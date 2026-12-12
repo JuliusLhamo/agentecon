@@ -1,0 +1,31 @@
+# Research & Empirical Benchmarks
+
+All reproducible benchmarks, pinned Base Mainnet datasets, interactive HTML articles, and downloadable LaTeX PDF papers are being organized into a dedicated public repository (**`amortia/amortia-research`** — *opening soon*) to keep the core `amortia` runtime lean and dependency-light.
+
+Browse the full visual showcase on **[amortia.cloud/research.html](https://amortia.cloud/research.html)**.
+
+---
+
+## Core Empirical Results *(HTML & PDF Technical Notes — Coming Soon)*
+
+| Study | Scope & Dataset | Measured Outcome | Status |
+| :--- | :--- | :--- | :--- |
+| **L2 Batch Gas Amortization** | Live Base Sepolia (`EscrowBatchSettlement.sol`, ETH & USDC) | **$1{,}130\times$ gas cut** ($78.8$ L2 gas/call at $7{,}500$ calls/tx); $\mathcal{O}(1)$ Pull-Over-Push claims ($37{,}478$ gas) | HTML & PDF · *Coming Soon* |
+| **Causal Guarded-DP Optimal Stopping** | $57{,}600$ real Base Mainnet blocks (`eth_feeHistory`, incl. 29.5 gwei surge) | **$+6.14\%$** Burst · **$+8.14\%$** Surge · **$+13.39\%$** across $86.6\times$ shift (vs. $-15.94\%$ naive online DP) | HTML & PDF · *Coming Soon* |
+| **LLM Retry-Storm Containment** | 7 live Apple Silicon `vllm-metal` models (`1.5B`–`14.8B`) | **$23.9\times$–$31.2\times$** spend suppression · **$0.47\%$** proxy latency overhead @ 14.8B · **$95.6\%$** EIP-1559 welfare | HTML & PDF · *Coming Soon* |
+| **Stablecoin Denomination & Depeg Risk** | $276{,}937$ live Uniswap V2 swap events across 4 crises | **USDC $21\times$ safer** ($-4.7\%$ SVB depeg worst-case vs. $-98.9\%$ `WLUNA/WETH` collapse) | HTML & PDF · *Coming Soon* |
+
+---
+
+## Upcoming `amortia-research` Benchmarks *(v0.4.0+ Engines)*
+
+- **Tail-Latency PID vs. Call-Count EIP-1559 (`latency_pid`):** Heavy-tailed reasoning + RAG workloads measuring $\mathrm{p95}_t \le L^*$ SLA tracking and anti-windup stability. *(Coming Soon)*
+- **Priority SLA Lanes (`priority_lanes` + `AsyncPriorityGate`):** Tail-latency isolation between `urgent`, `standard`, and `economy` lanes under saturated multi-agent fleets. *(Coming Soon)*
+- **Outcome-Conditional Billing & SLA Slashing (`outcome`):** Zero-cost breach settlement paired with `StakeSlashingAdapter.sol` under injected timeouts and schema faults. *(Coming Soon)*
+- **Base Mainnet USDC & ERC-4337 / ERC-1271 Signers:** End-to-end gas & paymaster benchmarks for smart-wallet agent accounts. *(Coming Soon)*
+
+---
+
+## Collaborations & Preprints
+
+For early review copies, reproducible benchmark collaboration, or running the evaluation harness against your own MCP/A2A agent fleet, contact **[julius.landes@amortia.cloud](mailto:julius.landes@amortia.cloud)**.
