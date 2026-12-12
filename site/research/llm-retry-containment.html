@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Runaway LLM Retry-Storm Containment &amp; Sub-1% Proxy Overhead — Amortia Research</title>
+  <meta name="description" content="End-to-end evaluation across 7 live open-weights LLMs (1.5B-14.8B, 4 families): EIP-1559 contraction stability (delta*eta < 2), 23.9x-31.2x retry-storm spend cuts, 81.5% GPU token savings, and 0.47% proxy overhead at 14.8B." />
+  <link rel="canonical" href="https://amortia.cloud/research/llm-retry-containment.html" />
+  <link rel="icon" type="image/png" href="../brand/png/favicon-32.png" />
+  <link rel="apple-touch-icon" href="../brand/png/apple-touch-icon-180.png" />
+  <meta property="og:site_name" content="Amortia" />
+  <meta property="og:title" content="Runaway LLM Retry-Storm Containment &amp; Sub-1% Proxy Overhead" />
+  <meta property="og:description" content="7 live open-weights LLMs across 4 families: power-law overhead decay to 0.47% at 14.8B, 23.9x-31.2x retry-storm spend suppression, 100% urgency routing accuracy, and formal EIP-1559 stability." />
+  <meta property="og:image" content="https://amortia.cloud/research/assets/llm-retry-storm-dark.png" />
+  <meta property="og:url" content="https://amortia.cloud/research/llm-retry-containment.html" />
+  <meta property="og:type" content="article" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://amortia.cloud/research/assets/llm-retry-storm-dark.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Runaway LLM Retry-Storm Containment and Sub-1% Sidecar Overhead",
+    "description": "Formal EIP-1559 stability analysis (delta*eta < 2) and live evaluation across 7 open-weights LLMs from 4 model families (1.5B-14.8B).",
+    "author": {
+      "@type": "Person",
+      "name": "Julius Lhamo Landes",
+      "email": "julius.landes@amortia.cloud"
+    },
+    "publisher": { "@id": "https://amortia.cloud/#organization" },
+    "isPartOf": { "@id": "https://amortia.cloud/#website" },
+    "datePublished": "2026-12-12",
+    "url": "https://amortia.cloud/research/llm-retry-containment.html",
+    "image": "https://amortia.cloud/research/assets/llm-retry-storm-dark.png"
+  }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\[', right: '\\]', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    :root {
+      --bg: #070B16;
+      --surface: #0F172A;
+      --surface-2: #0B1120;
+      --border: #1E293B;
+      --border-hi: #334155;
+      --text: #F8FAFC;
+      --text-2: #CBD5E1;
+      --muted: #94A3B8;
+      --blue: #0052FF;
+      --sky: #38BDF8;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --rose: #FB7185;
+      --purple: #A78BFA;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    p code, li code, td code, figcaption code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84em;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #E2E8F0;
+    }
+
+    .bg-grid {
+      position: fixed; inset: 0; pointer-events: none; z-index: -2;
+      background-image:
+        linear-gradient(to right, rgba(51, 65, 85, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.12) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: radial-gradient(ellipse 80% 45% at 50% 0%, #000 35%, transparent 100%);
+    }
+    .bg-aura {
+      position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+      width: 960px; height: 480px; pointer-events: none; z-index: -1;
+      background: radial-gradient(ellipse at center, rgba(0, 82, 255, 0.19) 0%, rgba(16, 185, 129, 0.07) 48%, transparent 76%);
+      filter: blur(42px);
+    }
+
+    .nav-wrap {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(7, 11, 22, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+    }
+    .nav {
+      max-width: 1160px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.02em;
+    }
+    .brand img { width: 32px; height: 32px; display: block; }
+    .brand-word .accent { color: var(--sky); }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 500; color: var(--muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); }
+    .nav-cta { display: flex; align-items: center; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-weight: 600; font-size: 14px; border-radius: 10px; padding: 10px 18px;
+      transition: all .16s ease; cursor: pointer; border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), #0284C7);
+      color: #fff; box-shadow: 0 6px 24px rgba(0, 82, 255, 0.30);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 28px rgba(0, 82, 255, 0.42); }
+    .btn-ghost { color: var(--text-2); padding: 9px 14px; border-color: var(--border); background: rgba(15,23,42,0.55); }
+    .btn-ghost:hover { border-color: var(--sky); color: var(--text); }
+    .btn-emerald {
+      background: rgba(16, 185, 129, 0.14); color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.4); padding: 10px 16px;
+    }
+    .btn-emerald:hover { background: rgba(16, 185, 129, 0.22); border-color: #34D399; color: #ECFDF5; }
+
+    .article-shell {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 44px 24px 72px;
+    }
+    .breadcrumb {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--sky);
+      margin-bottom: 24px;
+    }
+    .breadcrumb:hover { text-decoration: underline; }
+
+    .article-head {
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+    .eyebrow-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px;
+    }
+    .badge {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px; letter-spacing: 0.04em;
+    }
+    .badge-note { background: rgba(56, 189, 248, 0.12); color: #7DD3FC; border: 1px solid rgba(56, 189, 248, 0.32); }
+    .badge-verified { background: rgba(16, 185, 129, 0.14); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.35); }
+
+    .article-head h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(30px, 4.4vw, 44px);
+      font-weight: 700; line-height: 1.13; letter-spacing: -0.028em;
+      margin-bottom: 16px;
+    }
+    .subtitle {
+      font-size: 17px; color: var(--text-2); line-height: 1.65; margin-bottom: 22px;
+    }
+    .meta-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+      font-size: 13.5px; color: var(--muted); margin-bottom: 24px;
+    }
+    .meta-bar strong { color: var(--text); font-weight: 600; }
+    .meta-bar a { color: var(--sky); }
+    .meta-bar a:hover { text-decoration: underline; }
+    .action-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;
+      margin: 0 0 38px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .kpi-val {
+      font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700;
+      letter-spacing: -0.02em; color: var(--text); line-height: 1.15;
+    }
+    .kpi-val.sky { color: var(--sky); }
+    .kpi-val.emerald { color: #34D399; }
+    .kpi-val.purple { color: var(--purple); }
+    .kpi-label {
+      font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.4;
+    }
+
+    .toc-box {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 22px; margin-bottom: 40px;
+    }
+    .toc-title {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin-bottom: 10px;
+    }
+    .toc-list {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px 20px; list-style: none; font-size: 13.5px;
+    }
+    .toc-list a { color: var(--text-2); }
+    .toc-list a:hover { color: var(--sky); }
+    .toc-num { font-family: 'JetBrains Mono', monospace; color: var(--sky); margin-right: 6px; font-size: 12px; }
+
+    .prose h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(22px, 2.8vw, 28px);
+      letter-spacing: -0.02em; line-height: 1.24;
+      margin: 46px 0 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(30, 41, 59, 0.65);
+    }
+    .prose h2:first-of-type { margin-top: 0; border-top: none; padding-top: 0; }
+    .prose h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18.5px; letter-spacing: -0.012em; color: var(--text);
+      margin: 28px 0 10px;
+    }
+    .prose p { margin-bottom: 16px; color: var(--text-2); font-size: 15.8px; }
+    .prose strong { color: var(--text); font-weight: 600; }
+    .prose ul, .prose ol { margin: 0 0 18px 22px; color: var(--text-2); font-size: 15.5px; }
+    .prose li { margin-bottom: 8px; }
+    .prose a { color: var(--sky); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(56, 189, 248, 0.35); }
+    .prose a:hover { text-decoration-color: var(--sky); }
+
+    .callout {
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 3px solid var(--sky);
+      border-radius: 12px; padding: 20px 22px; margin: 24px 0;
+    }
+    .callout.emerald { border-left-color: var(--emerald); background: rgba(16, 185, 129, 0.06); }
+    .callout.amber { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.06); }
+    .callout-title {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; color: var(--sky);
+    }
+    .callout.emerald .callout-title { color: #34D399; }
+    .callout.amber .callout-title { color: #FCD34D; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+    .math-block {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin: 20px 0; overflow-x: auto; text-align: center;
+    }
+    .katex-display { margin: 0.35em 0 !important; }
+    .katex { font-size: 1.04em; color: var(--text); }
+
+    .code-wrap {
+      background: var(--surface-2); border: 1px solid var(--border-hi); border-radius: 14px;
+      overflow: hidden; margin: 24px 0;
+    }
+    .code-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 16px; background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    }
+    .code-bar a { color: var(--sky); text-decoration: none; }
+    .code-bar a:hover { text-decoration: underline; }
+    pre.code-body {
+      padding: 18px 20px; overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace; font-size: 12.6px; line-height: 1.65;
+      color: #E2E8F0; margin: 0;
+    }
+    .kw { color: #60A5FA; font-weight: 500; }
+    .ty { color: #38BDF8; }
+    .fn { color: #A78BFA; }
+    .str { color: #34D399; }
+    .cm { color: #64748B; font-style: italic; }
+
+    figure.art-fig {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin: 28px 0;
+    }
+    figure.art-fig img {
+      width: 100%; height: auto; display: block; border-radius: 10px;
+    }
+    figure.art-fig figcaption {
+      margin-top: 14px; font-size: 13.5px; color: var(--muted); line-height: 1.6;
+      padding: 0 4px;
+    }
+    figure.art-fig figcaption strong { color: var(--text); }
+
+    .table-wrap {
+      overflow-x: auto; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--surface); margin: 24px 0;
+    }
+    table.data-table {
+      width: 100%; border-collapse: collapse; font-size: 13.3px; text-align: right;
+    }
+    table.data-table th {
+      font-family: 'JetBrains Mono', monospace; font-size: 11.2px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+      background: var(--surface-2); padding: 12px 13px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.data-table td {
+      padding: 11px 13px; border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+      font-family: 'JetBrains Mono', monospace; color: var(--text-2); white-space: nowrap;
+    }
+    table.data-table th:first-child, table.data-table td:first-child { text-align: left; }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tr.row-best td { background: rgba(16, 185, 129, 0.09); color: var(--text); font-weight: 600; }
+    td.hi-pos { color: #34D399; font-weight: 600; }
+
+    .cite-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin-top: 24px;
+    }
+    .cite-box pre {
+      font-family: 'JetBrains Mono', monospace; font-size: 12.2px; color: var(--text-2);
+      overflow-x: auto; line-height: 1.6; margin-top: 8px;
+    }
+
+    footer {
+      border-top: 1px solid var(--border); margin-top: 40px; padding: 40px 0 52px;
+      background: rgba(7, 11, 22, 0.9);
+    }
+    .foot-container { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+    .foot-top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: var(--muted); }
+    .foot-links a:hover { color: var(--sky); }
+    .foot-legal {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      font-size: 12.5px; color: #64748B;
+    }
+    .foot-legal a { color: var(--muted); }
+    @media (max-width: 820px) {
+      .nav-links { display: none; }
+      .article-shell { padding-top: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-aura" aria-hidden="true"></div>
+
+  <div class="nav-wrap">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="brand" href="/">
+        <img src="../brand/svg/amortia-mark.svg" alt="Amortia Prism Logo" />
+        <span class="brand-word">Amort<span class="accent">ia</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="/#platform">Platform</a>
+        <a href="/#architecture">Architecture</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="../research.html" class="active">Research</a>
+        <a href="../docs/">Docs</a>
+        <a href="../brand/brand-kit.html">Brand Kit</a>
+        <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <div class="nav-cta">
+        <a class="btn btn-ghost" href="../docs/">Docs</a>
+        <a class="btn btn-primary" href="/#book-demo">Book a Demo</a>
+      </div>
+    </nav>
+  </div>
+
+  <main class="article-shell">
+    <a class="breadcrumb" href="../research.html">&larr; Back to Amortia Research</a>
+
+    <header class="article-head">
+      <div class="eyebrow-row">
+        <span class="badge badge-note">TECHNICAL NOTE #03</span>
+        <span class="badge badge-verified">7 LIVE OPEN-WEIGHTS LLMS (4 MODEL FAMILIES)</span>
+      </div>
+      <h1>Runaway LLM Retry-Storm Containment &amp; Sub-1% Proxy Overhead</h1>
+      <p class="subtitle">
+        Formalizing the EIP-1559 contraction stability boundary (\(\delta\eta &lt; 2\)) and evaluating Amortia live across 7 quantized open-weights LLMs (<code>1.5B</code>&ndash;<code>14.8B</code>): <strong>23.9&times;&ndash;31.2&times;</strong> spend suppression, <strong>81.5%</strong> GPU token savings, <strong>0.47%</strong> overhead at 14.8B, and <strong>100%</strong> urgency routing accuracy.
+      </p>
+      <div class="meta-bar">
+        <span><strong>Author:</strong> Julius Lhamo Landes</span>
+        <span><strong>Published:</strong> December 2026</span>
+        <span><strong>Runtime:</strong> Apple Silicon <code>vllm-metal</code> (4-bit MLX)</span>
+        <span><strong>Read time:</strong> ~7 min</span>
+      </div>
+      <div class="action-bar">
+        <a class="btn btn-primary" href="papers/amortia-llm-retry-containment.pdf" target="_blank" rel="noopener">Download PDF Paper (4 pages) &darr;</a>
+        <a class="btn btn-emerald" href="https://github.com/amortia/amortia/blob/main/packages/amortia/core/pricing.py" target="_blank" rel="noopener">Inspect <code>pricing.py</code> &#8599;</a>
+        <a class="btn btn-ghost" href="../docs/capabilities/dynamic-pricing/">Dynamic Pricing Docs</a>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Headline Empirical Results">
+      <div class="kpi-card">
+        <div class="kpi-val emerald">23.9&times;&ndash;31.2&times;</div>
+        <div class="kpi-label">Retry-storm spend cut across all 7 live LLMs (<strong>14/14 halted</strong>)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val sky">0.47%</div>
+        <div class="kpi-label">End-to-end proxy overhead at <strong>Qwen2.5-14B</strong> (8.95&nbsp;ms 0-RTT)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val">76.8%&ndash;81.5%</div>
+        <div class="kpi-label">Wasted GPU tokens saved by stopping runaway loops at call 3&ndash;4</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val purple">100% (56/56)</div>
+        <div class="kpi-label">Urgency routing accuracy &amp; <strong>0</strong> calls routed to unstaked Sybils</div>
+      </div>
+    </section>
+
+    <nav class="toc-box" aria-label="Table of contents">
+      <div class="toc-title">Contents</div>
+      <ul class="toc-list">
+        <li><a href="#problem"><span class="toc-num">01</span>Why Static Rate Limits Fail Agent Fleets</a></li>
+        <li><a href="#stability"><span class="toc-num">02</span>EIP-1559 Stability Boundary (\(\delta\eta &lt; 2\))</a></li>
+        <li><a href="#micro"><span class="toc-num">03</span>8.95 ms 0-RTT Micro-Latency &amp; 7-LLM Setup</a></li>
+        <li><a href="#results"><span class="toc-num">04</span>Power-Law Overhead &amp; Retry-Storm Results</a></li>
+        <li><a href="#routing"><span class="toc-num">05</span>Urgency Routing &amp; Congestion Failover</a></li>
+        <li><a href="#caveats"><span class="toc-num">06</span>Caveats, Reproducibility &amp; Citation</a></li>
+      </ul>
+    </nav>
+
+    <article class="prose">
+      <h2 id="problem">1. Why Static Rate Limits Fail Autonomous Agent Fleets</h2>
+      <p>
+        Standard API gateways enforce static requests-per-minute caps and bill post-hoc at month-end. Under autonomous MCP and A2A agent fleets, both primitives fail simultaneously:
+      </p>
+      <ol>
+        <li><strong>Runaway retry storms burn unbounded spend.</strong> A parser mismatch or reasoning loop can trigger dozens of high-cost tool or LLM calls per minute long before a billing webhook fires.</li>
+        <li><strong>FIFO throttling drops high-urgency work.</strong> When a shared endpoint saturates, blind FIFO rate limiting drops time-critical trading, incident-response, or customer-facing agents alongside low-value background scrapers&mdash;losing nearly a quarter of social welfare (76.3% efficiency vs. 95.6% under dynamic pricing).</li>
+        <li><strong>Cryptographic accountability must remain invisible.</strong> Adding W3C <code>did:erc8004</code> verification, EIP-712 cumulative voucher signing, and SHA-256 response receipts is only viable if latency overhead stays negligible at real LLM inference timescales.</li>
+      </ol>
+
+      <h2 id="stability">2. EIP-1559 Contraction Stability (\(\delta\eta &lt; 2\))</h2>
+      <p>
+        At the close of each epoch \(t\), Amortia's <code>EIP1559Controller</code> updates the provider's base unit price \(p_t\) from observed utilization \(u_t \in [0, u_{\max}]\) relative to target \(u^*\):
+      </p>
+      <div class="math-block">
+        $$
+        p_{t+1} = \max\!\left(p_{\min},\; p_t \cdot \left(1 + \delta \cdot \frac{u_t - u^*}{u^*}\right)\right)
+        $$
+      </div>
+      <div class="callout emerald">
+        <div class="callout-title">Proposition 1 &middot; Local Contraction Boundary (\(\delta\eta &lt; 2\))</div>
+        <p>
+          Under locally isoelastic agent demand \(D(p) = u^*(p/p^*)^{-\eta}\) with elasticity \(\eta &gt; 0\), linearizing around equilibrium \((p^*, u^*)\) yields \(p_{t+1} - p^* \approx (1 - \delta\eta)(p_t - p^*)\) with Jacobian eigenvalue \(\lambda = 1 - \delta\eta\):
+        </p>
+        <ul style="margin-bottom:0;">
+          <li><strong>\(0 &lt; \delta\eta &lt; 1\):</strong> Monotone contraction (\(0 &lt; \lambda &lt; 1\)) directly to \(p^*\).</li>
+          <li><strong>\(1 &lt; \delta\eta &lt; 2\):</strong> Damped oscillatory convergence (\(-1 &lt; \lambda &lt; 0\)) to \(p^*\).</li>
+          <li><strong>\(\delta\eta &gt; 2\):</strong> Period-2 limit cycle instability (\(\lambda &lt; -1\)), inducing permanent price whipsaw.</li>
+        </ul>
+      </div>
+
+      <figure class="art-fig">
+        <img src="assets/eip1559-stability-dark.png" alt="Plot of EIP-1559 unit price trajectories over 30 epochs showing monotone convergence at delta*eta=0.64, damped oscillation at 1.60, and permanent period-2 limit cycle at 2.40" />
+        <figcaption>
+          <strong>Figure 1. Empirical Verification of the \(\delta\eta &lt; 2\) Stability Boundary (\(p^* = 0.050, \eta = 8.0\)).</strong>
+          At \(\delta = 0.08\) (\(\delta\eta = 0.64\)), price converges monotonically in ~10 epochs; at \(\delta = 0.20\) (\(\delta\eta = 1.60\)), oscillations damp cleanly; crossing \(\delta = 0.30\) (\(\delta\eta = 2.40\)) locks into a permanent period-2 limit cycle between 0.0460 and 0.0590 (\(\mathrm{CV} = 0.152\)). Amortia hard-clamps <code>step_delta &lt;= 0.25</code> by default.
+        </figcaption>
+      </figure>
+
+      <div class="code-wrap">
+        <div class="code-bar">
+          <span>packages/amortia/core/pricing.py &middot; lines 258&ndash;273</span>
+          <a href="https://github.com/amortia/amortia/blob/main/packages/amortia/core/pricing.py#L258-L273" target="_blank" rel="noopener">View on GitHub &#8599;</a>
+        </div>
+        <pre class="code-body"><span class="kw">def</span> <span class="fn">__post_init__</span>(self) -&gt; <span class="kw">None</span>:
+    <span class="kw">if not</span> (0.0 &lt; self.target_utilization &lt;= self.max_capacity):
+        <span class="kw">raise</span> ValueError(<span class="str">"target_utilization must lie in (0, max_capacity]"</span>)
+    max_delta = 1.0 <span class="kw">if</span> self.allow_unstable_delta <span class="kw">else</span> 0.25
+    <span class="kw">if not</span> (0.0 &lt; self.step_delta &lt;= max_delta):
+        <span class="kw">raise</span> ValueError(<span class="str">f"step_delta must lie in (0, {max_delta}]"</span>)
+    self.base_fee = max(self.base_fee, self.min_fee)
+
+<span class="kw">def</span> <span class="fn">step_epoch</span>(self, observed_utilization: <span class="ty">float</span>) -&gt; <span class="ty">float</span>:
+    clamped_u = max(0.0, min(observed_utilization, self.max_capacity))
+    delta_ratio = (clamped_u - self.target_utilization) / self.target_utilization
+    updated = self.base_fee * (1.0 + self.step_delta * delta_ratio)
+    self.base_fee = max(self.min_fee, updated)
+    self.epoch += 1
+    <span class="kw">return</span> self.base_fee</pre>
+      </div>
+
+      <h2 id="micro">3. 8.95 ms Micro-Latency &amp; 7-LLM Experimental Setup</h2>
+      <p>
+        Isolated protocol micro-benchmarks (80 calls/mode, Base Sepolia EIP-712 domain) establish the raw middleware floor: raw MCP JSON-RPC takes <code>0.089 ms</code> median, a bare proxy takes <code>0.188 ms</code>, Amortia <strong>0-RTT cached-quote signed vouchers + SHA-256 receipt</strong> take <strong>8.95 ms median</strong> (9.22&nbsp;ms p95), and cold HTTP <code>402</code> quote + voucher discovery takes <strong>9.05 ms median</strong> (11.17&nbsp;ms p95).
+      </p>
+      <p>
+        We then evaluated full multi-agent workflows across <strong>7 live open-weights LLMs from 4 distinct families</strong> (<code>Qwen2.5</code> 1.5B/3B/7B/14B, <code>Llama-3.2-3B</code>, <code>Phi-3.5-mini</code>, and <code>Mistral-7B</code>, served 4-bit MLX via <code>vllm-metal</code> on Apple Silicon) across three live experiments per model:
+      </p>
+      <ul>
+        <li><strong>Experiment A (Urgency Routing &amp; Sybil Defense):</strong> 8 live agents (4 high-urgency, 4 low-urgency) choose among <code>Fast-Premium</code>, <code>Economy</code>, and an <code>Unstaked-Sybil</code> provider lacking on-chain SLA stake.</li>
+        <li><strong>Experiment B (Runaway Retry Storm):</strong> 2 runaway agents loop up to 12 LLM calls each (24 calls) against an EIP-1559 priced proxy, comparing unprotected loops vs. Amortia client hard budget caps (\(6\times 10^{14}\text{ wei}\)/agent).</li>
+        <li><strong>Experiment C (Dynamic Congestion Failover):</strong> 12 sequential load waves where <code>Fast-Premium</code> escalates 2.28&times; (\(120 \to 274\,\mu\text{ETH}\)) against steady <code>Economy</code> (\(180\,\mu\text{ETH}\)).</li>
+      </ul>
+
+      <h2 id="results">4. Power-Law Overhead &amp; Retry-Storm Containment</h2>
+
+      <figure class="art-fig">
+        <img src="assets/llm-retry-storm-dark.png" alt="Two-panel chart showing Amortia sidecar overhead decaying as a power law across 7 live open-weights LLMs down to 0.47% at Qwen2.5-14B, and horizontal bar chart of 23.9x to 31.2x retry-storm spend reductions with 76.8% to 81.5% GPU tokens saved" />
+        <figcaption>
+          <strong>Figure 2. End-to-End 7-LLM Benchmark Across 4 Model Families (<code>1.5B</code>&ndash;<code>14.8B</code>).</strong>
+          <em>Panel A:</em> Relative sidecar overhead decays cleanly as \(\mathrm{Overhead}(N) = 21.0\cdot N^{-1.25}\%\) (\(R^2 = 0.917\)), crossing below 1% to <strong>0.47% at Qwen2.5-14B</strong>.
+          <em>Panel B:</em> Pairing EIP-1559 escalation with client budget caps halts 14/14 runaway agents after 3&ndash;4 calls, cutting total spend by <strong>23.9&times;&ndash;31.2&times;</strong> and saving <strong>76.8%&ndash;81.5%</strong> of GPU tokens.
+        </figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Model (4-bit MLX)</th>
+              <th>Family</th>
+              <th>Params</th>
+              <th>LLM Lat.</th>
+              <th>Proxy</th>
+              <th>Overhead</th>
+              <th>Retry Calls</th>
+              <th>Spend Cut</th>
+              <th>Tokens Saved</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Qwen2.5-1.5B</code></td>
+              <td>Qwen2.5</td>
+              <td>1.5 B</td>
+              <td>576.2 ms</td>
+              <td>52.61 ms</td>
+              <td>9.07%</td>
+              <td>3 / 24</td>
+              <td>23.88&times;</td>
+              <td>81.0%</td>
+            </tr>
+            <tr>
+              <td><code>Qwen2.5-3B</code></td>
+              <td>Qwen2.5</td>
+              <td>3.1 B</td>
+              <td>1,023.8 ms</td>
+              <td>52.69 ms</td>
+              <td>5.15%</td>
+              <td>4 / 24</td>
+              <td>24.82&times;</td>
+              <td>76.8%</td>
+            </tr>
+            <tr>
+              <td><code>Llama-3.2-3B</code></td>
+              <td>Llama-3.2</td>
+              <td>3.2 B</td>
+              <td>1,071.5 ms</td>
+              <td>64.58 ms</td>
+              <td>6.03%</td>
+              <td>3 / 24</td>
+              <td>25.81&times;</td>
+              <td>79.9%</td>
+            </tr>
+            <tr>
+              <td><code>Phi-3.5-mini</code></td>
+              <td>Phi-3.5</td>
+              <td>3.8 B</td>
+              <td>1,495.7 ms</td>
+              <td>64.78 ms</td>
+              <td>4.33%</td>
+              <td>3 / 24</td>
+              <td>24.46&times;</td>
+              <td>81.5%</td>
+            </tr>
+            <tr>
+              <td><code>Mistral-7B</code></td>
+              <td>Mistral</td>
+              <td>7.2 B</td>
+              <td>2,839.4 ms</td>
+              <td>63.22 ms</td>
+              <td>2.23%</td>
+              <td>3 / 24</td>
+              <td>25.81&times;</td>
+              <td>81.0%</td>
+            </tr>
+            <tr>
+              <td><code>Qwen2.5-7B</code></td>
+              <td>Qwen2.5</td>
+              <td>7.6 B</td>
+              <td>2,395.0 ms</td>
+              <td>53.17 ms</td>
+              <td>2.20%</td>
+              <td>3 / 24</td>
+              <td class="hi-pos">31.22&times;</td>
+              <td>81.2%</td>
+            </tr>
+            <tr class="row-best">
+              <td><code>Qwen2.5-14B</code></td>
+              <td>Qwen2.5</td>
+              <td>14.8 B</td>
+              <td>10,071.0 ms</td>
+              <td>49.11 ms</td>
+              <td class="hi-pos">0.47%</td>
+              <td>3 / 24</td>
+              <td class="hi-pos">31.22&times;</td>
+              <td class="hi-pos">81.5%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Why Spend Drops 31.2&times; When Calls Drop 8&times;</h3>
+      <p>
+        In Experiment&nbsp;B, Amortia cuts call volume by 6&times;&ndash;8&times; (24&nbsp;&rarr;&nbsp;3&ndash;4 calls), yet cuts total spend by <strong>23.88&times;&ndash;31.22&times;</strong>. Because EIP-1559 compounds congestion fees exponentially across consecutive saturated epochs, an unprotected retry loop pays rapidly escalating surcharges on calls 5&ndash;24. Amortia's client spend firewall (<code>BudgetExceededError</code>) terminates the loop on call 3&ndash;4 <em>before</em> exponential escalation compounds&mdash;eliminating 95.8%&ndash;96.8% of total spend. In a complementary 30-agent live stress test, EIP-1559's 9.37&times; price escalation halted <strong>5/5 spam loops</strong> while completing <strong>20/20 (100%) high-urgency calls</strong>.
+      </p>
+
+      <h2 id="routing">5. Urgency Routing &amp; Autonomous Congestion Failover</h2>
+      <ul>
+        <li><strong>100% urgency routing &amp; zero Sybil leakage:</strong> Across all 7 live LLMs (56 routing trials), <code>MultiProviderA2ARouter</code> routed <strong>28/28 high-urgency agents</strong> to <code>Fast-Premium</code>, <strong>28/28 low-urgency agents</strong> to <code>Economy</code>, and <strong>0/56</strong> to the unstaked Sybil endpoint.</li>
+        <li><strong>Deterministic congestion failover:</strong> Across all 7 models (84 load waves total), as <code>Fast-Premium</code> escalated 2.28&times; over Waves 1&ndash;7, the router automatically failed over to <code>Economy</code> on <strong>Wave&nbsp;8</strong> (7 Fast / 5 Economy) with 100% wave completion and zero dropped calls.</li>
+        <li><strong>Power-law extrapolation:</strong> Fitting all 7 live models gives \(\mathrm{Overhead}_{\text{all}}(N) = 21.001 \cdot N^{-1.246}\%\) (\(R^2 = 0.9173\)), and within the Qwen2.5 family \(\mathrm{Overhead}_{\text{Qwen}}(N) = 18.412 \cdot N^{-1.242}\%\) (\(R^2 = 0.9362\)), extrapolating to &lt;0.1% overhead for frontier 70B+ reasoning models.</li>
+      </ul>
+
+      <h2 id="caveats">6. Operational Caveats, Reproducibility &amp; Citation</h2>
+      <div class="callout amber">
+        <div class="callout-title">Operational Scope &amp; Upcoming v0.4.0 Benchmarks</div>
+        <ul>
+          <li><strong>Local MLX vs. Ultra-Fast H100 Clusters:</strong> All 7 models ran 4-bit quantized on Apple Silicon via <code>vllm-metal</code>. On speculative-decoding GPU clusters returning sub-200&nbsp;ms responses, operators should keep cached 0-RTT voucher mode active (8.95&nbsp;ms p50) so overhead stays below ~4%.</li>
+          <li><strong>Heavy-Tailed Reasoning Workloads:</strong> Call-count EIP-1559 regulates request volume rather than tail latency. For mixed workloads combining 50&nbsp;ms lookups with 30-second chain-of-thought calls, Amortia v0.4.0 ships <code>LatencyPIDController</code> (<code>latency_pid</code>) and <code>PriorityLaneController</code> (<code>priority_lanes</code>); heavy-tail benchmarks are upcoming in <code>amortia-research</code>.</li>
+        </ul>
+      </div>
+
+      <div class="cite-box">
+        <div class="toc-title" style="margin-bottom:0;">Cite this Technical Note (BibTeX)</div>
+        <pre>@techreport{landes2026amortia_llm,
+  title       = {Runaway LLM Retry-Storm Containment and Sub-1\% Sidecar Overhead},
+  author      = {Landes, Julius Lhamo},
+  institution = {Amortia Research},
+  number      = {TN-03},
+  year        = {2026},
+  month       = {December},
+  url         = {https://amortia.cloud/research/llm-retry-containment.html}
+}</pre>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="foot-container">
+      <div class="foot-top">
+        <div>
+          <a class="brand" href="/" style="margin-bottom:8px;">
+            <img src="../brand/svg/amortia-mark.svg" alt="Amortia" />
+            <span class="brand-word">Amort<span class="accent">ia</span></span>
+          </a>
+          <div style="font-size:13.5px;color:var(--muted);max-width:360px;">
+            Empirical benchmarks, mechanism design, and open-source economic infrastructure for MCP &amp; A2A agents.
+          </div>
+        </div>
+        <div class="foot-links">
+          <a href="/">Home</a>
+          <a href="../research.html">Research</a>
+          <a href="../docs/">Documentation</a>
+          <a href="../brand/brand-kit.html">Brand Kit</a>
+          <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://pypi.org/project/amortia/" target="_blank" rel="noopener">PyPI</a>
+          <a href="../legal.html">Legal &amp; Privacy</a>
+        </div>
+      </div>
+      <div class="foot-legal">
+        <span>&copy; 2026 Julius Lhamo Landes &mdash; Amortia&trade;. Open-source SDK licensed under Apache-2.0.</span>
+        <span>Zurich, Switzerland &middot; <a href="../legal.html">Impressum &amp; Privacy</a> &middot; <a href="mailto:julius.landes@amortia.cloud">julius.landes@amortia.cloud</a></span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
