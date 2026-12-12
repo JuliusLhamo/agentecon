@@ -94,20 +94,33 @@ class EconomicMCPClient:
                 expected_chain_id=int(quote["chain_id"]),
             )
 
-    def _effective_quote_unit_price(self, quote: dict[str, Any], tool_name: str = "") -> int:
+    def _effective_quote_unit_price(
+        self,
+        quote: dict[str, Any],
+        tool_name: str = "",
+        priority: str | None = None,
+    ) -> int:
+        base = int(quote.get("base_unit_price_wei", quote["unit_price_wei"]))
+        if priority:
+            lanes_block = quote.get("priority_lanes")
+            if isinstance(lanes_block, dict):
+                lanes_map = lanes_block.get("lanes")
+                if isinstance(lanes_map, dict) and priority.lower() in lanes_map:
+                    base = int(lanes_map[priority.lower()]["total_unit_price_wei"])
         if tool_name:
             fixed_map = quote.get("tool_fixed_prices")
             if isinstance(fixed_map, dict) and tool_name in fixed_map:
                 return max(0, int(fixed_map[tool_name]))
             mult_map = quote.get("tool_multipliers")
             if isinstance(mult_map, dict) and tool_name in mult_map:
-                base = int(quote.get("base_unit_price_wei", quote["unit_price_wei"]))
                 mult = float(mult_map[tool_name])
                 if base == 0 or mult == 0:
                     return 0
                 return max(1, round(base * mult))
             if quote.get("tool_name") and quote.get("tool_name") != tool_name:
-                return int(quote.get("base_unit_price_wei", quote["unit_price_wei"]))
+                return base
+        if priority:
+            return base
         return int(quote["unit_price_wei"])
 
     def _build_signed_voucher(
@@ -116,8 +129,9 @@ class EconomicMCPClient:
         tracker: ChannelTracker,
         *,
         tool_name: str = "",
+        priority: str | None = None,
     ) -> CumulativeVoucher:
-        unit_price = self._effective_quote_unit_price(quote, tool_name=tool_name)
+        unit_price = self._effective_quote_unit_price(quote, tool_name=tool_name, priority=priority)
         max_call_cost = unit_price * self.max_units_per_call
         if self.total_spent_wei + max_call_cost > self.budget_wei:
             raise BudgetExceededError(
@@ -149,6 +163,7 @@ class EconomicMCPClient:
         tool_name: str,
         arguments: dict[str, Any],
         request_id: int = 1,
+        priority: str | None = None,
     ) -> tuple[dict[str, Any], MeteredReceipt]:
         """Invoke an MCP tool behind amortia.proxy with automatic 402 negotiation and EIP-712 signing."""
         endpoint = f"{proxy_url.rstrip('/')}/mcp"
@@ -162,6 +177,8 @@ class EconomicMCPClient:
 
         async with httpx.AsyncClient(transport=self._transport) as client:
             headers: dict[str, str] = {}
+            if priority:
+                headers["X-Amortia-Priority"] = priority.strip().lower()
             _inject_trace_headers(headers)
             voucher: CumulativeVoucher | None = None
             if tracker.last_quote is not None:
@@ -175,12 +192,16 @@ class EconomicMCPClient:
                     )
                     if not dec.allowed:
                         raise CloudPolicyBlockedError(dec.decision, dec.reason, dec.http_status)
-                voucher = self._build_signed_voucher(tracker.last_quote, tracker, tool_name=tool_name)
+                voucher = self._build_signed_voucher(
+                    tracker.last_quote, tracker, tool_name=tool_name, priority=priority
+                )
                 headers["X-PAYMENT"] = encode_payment_header(voucher)
 
             for attempt in range(self.max_retries_per_call + 1):
                 resp = await client.post(endpoint, json=payload, headers=headers)
-                if resp.status_code == 200:
+                if resp.status_code == 200 or (
+                    resp.headers.get("X-PAYMENT-RESPONSE") and resp.headers.get("X-Amortia-Outcome")
+                ):
                     receipt_hdr = resp.headers.get("X-PAYMENT-RESPONSE")
                     if not receipt_hdr:
                         raise RuntimeError("Missing X-PAYMENT-RESPONSE header from amortia.proxy")
@@ -250,7 +271,9 @@ class EconomicMCPClient:
                         if not dec.allowed:
                             raise CloudPolicyBlockedError(dec.decision, dec.reason, dec.http_status)
                     tracker.last_quote = quote
-                    voucher = self._build_signed_voucher(quote, tracker, tool_name=tool_name)
+                    voucher = self._build_signed_voucher(
+                        quote, tracker, tool_name=tool_name, priority=priority
+                    )
                     headers["X-PAYMENT"] = encode_payment_header(voucher)
                     continue
 

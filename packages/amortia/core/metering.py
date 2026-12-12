@@ -45,6 +45,71 @@ class UsageBreakdown:
 
 
 @dataclass(frozen=True)
+class OutcomeEvaluation:
+    """Objective SLA / delivery check result for ``outcome`` conditional billing."""
+
+    passed: bool
+    reason: str
+    http_status: int
+    observed_latency_ms: float
+
+
+def evaluate_outcome(
+    *,
+    http_status: int,
+    resp_json: dict[str, Any] | None,
+    observed_latency_ms: float = 0.0,
+    deadline_ms: float | None = None,
+    required_keys: tuple[str, ...] | list[str] = (),
+) -> OutcomeEvaluation:
+    """Evaluate objective delivery conditions: 2xx HTTP, no JSON-RPC error, SLA deadline, required schema keys."""
+    if not (200 <= int(http_status) < 300):
+        return OutcomeEvaluation(
+            passed=False,
+            reason=f"upstream_http_{int(http_status)}",
+            http_status=int(http_status),
+            observed_latency_ms=observed_latency_ms,
+        )
+    if isinstance(resp_json, dict) and resp_json.get("error") is not None:
+        return OutcomeEvaluation(
+            passed=False,
+            reason="jsonrpc_error",
+            http_status=int(http_status),
+            observed_latency_ms=observed_latency_ms,
+        )
+    if deadline_ms is not None and observed_latency_ms > deadline_ms:
+        return OutcomeEvaluation(
+            passed=False,
+            reason="sla_deadline_exceeded",
+            http_status=int(http_status),
+            observed_latency_ms=observed_latency_ms,
+        )
+    if required_keys:
+        result = resp_json.get("result") if isinstance(resp_json, dict) else None
+        if not isinstance(result, dict):
+            return OutcomeEvaluation(
+                passed=False,
+                reason="schema_missing_result_object",
+                http_status=int(http_status),
+                observed_latency_ms=observed_latency_ms,
+            )
+        missing = [k for k in required_keys if k not in result]
+        if missing:
+            return OutcomeEvaluation(
+                passed=False,
+                reason=f"schema_missing_keys:{','.join(missing)}",
+                http_status=int(http_status),
+                observed_latency_ms=observed_latency_ms,
+            )
+    return OutcomeEvaluation(
+        passed=True,
+        reason="ok",
+        http_status=int(http_status),
+        observed_latency_ms=observed_latency_ms,
+    )
+
+
+@dataclass(frozen=True)
 class MeteredCallCost:
     """Computed billing breakdown for one completed MCP/A2A request."""
 
@@ -57,6 +122,7 @@ class MeteredCallCost:
     usage: UsageBreakdown
     tool_multiplier: float = 1.0
     upstream_cost_wei: int | None = None
+    outcome: OutcomeEvaluation | None = None
 
 
 def extract_upstream_cost_wei(
@@ -258,9 +324,19 @@ class MeteringSchedule:
     usd_to_wei_rate: float = 1_000_000.0  # 1 USD = 1,000,000 USDC micro-units by default
     cost_plus_floor_wei: int = 0
     model_rates_usd_per_1m: dict[str, tuple[float, float]] = field(default_factory=dict)
+    outcome_deadline_ms: float | None = None
+    outcome_failure_floor_wei: int = 0
+    outcome_required_keys: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        if self.mode not in ("legacy_output", "per_call", "per_tool", "token_asymmetric", "cost_plus"):
+        if self.mode not in (
+            "legacy_output",
+            "per_call",
+            "per_tool",
+            "token_asymmetric",
+            "cost_plus",
+            "outcome",
+        ):
             raise ValueError(f"Unsupported metering mode: {self.mode!r}")
         if self.tokens_per_unit <= 0:
             raise ValueError("tokens_per_unit must be positive")
@@ -270,6 +346,10 @@ class MeteringSchedule:
             raise ValueError("usd_to_wei_rate must be positive")
         if self.cost_plus_floor_wei < 0:
             raise ValueError("cost_plus_floor_wei must be non-negative")
+        if self.outcome_failure_floor_wei < 0:
+            raise ValueError("outcome_failure_floor_wei must be non-negative")
+        if self.outcome_deadline_ms is not None and self.outcome_deadline_ms <= 0:
+            raise ValueError("outcome_deadline_ms must be strictly positive")
         if self.input_token_weight < 0 or self.output_token_weight < 0 or self.cached_token_weight < 0:
             raise ValueError("token weights must be non-negative")
         for tool, mult in self.tool_multipliers.items():
@@ -302,6 +382,8 @@ class MeteringSchedule:
         req_body: dict[str, Any] | None = None,
         resp_json: dict[str, Any] | None = None,
         upstream_headers: Mapping[str, str] | None = None,
+        upstream_status: int = 200,
+        observed_latency_ms: float = 0.0,
         explicit_output_tokens: int | None = None,
         is_sse: bool = False,
     ) -> MeteredCallCost:
@@ -356,6 +438,34 @@ class MeteringSchedule:
                 usage=usage,
                 tool_multiplier=mult,
                 upstream_cost_wei=upstream_cost,
+            )
+
+        if self.mode == "outcome":
+            outcome_eval = evaluate_outcome(
+                http_status=upstream_status,
+                resp_json=resp_json,
+                observed_latency_ms=observed_latency_ms,
+                deadline_ms=self.outcome_deadline_ms,
+                required_keys=self.outcome_required_keys,
+            )
+            if outcome_eval.passed:
+                billable_units = 1.0
+                raw_cost = eff_price
+            else:
+                billable_units = 0.0
+                raw_cost = self.outcome_failure_floor_wei
+            actual_cost = min(max_call_cost_wei, raw_cost)
+            return MeteredCallCost(
+                metering_mode=self.mode,
+                tool_name=tool_name,
+                effective_unit_price_wei=eff_price,
+                billable_units=billable_units,
+                raw_cost_wei=raw_cost,
+                actual_cost_wei=actual_cost,
+                usage=usage,
+                tool_multiplier=mult,
+                upstream_cost_wei=upstream_cost,
+                outcome=outcome_eval,
             )
 
         if self.mode == "per_call" or self.mode == "per_tool":
@@ -413,5 +523,11 @@ class MeteringSchedule:
                 "margin": self.cost_plus_margin,
                 "usd_to_wei_rate": self.usd_to_wei_rate,
                 "floor_wei": self.cost_plus_floor_wei,
+            }
+        if self.mode == "outcome":
+            meta["outcome"] = {
+                "deadline_ms": self.outcome_deadline_ms,
+                "failure_floor_wei": self.outcome_failure_floor_wei,
+                "required_keys": list(self.outcome_required_keys),
             }
         return meta

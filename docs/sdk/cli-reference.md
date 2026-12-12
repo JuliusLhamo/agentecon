@@ -25,12 +25,18 @@ amortia-proxy --target http://127.0.0.1:8000 [OPTIONS]
 | `--network` | `AMORTIA_NETWORK` | `anvil` | Network preset: `anvil`, `base-sepolia`, `base-mainnet` |
 | `--host` | `AMORTIA_HOST` | `127.0.0.1` (`0.0.0.0` in Docker) | Bind host interface |
 | `--port` | `AMORTIA_PORT` | `8080` | Bind TCP port |
-| `--pricing` | `AMORTIA_PRICING` | `eip1559` | Pricing engine: `fixed`, `tiered`, `eip1559`, `amm`, or `latency_pid` |
+| `--pricing` | `AMORTIA_PRICING` | `eip1559` | Pricing engine: `fixed`, `tiered`, `eip1559`, `amm`, `latency_pid`, or `priority_lanes` |
+| `--priority-lanes` | `AMORTIA_PRIORITY_LANES` | `economy=0,standard=0.25,urgent=1.0` | Priority lane tip multipliers for `priority_lanes` |
+| `--default-priority-lane` | `AMORTIA_DEFAULT_PRIORITY_LANE` | `standard` | Default lane when `X-Amortia-Priority` header is omitted |
+| `--max-concurrent` | `AMORTIA_MAX_CONCURRENT` | *(unlimited)* | Concurrency limit enabling priority-lane queue jumping |
 | `--target-latency-ms` | `AMORTIA_TARGET_LATENCY_MS` | `250.0` | Target p95 upstream latency SLA (ms) for `latency_pid` |
 | `--pid-kp` / `--pid-ki` / `--pid-kd` | `AMORTIA_PID_KP` / `KI` / `KD` | `0.25` / `0.05` / `0.08` | PID feedback gains for `latency_pid` |
 | `--tiers` | `AMORTIA_TIERS` | *(preset default)* | Graduated tier brackets for `--pricing tiered`, e.g. `100:0,1000:500,*:200` |
 | `--tier-scope` | `AMORTIA_TIER_SCOPE` | `per_client` | Tier call-counter scope: `per_client` or `global` |
-| `--metering` | `AMORTIA_METERING` | `legacy_output` | Metering schedule: `legacy_output`, `per_call`, `per_tool`, `token_asymmetric`, or `cost_plus` |
+| `--metering` | `AMORTIA_METERING` | `legacy_output` | Metering schedule: `legacy_output`, `per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, or `outcome` |
+| `--outcome-deadline-ms` | `AMORTIA_OUTCOME_DEADLINE_MS` | *(none)* | SLA latency deadline (ms) for `outcome` mode |
+| `--outcome-failure-floor-wei` | `AMORTIA_OUTCOME_FAILURE_FLOOR_WEI` | `0` | Fee billed on failed/breached calls in `outcome` mode |
+| `--outcome-required-keys` | `AMORTIA_OUTCOME_REQUIRED_KEYS` | *(none)* | Comma-separated required JSON keys in `result` for `outcome` mode |
 | `--cost-plus-margin` | `AMORTIA_COST_PLUS_MARGIN` | `0.20` | Markup fraction (`0.20` = +20%) for `cost_plus` upstream pass-through |
 | `--usd-to-wei-rate` | `AMORTIA_USD_TO_WEI_RATE` | `1000000.0` | Conversion rate from `1 USD` to settlement base units (`1e6` = USDC micro-units) |
 | `--cost-plus-floor-wei` | `AMORTIA_COST_PLUS_FLOOR_WEI` | `0` | Minimum charge floor in base units for `cost_plus` |

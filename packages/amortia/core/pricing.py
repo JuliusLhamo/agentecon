@@ -12,8 +12,12 @@ Separates **how the base unit price evolves** (``PricingEngine``) from **what is
 
 from __future__ import annotations
 
+import asyncio
+import heapq
 import json
 from collections import defaultdict, deque
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -485,6 +489,195 @@ class LatencyPIDController:
             "kp": self.kp,
             "ki": self.ki,
             "kd": self.kd,
+        }
+
+
+@dataclass(frozen=True)
+class PriorityLane:
+    """Explicit SLA priority lane backed by an EIP-1559 base fee + additive priority tip."""
+
+    name: str
+    tip_multiplier: float  # tip_wei = round(base_fee * tip_multiplier)
+    rank: int  # Lower rank = higher scheduling priority (0 = urgent, 1 = standard, 2 = economy)
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("PriorityLane name cannot be empty")
+        if self.tip_multiplier < 0:
+            raise ValueError("tip_multiplier must be non-negative")
+
+
+DEFAULT_PRIORITY_LANES: dict[str, PriorityLane] = {
+    "urgent": PriorityLane(name="urgent", tip_multiplier=1.0, rank=0),
+    "standard": PriorityLane(name="standard", tip_multiplier=0.25, rank=1),
+    "economy": PriorityLane(name="economy", tip_multiplier=0.0, rank=2),
+}
+
+
+def parse_priority_lanes(
+    spec: str | dict[str, Any] | list[PriorityLane] | None,
+) -> dict[str, PriorityLane]:
+    """Parse priority lane tip multipliers from CLI string ``'economy=0,standard=0.25,urgent=1.0'`` or JSON."""
+    if spec is None:
+        return dict(DEFAULT_PRIORITY_LANES)
+    if isinstance(spec, list):
+        return {lane.name.lower(): lane for lane in spec}
+    if isinstance(spec, dict):
+        # Assign ranks in descending tip_multiplier order (highest tip = rank 0 = highest priority)
+        pairs: list[tuple[str, float]] = []
+        for k, v in spec.items():
+            name = str(k).strip().lower()
+            if isinstance(v, PriorityLane):
+                pairs.append((name, v.tip_multiplier))
+            elif isinstance(v, dict):
+                pairs.append((name, float(v.get("tip_multiplier", v.get("tip", 0.0)))))
+            else:
+                pairs.append((name, float(v)))
+        pairs.sort(key=lambda item: -item[1])
+        return {
+            name: PriorityLane(name=name, tip_multiplier=mult, rank=idx)
+            for idx, (name, mult) in enumerate(pairs)
+        }
+
+    text = spec.strip()
+    if not text:
+        return dict(DEFAULT_PRIORITY_LANES)
+    if text.startswith("{"):
+        return parse_priority_lanes(json.loads(text))
+
+    raw: dict[str, float] = {}
+    for chunk in text.split(","):
+        part = chunk.strip()
+        if not part:
+            continue
+        sep = "=" if "=" in part else ":"
+        if sep not in part:
+            raise ValueError(f"Invalid priority lane entry {part!r}; expected '<lane>=<tip_multiplier>'")
+        k, v = part.split(sep, 1)
+        raw[k.strip().lower()] = float(v.strip())
+    return parse_priority_lanes(raw)
+
+
+class AsyncPriorityGate:
+    """Priority-ordered async concurrency gate so higher-tip lanes jump ahead when saturated."""
+
+    def __init__(self, max_concurrent: int) -> None:
+        self.max_concurrent = max(1, int(max_concurrent))
+        self._in_flight = 0
+        self._seq = 0
+        self._waiters: list[tuple[int, int, int, asyncio.Future[None]]] = []
+
+    @asynccontextmanager
+    async def acquire(self, *, rank: int, tip_wei: int = 0) -> AsyncIterator[None]:
+        if self._in_flight < self.max_concurrent and not self._waiters:
+            self._in_flight += 1
+        else:
+            loop = asyncio.get_running_loop()
+            fut: asyncio.Future[None] = loop.create_future()
+            self._seq += 1
+            # Min-heap: lowest rank first, then highest tip (-tip_wei), then FIFO arrival seq
+            heapq.heappush(self._waiters, (rank, -int(tip_wei), self._seq, fut))
+            try:
+                await fut
+            except BaseException:
+                if not fut.done():
+                    fut.cancel()
+                raise
+        try:
+            yield
+        finally:
+            while self._waiters:
+                _, _, _, nxt = heapq.heappop(self._waiters)
+                if not nxt.done():
+                    nxt.set_result(None)
+                    break
+            else:
+                self._in_flight = max(0, self._in_flight - 1)
+
+
+class PriorityLaneController:
+    """EIP-1559 base fee + explicit SLA priority lanes (`economy`, `standard`, `urgent`).
+
+    Activates `min_tip_wei` in x402 quotes and lets latency-sensitive agents pay a priority
+    tip to jump ahead of queued lower-priority requests when upstream concurrency saturates.
+    """
+
+    mode: PricingMode = "priority_lanes"
+
+    def __init__(
+        self,
+        base_controller: EIP1559Controller,
+        *,
+        lanes: dict[str, PriorityLane] | str | None = None,
+        default_lane: str = "standard",
+    ) -> None:
+        self.base_controller = base_controller
+        self.lanes: dict[str, PriorityLane] = (
+            dict(lanes) if isinstance(lanes, dict) else parse_priority_lanes(lanes)
+        )
+        if not self.lanes:
+            self.lanes = dict(DEFAULT_PRIORITY_LANES)
+        eff_default = default_lane.strip().lower()
+        self.default_lane = eff_default if eff_default in self.lanes else next(iter(self.lanes))
+
+    def resolve_lane(self, lane_name: str | None = None) -> PriorityLane:
+        key = (lane_name or self.default_lane).strip().lower()
+        return self.lanes.get(key, self.lanes[self.default_lane])
+
+    def quote_lane(
+        self,
+        lane_name: str | None = None,
+        *,
+        token_usd_price: float = 1.0,
+    ) -> tuple[float, float, PriorityLane]:
+        """Return ``(base_unit_price, min_tip_price, PriorityLane)`` for a lane."""
+        lane = self.resolve_lane(lane_name)
+        base = self.base_controller.quote_usd(token_usd_price)
+        tip = base * lane.tip_multiplier
+        return base, tip, lane
+
+    def quote_unit_price(
+        self,
+        *,
+        token_usd_price: float = 1.0,
+        client_id: str | None = None,
+        priority_lane: str | None = None,
+    ) -> float:
+        base, tip, _ = self.quote_lane(priority_lane, token_usd_price=token_usd_price)
+        return base + tip
+
+    def record_usage(
+        self,
+        *,
+        units_used: float,
+        observed_latency_s: float = 0.0,
+        client_id: str | None = None,
+    ) -> None:
+        return None
+
+    def metadata(
+        self,
+        *,
+        client_id: str | None = None,
+        token_usd_price: float = 1.0,
+    ) -> dict[str, Any]:
+        base = self.base_controller.quote_usd(token_usd_price)
+        base_int = max(1, round(base)) if base > 0 else 0
+        lane_table: dict[str, dict[str, Any]] = {}
+        for name, lane in sorted(self.lanes.items(), key=lambda kv: kv[1].rank):
+            tip_int = max(0, round(base * lane.tip_multiplier))
+            lane_table[name] = {
+                "rank": lane.rank,
+                "tip_multiplier": lane.tip_multiplier,
+                "min_tip_wei": tip_int,
+                "total_unit_price_wei": base_int + tip_int,
+            }
+        return {
+            "pricing_mode": self.mode,
+            "default_lane": self.default_lane,
+            "base_fee_wei": base_int,
+            "epoch": self.base_controller.epoch,
+            "lanes": lane_table,
         }
 
 

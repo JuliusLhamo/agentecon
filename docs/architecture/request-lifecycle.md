@@ -45,7 +45,7 @@ $$
 - For standard JSON responses, `amortia-proxy` computes metered units from output payload/token count.
 - For **Server-Sent Events (`text/event-stream`)**, `amortia-proxy` streams chunks to the client in real time while counting SSE tokens/events and finalizing metered usage upon stream close.
 - The updated channel state and latest signed voucher are persisted atomically to the configured `VoucherStore` (`sqlite://`, `postgresql://`, or `memory://`).
-- The pricing engine (`fixed`, `tiered`, `eip1559`, `amm`, or `latency_pid`) updates for the next call/epoch.
+- The pricing engine (`fixed`, `tiered`, `eip1559`, `amm`, `latency_pid`, or `priority_lanes`) updates for the next call/epoch.
 
 ### 7. Signed Receipt (`X-PAYMENT-RESPONSE`) & Audit Append
 - `amortia-proxy` computes $\mathrm{output\_hash} = \operatorname{SHA256}(\text{canonical\_response\_bytes})$ and signs an EIP-191 metered receipt attached in the `X-PAYMENT-RESPONSE` header (plus `X-SLA-COMMITMENT` when `sla_contract` is configured).

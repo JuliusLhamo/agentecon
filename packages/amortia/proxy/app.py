@@ -6,6 +6,7 @@ import hashlib
 import json
 import time
 from collections.abc import AsyncIterator
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
@@ -24,11 +25,14 @@ from amortia.core.identity import (
 )
 from amortia.core.metering import MeteringSchedule
 from amortia.core.pricing import (
+    AsyncPriorityGate,
     EIP1559Controller,
     FixedPricingEngine,
     LatencyPIDController,
     PriceTier,
     PricingEngine,
+    PriorityLane,
+    PriorityLaneController,
     TieredPricingEngine,
     VirtualAMMPool,
     default_tiers_for_base_fee,
@@ -158,6 +162,13 @@ class EconProxyState:
         usd_to_wei_rate: float = 1_000_000.0,
         cost_plus_floor_wei: int = 0,
         model_rates_usd_per_1m: dict[str, tuple[float, float]] | None = None,
+        priority_lanes: dict[str, PriorityLane] | str | None = None,
+        default_priority_lane: str = "standard",
+        max_concurrent: int | None = None,
+        outcome_deadline_ms: float | None = None,
+        outcome_failure_floor_wei: int = 0,
+        outcome_required_keys: list[str] | None = None,
+        upstream_timeout_s: float = 30.0,
     ) -> None:
         self.upstream_url = upstream_url.rstrip("/")
         self.provider_private_key = provider_private_key
@@ -218,8 +229,19 @@ class EconProxyState:
                 kd=pid_kd,
                 window_size=pid_window,
             )
+        elif pricing_mode == "priority_lanes":
+            self.pricing_engine = PriorityLaneController(
+                self.eip1559,
+                lanes=priority_lanes,
+                default_lane=default_priority_lane,
+            )
         else:
             raise ValueError(f"Unsupported pricing_mode: {pricing_mode!r}")
+
+        self.priority_gate: AsyncPriorityGate | None = (
+            AsyncPriorityGate(max_concurrent) if max_concurrent is not None and max_concurrent > 0 else None
+        )
+        self.upstream_timeout_s = max(0.05, float(upstream_timeout_s))
 
         self.metering: MeteringSchedule = (
             metering_schedule
@@ -236,6 +258,9 @@ class EconProxyState:
                 usd_to_wei_rate=usd_to_wei_rate,
                 cost_plus_floor_wei=cost_plus_floor_wei,
                 model_rates_usd_per_1m=dict(model_rates_usd_per_1m or {}),
+                outcome_deadline_ms=outcome_deadline_ms,
+                outcome_failure_floor_wei=outcome_failure_floor_wei,
+                outcome_required_keys=list(outcome_required_keys or []),
             )
         )
         self.store: VoucherStore = (
@@ -279,22 +304,44 @@ class EconProxyState:
             entry.last_settled_wei = max(entry.last_settled_wei, int(settled_wei))
         self.store.mark_settled(chan_key[0], chan_key[1], int(settled_wei))
 
-    def base_unit_price_wei(self, *, client_id: str | None = None) -> int:
-        raw = self.pricing_engine.quote_unit_price(
-            token_usd_price=self.token_usd_price,
-            client_id=client_id,
-        )
+    def base_unit_price_wei(
+        self,
+        *,
+        client_id: str | None = None,
+        priority_lane: str | None = None,
+    ) -> int:
+        if isinstance(self.pricing_engine, PriorityLaneController):
+            raw = self.pricing_engine.quote_unit_price(
+                token_usd_price=self.token_usd_price,
+                client_id=client_id,
+                priority_lane=priority_lane,
+            )
+        else:
+            raw = self.pricing_engine.quote_unit_price(
+                token_usd_price=self.token_usd_price,
+                client_id=client_id,
+            )
         if raw <= 0:
             return 0
         return max(1, round(raw))
+
+    def current_min_tip_wei(self, *, priority_lane: str | None = None) -> int:
+        if isinstance(self.pricing_engine, PriorityLaneController):
+            _, tip, _ = self.pricing_engine.quote_lane(
+                priority_lane,
+                token_usd_price=self.token_usd_price,
+            )
+            return max(0, round(tip))
+        return 0
 
     def current_unit_price_wei(
         self,
         *,
         client_id: str | None = None,
         tool_name: str = "",
+        priority_lane: str | None = None,
     ) -> int:
-        base = self.base_unit_price_wei(client_id=client_id)
+        base = self.base_unit_price_wei(client_id=client_id, priority_lane=priority_lane)
         return self.metering.effective_unit_price_wei(base, tool_name)
 
     def build_x_econ_metadata(
@@ -302,10 +349,12 @@ class EconProxyState:
         *,
         client_id: str | None = None,
         tool_name: str = "",
+        priority_lane: str | None = None,
     ) -> dict[str, Any]:
         now = int(time.time())
-        base_price = self.base_unit_price_wei(client_id=client_id)
+        base_price = self.base_unit_price_wei(client_id=client_id, priority_lane=priority_lane)
         eff_price = self.metering.effective_unit_price_wei(base_price, tool_name)
+        min_tip = self.current_min_tip_wei(priority_lane=priority_lane)
         meta: dict[str, Any] = {
             "protocol": "x402-dynamic-v1",
             "pricing_mode": self.pricing_mode,
@@ -313,7 +362,7 @@ class EconProxyState:
             "provider": self.provider_address,
             "base_unit_price_wei": base_price,
             "unit_price_wei": eff_price,
-            "min_tip_wei": 0,
+            "min_tip_wei": min_tip,
             "utilization": float(self.calls_in_current_epoch),
             "estimated_latency_s": round(self.estimated_latency_s, 6),
             "epoch": self.eip1559.epoch,
@@ -331,13 +380,20 @@ class EconProxyState:
         if tool_name:
             meta["tool_name"] = tool_name
         metering_meta = self.metering.metadata()
-        for k in ("tool_multipliers", "tool_fixed_prices", "token_rates", "cost_plus"):
+        for k in ("tool_multipliers", "tool_fixed_prices", "token_rates", "cost_plus", "outcome"):
             if k in metering_meta:
                 meta[k] = metering_meta[k]
         if self.pricing_mode == "tiered":
             meta["tier_info"] = self.pricing_engine.metadata(client_id=client_id)
         elif self.pricing_mode == "latency_pid":
             meta["pid_info"] = self.pricing_engine.metadata(client_id=client_id)
+        elif isinstance(self.pricing_engine, PriorityLaneController):
+            lane = self.pricing_engine.resolve_lane(priority_lane)
+            meta["priority_lane"] = lane.name
+            meta["priority_lanes"] = self.pricing_engine.metadata(
+                client_id=client_id,
+                token_usd_price=self.token_usd_price,
+            )
         return meta
 
     def build_402_payload(
@@ -346,11 +402,16 @@ class EconProxyState:
         *,
         client_id: str | None = None,
         tool_name: str = "",
+        priority_lane: str | None = None,
     ) -> dict[str, Any]:
         return {
             "error": "payment_required",
             "reason": reason,
-            "x402": self.build_x_econ_metadata(client_id=client_id, tool_name=tool_name),
+            "x402": self.build_x_econ_metadata(
+                client_id=client_id,
+                tool_name=tool_name,
+                priority_lane=priority_lane,
+            ),
         }
 
     def record_call_utilization(
@@ -369,7 +430,7 @@ class EconProxyState:
             client_id=client_id,
         )
         if self.calls_in_current_epoch >= self.epoch_calls_window:
-            if self.pricing_mode == "eip1559":
+            if self.pricing_mode in ("eip1559", "priority_lanes"):
                 self.eip1559.step_epoch(float(self.calls_in_current_epoch) * 2.0)
             self.calls_in_current_epoch = 0
 
@@ -436,6 +497,7 @@ def create_proxy_app(
         method = str(body.get("method", ""))
         params = body.get("params") or {}
         tool_name = str(params.get("name", "")) if upstream_path == "/mcp" else str(params.get("id", ""))
+        priority_lane = request.headers.get("X-Amortia-Priority") or None
         parent_ctx = obs.extract_context(request.headers)
         span_name = "amortia.proxy.mcp.tools_call" if upstream_path == "/mcp" else "amortia.proxy.a2a.tasks_send"
         span_type = "TOOL" if upstream_path == "/mcp" else "AGENT"
@@ -447,7 +509,11 @@ def create_proxy_app(
             *,
             client_id: str | None = None,
         ) -> JSONResponse:
-            eff_price = state.current_unit_price_wei(client_id=client_id, tool_name=tool_name)
+            eff_price = state.current_unit_price_wei(
+                client_id=client_id,
+                tool_name=tool_name,
+                priority_lane=priority_lane,
+            )
             state.metrics.record_request(upstream_path, method, 402, "402_rejected")
             verify_span.set_attribute("econ.x402.result", "402_rejected")
             verify_span.set_attribute("econ.x402.reason", reason)
@@ -467,7 +533,12 @@ def create_proxy_app(
             )
             return JSONResponse(
                 status_code=402,
-                content=state.build_402_payload(reason, client_id=client_id, tool_name=tool_name),
+                content=state.build_402_payload(
+                    reason,
+                    client_id=client_id,
+                    tool_name=tool_name,
+                    priority_lane=priority_lane,
+                ),
             )
 
         with obs.start_span(
@@ -524,7 +595,10 @@ def create_proxy_app(
                 if Web3.to_checksum_address(recovered) != client_addr:
                     return _reject_402(root_span, verify_span, "invalid EIP-712 signature")
 
-                base_unit_price = state.base_unit_price_wei(client_id=client_addr)
+                base_unit_price = state.base_unit_price_wei(
+                    client_id=client_addr,
+                    priority_lane=priority_lane,
+                )
                 unit_price = state.metering.effective_unit_price_wei(base_unit_price, tool_name)
                 if voucher.max_call_cost < unit_price:
                     return _reject_402(
@@ -729,22 +803,92 @@ def create_proxy_app(
                 )
 
             # Forward to unmodified upstream MCP or A2A server and measure execution latency
+            if state.priority_gate is not None:
+                if isinstance(state.pricing_engine, PriorityLaneController):
+                    resolved_lane = state.pricing_engine.resolve_lane(priority_lane)
+                    gate_rank = resolved_lane.rank
+                    gate_tip = state.current_min_tip_wei(priority_lane=priority_lane)
+                else:
+                    gate_rank = 1
+                    gate_tip = 0
+                gate_cm: Any = state.priority_gate.acquire(rank=gate_rank, tip_wei=gate_tip)
+            else:
+                gate_cm = nullcontext()
+
             with obs.start_span(
                 "amortia.proxy.upstream.forward",
                 attributes={"http.url": f"{state.upstream_url}{upstream_path}"},
             ) as fwd_span:
                 t0 = time.perf_counter()
-                async with httpx.AsyncClient(transport=upstream_transport) as client:
-                    upstream_resp = await client.post(f"{state.upstream_url}{upstream_path}", json=body)
+                upstream_status = 200
+                upstream_resp_headers: dict[str, str] = {}
+                if state.priority_gate is not None:
+                    async with gate_cm:
+                        try:
+                            async with httpx.AsyncClient(
+                                transport=upstream_transport,
+                                timeout=state.upstream_timeout_s,
+                            ) as client:
+                                upstream_resp = await client.post(
+                                    f"{state.upstream_url}{upstream_path}", json=body
+                                )
+                            upstream_status = upstream_resp.status_code
+                            upstream_resp_headers = dict(upstream_resp.headers)
+                            try:
+                                resp_json = upstream_resp.json()
+                            except ValueError:
+                                resp_json = {
+                                    "jsonrpc": "2.0",
+                                    "id": body.get("id", "0"),
+                                    "error": {"code": -32000, "message": upstream_resp.text[:200]},
+                                }
+                        except httpx.TimeoutException:
+                            if state.metering.mode != "outcome":
+                                raise
+                            upstream_status = 504
+                            resp_json = {
+                                "jsonrpc": "2.0",
+                                "id": body.get("id", "0"),
+                                "error": {"code": -32004, "message": "upstream_timeout"},
+                            }
+                else:
+                    try:
+                        async with httpx.AsyncClient(
+                            transport=upstream_transport,
+                            timeout=state.upstream_timeout_s,
+                        ) as client:
+                            upstream_resp = await client.post(
+                                f"{state.upstream_url}{upstream_path}", json=body
+                            )
+                        upstream_status = upstream_resp.status_code
+                        upstream_resp_headers = dict(upstream_resp.headers)
+                        try:
+                            resp_json = upstream_resp.json()
+                        except ValueError:
+                            resp_json = {
+                                "jsonrpc": "2.0",
+                                "id": body.get("id", "0"),
+                                "error": {"code": -32000, "message": upstream_resp.text[:200]},
+                            }
+                    except httpx.TimeoutException:
+                        if state.metering.mode != "outcome":
+                            raise
+                        upstream_status = 504
+                        resp_json = {
+                            "jsonrpc": "2.0",
+                            "id": body.get("id", "0"),
+                            "error": {"code": -32004, "message": "upstream_timeout"},
+                        }
                 elapsed_s = time.perf_counter() - t0
-                resp_json = upstream_resp.json()
                 metered = state.metering.meter_call(
                     base_unit_price_wei=base_unit_price,
                     max_call_cost_wei=voucher.max_call_cost,
                     tool_name=tool_name,
                     req_body=body,
                     resp_json=resp_json,
-                    upstream_headers=upstream_resp.headers,
+                    upstream_headers=upstream_resp_headers,
+                    upstream_status=upstream_status,
+                    observed_latency_ms=elapsed_s * 1000.0,
                 )
                 output_tokens = metered.usage.output_tokens
                 input_tokens = metered.usage.input_tokens
@@ -752,7 +896,7 @@ def create_proxy_app(
                 metered_units = metered.billable_units
                 fwd_span.set_attributes(
                     {
-                        "http.status_code": upstream_resp.status_code,
+                        "http.status_code": upstream_status,
                         "econ.upstream_latency_ms": round(elapsed_s * 1000.0, 3),
                         "gen_ai.usage.input_tokens": input_tokens,
                         "gen_ai.usage.output_tokens": output_tokens,
@@ -797,6 +941,14 @@ def create_proxy_app(
                 )
 
                 resp_headers = {"X-PAYMENT-RESPONSE": encode_receipt_header(receipt)}
+                if metered.outcome is not None:
+                    resp_headers["X-Amortia-Outcome"] = (
+                        "OK" if metered.outcome.passed else f"SLA_BREACH:{metered.outcome.reason}"
+                    )
+                if isinstance(state.pricing_engine, PriorityLaneController):
+                    resp_headers["X-Amortia-Priority-Lane"] = state.pricing_engine.resolve_lane(
+                        priority_lane
+                    ).name
                 sla_signed = False
                 if state.sla_contract is not None:
                     req_id_bytes32 = "0x" + hashlib.sha256(
@@ -843,7 +995,7 @@ def create_proxy_app(
             total_ms = (time.perf_counter() - req_t0) * 1000.0
             upstream_ms = elapsed_s * 1000.0
             proxy_overhead_ms = max(0.0, total_ms - upstream_ms)
-            state.metrics.record_request(upstream_path, method, upstream_resp.status_code, "ok")
+            state.metrics.record_request(upstream_path, method, upstream_status, "ok")
             state.metrics.record_paid_call(
                 path=upstream_path,
                 pricing_mode=state.pricing_mode,
@@ -855,7 +1007,7 @@ def create_proxy_app(
             )
             root_span.set_attributes(
                 {
-                    "http.status_code": upstream_resp.status_code,
+                    "http.status_code": upstream_status,
                     "gen_ai.usage.output_tokens": output_tokens,
                     "econ.client": chan_key[0],
                     "econ.channel_id": voucher.channel_id,
@@ -872,7 +1024,7 @@ def create_proxy_app(
                 path=upstream_path,
                 method=method,
                 tool=tool_name or None,
-                status_code=upstream_resp.status_code,
+                status_code=upstream_status,
                 pricing_mode=state.pricing_mode,
                 unit_price_wei=unit_price,
                 metered_units=metered_units,
@@ -885,7 +1037,7 @@ def create_proxy_app(
             )
 
             return JSONResponse(
-                status_code=upstream_resp.status_code,
+                status_code=upstream_status,
                 content=resp_json,
                 headers=resp_headers,
             )

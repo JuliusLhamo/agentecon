@@ -13,7 +13,7 @@ Production multi-agent deployments hit four structural failure modes that neithe
 | Failure Mode | What Breaks Without Middleware | How Amortia Handles It |
 | :--- | :--- | :--- |
 | **Unbounded Retry Storms** | Malfunctioning LLM loops hammer paid tools or GPU backends until quotas or credit cards drain. | Client-side hard per-session budget caps (`BudgetExceededError`) and retry-storm circuit breakers halt runaway loops (**23.9x–31.2x** spend cutoff). |
-| **Congestion & Naive Pricing** | Static API pricing collapses under burst load; naive per-call on-chain payments incur prohibitive gas and latency. | Composable **5 Pricing Engines** (`fixed`, `tiered`, **EIP-1559** $0 < \delta \le 0.25$, **Virtual-AMM** $V \cdot R = k$, **Tail-Latency PID** $\mathrm{p95}_t \le L^*$) $\times$ **5 Metering Schedules** (`per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, `legacy_output`), paired with off-chain **EIP-712** cumulative channels. |
+| **Congestion & Naive Pricing** | Static API pricing collapses under burst load; naive per-call on-chain payments incur prohibitive gas and latency. | Composable **6 Pricing Engines** (`fixed`, `tiered`, **EIP-1559** $0 < \delta \le 0.25$, **Virtual-AMM** $V \cdot R = k$, **Tail-Latency PID** $\mathrm{p95}_t \le L^*$, **Priority Lanes**) $\times$ **6 Metering Schedules** (`per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, `outcome`, `legacy_output`), paired with off-chain **EIP-712** cumulative channels. |
 | **Unverified Agent Identity & Outputs** | Calling remote A2A/MCP endpoints offers no cryptographic proof of operator identity or response integrity. | W3C DID Core v1.0 (`did:erc8004`) served at `/.well-known/did.json`, plus provider-signed **SHA-256 `output_hash`** receipts verified into a hash-chained JSONL ledger (`amortia-audit`). |
 | **Settlement Gas Overhead** | Settling every sub-cent tool call on-chain makes micro-payments economically unviable. | Cumulative channel vouchers amortize hundreds of calls into a single Base Layer-2 `settleBatch()` / `settleBatchToken()` call (**1,130x** L2 gas compression; **78.8 gas/call**). |
 
@@ -21,13 +21,13 @@ Production multi-agent deployments hit four structural failure modes that neithe
 
 ## Core Components
 
-Amortia ships as a single Python package (`pip install amortia`), a multi-arch container image (`ghcr.io/amortia/amortia/amortia-proxy:0.3.0`), a Helm v3 chart, and audited Solidity `0.8.26` contracts:
+Amortia ships as a single Python package (`pip install amortia`), a multi-arch container image (`ghcr.io/amortia/amortia/amortia-proxy:0.4.0`), a Helm v3 chart, and audited Solidity `0.8.26` contracts:
 
 | Component | Package / Artifact | Role |
 | :--- | :--- | :--- |
 | **`amortia-proxy`** (`amortia.proxy`) | Sidecar CLI, Docker image, Helm chart, `wrap_fastmcp()` | Non-invasive reverse proxy sitting in front of `/mcp` and `/a2a`. Serves `/.well-known/did.json`, enriches `/.well-known/agent.json`, issues HTTP `402` quotes, validates EIP-712 vouchers, signs receipts, and exposes `/metrics` + OTLP traces. |
 | **`amortia.router`** | `EconomicMCPClient`, `MultiProviderA2ARouter`, `amortia-bridge` | Client-side economic router and stdio bridge for Claude Desktop / Cursor. Enforces budget ceilings, verifies `did:erc8004` owners, routes by $J_i(j) = c_j + \alpha_i \hat{\ell}_j + \gamma_i r_j$, verifies `SHA-256` receipts, and writes append-only audit logs. |
-| **`amortia.core`** | `amortia-audit`, `PricingEngine`, `MeteringSchedule`, `VoucherStore` | Composable pricing engines (`Fixed`, `Tiered`, `EIP1559`, `VirtualAMM`, `LatencyPID`), metering schedules (`per_call`, `per_tool`, `token_asymmetric`, `cost_plus`), EIP-712 voucher codecs, W3C DID parser/resolver, and offline/on-chain audit verifier. |
+| **`amortia.core`** | `amortia-audit`, `PricingEngine`, `MeteringSchedule`, `VoucherStore` | Composable pricing engines (`Fixed`, `Tiered`, `EIP1559`, `VirtualAMM`, `LatencyPID`, `PriorityLanes`), metering schedules (`per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, `outcome`), EIP-712 voucher codecs, W3C DID parser/resolver, and offline/on-chain audit verifier. |
 | **`amortia-settler`** | `amortia.proxy.settler` daemon | Strictly causal **Guarded L2 Optimal Stopping** daemon (volatility CV gate + OOD/Page-CUSUM guard + expanding-window Markov DP) that triggers `POST /admin/settle` when Base L2 gas is favorable. |
 | **Base L2 Contracts** | `EscrowBatchSettlement.sol`, `StakeSlashingAdapter.sol` | Pull-Over-Push cumulative batch settlement supporting **native ETH** and **ERC-20 USDC** (`settleBatch` / `settleBatchToken`) plus deterministic SLA challenge/slashing. |
 
@@ -51,7 +51,7 @@ Amortia ships as a single Python package (`pip install amortia`), a multi-arch c
 === "Docker (GHCR Multi-Arch)"
 
     ```bash
-    docker pull ghcr.io/amortia/amortia/amortia-proxy:0.3.0
+    docker pull ghcr.io/amortia/amortia/amortia-proxy:0.4.0
     ```
 
 === "Helm (OCI Registry)"
@@ -59,7 +59,7 @@ Amortia ships as a single Python package (`pip install amortia`), a multi-arch c
     ```bash
     helm upgrade --install my-mcp-amortia \
       oci://ghcr.io/amortia/amortia/charts/amortia-proxy \
-      --version 0.3.0 \
+      --version 0.4.0 \
       -f charts/amortia-proxy/values-enterprise-firewall.yaml
     ```
 

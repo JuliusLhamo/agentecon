@@ -20,13 +20,16 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from amortia import (
+    AsyncPriorityGate,
     EconomicMCPClient,
     FixedPricingEngine,
     LatencyPIDController,
     MeteringSchedule,
     PriceTier,
+    PriorityLaneController,
     TieredPricingEngine,
     parse_price_tiers,
+    parse_priority_lanes,
     parse_tool_map,
     verify_audit_ledger,
     wrap_asgi_app,
@@ -508,3 +511,162 @@ async def test_cost_plus_metering_header_json_and_model_fallback(
         st = (await http.get("/econ/status")).json()
         assert st["pid_info"]["target_latency_ms"] == 180.0
         assert st["cost_plus"]["margin"] == 0.25
+
+
+@pytest.mark.asyncio
+async def test_priority_lanes_pricing_tips_and_real_queue_jumping() -> None:
+    lanes = parse_priority_lanes("economy=0, standard=0.25, urgent=1.0")
+    assert lanes["urgent"].rank == 0 and lanes["standard"].rank == 1 and lanes["economy"].rank == 2
+
+    # 1. Verify AsyncPriorityGate lets urgent jump ahead of queued economy requests
+    gate = AsyncPriorityGate(max_concurrent=1)
+    order: list[str] = []
+    holder_entered = asyncio.Event()
+    release_holder = asyncio.Event()
+
+    async def run_holder() -> None:
+        async with gate.acquire(rank=1, tip_wei=250):
+            holder_entered.set()
+            await release_holder.wait()
+            order.append("holder")
+
+    async def run_waiter(name: str, rank: int, tip: int) -> None:
+        async with gate.acquire(rank=rank, tip_wei=tip):
+            order.append(name)
+
+    t_holder = asyncio.create_task(run_holder())
+    await holder_entered.wait()
+    t_econ = asyncio.create_task(run_waiter("economy", rank=2, tip=0))
+    await asyncio.sleep(0.01)  # economy arrives FIRST
+    t_std = asyncio.create_task(run_waiter("standard", rank=1, tip=250))
+    await asyncio.sleep(0.01)  # standard arrives SECOND
+    t_urg = asyncio.create_task(run_waiter("urgent", rank=0, tip=1000))
+    await asyncio.sleep(0.01)  # urgent arrives LAST, must run FIRST after holder!
+    release_holder.set()
+    await asyncio.gather(t_holder, t_econ, t_std, t_urg)
+    assert order == ["holder", "urgent", "standard", "economy"]
+
+    # 2. Full E2E HTTP 402 + X-Amortia-Priority lane pricing with EconomicMCPClient
+    upstream = _make_upstream_mcp_app()
+    wrapped = wrap_asgi_app(
+        upstream,
+        provider_private_key=PROVIDER_PK,
+        pricing_mode="priority_lanes",
+        priority_lanes="economy=0,standard=0.25,urgent=1.0",
+        metering_mode="per_call",
+        initial_unit_price_wei=1_000,
+        epoch_calls_window=10,
+        max_concurrent=2,
+    )
+    assert isinstance(wrapped.state.econ_state.pricing_engine, PriorityLaneController)
+    client = EconomicMCPClient(
+        CLIENT_A_PK,
+        budget_wei=100_000,
+        max_units_per_call=1,
+        transport=httpx.ASGITransport(app=wrapped),
+    )
+    _, r_econ = await client.call_tool("http://amortia.local", "quote", {}, request_id=1, priority="economy")
+    _, r_std = await client.call_tool("http://amortia.local", "quote", {}, request_id=2, priority="standard")
+    _, r_urg = await client.call_tool("http://amortia.local", "quote", {}, request_id=3, priority="urgent")
+
+    assert r_econ.actual_cost == 1_000   # base 1000 + 0% tip
+    assert r_std.actual_cost == 1_250    # base 1000 + 25% tip
+    assert r_urg.actual_cost == 2_000    # base 1000 + 100% tip
+
+
+@pytest.mark.asyncio
+async def test_outcome_conditional_billing_charges_zero_on_errors_deadline_and_schema(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    flaky_app = FastAPI()
+
+    @flaky_app.post("/mcp")
+    async def handle_flaky(req: Request) -> JSONResponse:
+        body = await req.json()
+        tool = str((body.get("params") or {}).get("name", ""))
+        req_id = body.get("id", 1)
+
+        if tool == "good_audit":
+            return JSONResponse(
+                content={
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {"protocol": "aave-v3", "risk_score": 0.12},
+                }
+            )
+        if tool == "http_500":
+            return JSONResponse(
+                status_code=500,
+                content={"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": "boom"}},
+            )
+        if tool == "jsonrpc_err":
+            return JSONResponse(
+                content={"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "bad args"}}
+            )
+        if tool == "bad_schema":
+            return JSONResponse(
+                content={"jsonrpc": "2.0", "id": req_id, "result": {"protocol": "aave-v3"}}  # missing risk_score
+            )
+        # slow_breach exceeds 25 ms SLA deadline
+        await asyncio.sleep(0.05)
+        return JSONResponse(
+            content={
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {"protocol": "aave-v3", "risk_score": 0.12},
+            }
+        )
+
+    wrapped = wrap_asgi_app(
+        flaky_app,
+        provider_private_key=PROVIDER_PK,
+        pricing_mode="fixed",
+        metering_mode="outcome",
+        initial_unit_price_wei=5_000,
+        outcome_deadline_ms=25.0,
+        outcome_failure_floor_wei=0,
+        outcome_required_keys=["protocol", "risk_score"],
+    )
+    ledger = tmp_path / "outcome_audit.jsonl"
+    client = EconomicMCPClient(
+        CLIENT_A_PK,
+        budget_wei=100_000,
+        max_units_per_call=1,
+        transport=httpx.ASGITransport(app=wrapped),
+        audit_log_path=ledger,
+    )
+
+    _, r_ok = await client.call_tool("http://amortia.local", "good_audit", {}, request_id=1)
+    _, r_500 = await client.call_tool("http://amortia.local", "http_500", {}, request_id=2)
+    _, r_rpc = await client.call_tool("http://amortia.local", "jsonrpc_err", {}, request_id=3)
+    _, r_schema = await client.call_tool("http://amortia.local", "bad_schema", {}, request_id=4)
+    _, r_slow = await client.call_tool("http://amortia.local", "slow_breach", {}, request_id=5)
+
+    assert r_ok.actual_cost == 5_000
+    assert r_500.actual_cost == 0
+    assert r_rpc.actual_cost == 0
+    assert r_schema.actual_cost == 0
+    assert r_slow.actual_cost == 0
+    assert client.total_spent_wei == 5_000
+
+    # All 5 calls—including the four 0-cost SLA breaches—have valid signed SHA-256 receipts!
+    rep = verify_audit_ledger(ledger)
+    assert rep.valid and rep.total_records == 5 and rep.total_metered_wei == 5_000
+
+    # CLI & AMORTIA_* env vars check for priority_lanes + outcome
+    monkeypatch.setenv("AMORTIA_TARGET", "http://127.0.0.1:9999")
+    monkeypatch.setenv("AMORTIA_PRICING", "priority_lanes")
+    monkeypatch.setenv("AMORTIA_PRIORITY_LANES", "economy=0,standard=0.25,urgent=1.5")
+    monkeypatch.setenv("AMORTIA_MAX_CONCURRENT", "4")
+    monkeypatch.setenv("AMORTIA_METERING", "outcome")
+    monkeypatch.setenv("AMORTIA_OUTCOME_DEADLINE_MS", "200")
+    monkeypatch.setenv("AMORTIA_OUTCOME_REQUIRED_KEYS", "protocol,risk_score")
+    args, app = build_app_from_args([])
+    assert args.pricing == "priority_lanes" and args.metering == "outcome"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as http:
+        st = (await http.get("/econ/status")).json()
+        assert st["priority_lanes"]["lanes"]["urgent"]["tip_multiplier"] == 1.5
+        assert st["outcome"]["required_keys"] == ["protocol", "risk_score"]

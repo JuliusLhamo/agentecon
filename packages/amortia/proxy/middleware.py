@@ -29,7 +29,7 @@ from fastapi import FastAPI
 from amortia.core.cloud import CloudControlPlaneClient
 from amortia.core.env import get_env
 from amortia.core.metering import MeteringSchedule
-from amortia.core.pricing import PriceTier, PricingEngine
+from amortia.core.pricing import PriceTier, PricingEngine, PriorityLane
 from amortia.core.schemas import MeteringMode, PricingMode
 from amortia.proxy.app import EconProxyState, create_proxy_app
 from amortia.proxy.cli import DEFAULT_DEV_PK, NETWORK_PRESETS
@@ -83,6 +83,13 @@ def wrap_asgi_app(
     usd_to_wei_rate: float = 1_000_000.0,
     cost_plus_floor_wei: int = 0,
     model_rates_usd_per_1m: dict[str, tuple[float, float]] | None = None,
+    priority_lanes: dict[str, PriorityLane] | str | None = None,
+    default_priority_lane: str = "standard",
+    max_concurrent: int | None = None,
+    outcome_deadline_ms: float | None = None,
+    outcome_failure_floor_wei: int = 0,
+    outcome_required_keys: list[str] | None = None,
+    upstream_timeout_s: float = 30.0,
 ) -> FastAPI:
     """Wrap any unmodified ASGI MCP/A2A app in-process with the full Amortia sidecar."""
     if network not in NETWORK_PRESETS:
@@ -139,6 +146,13 @@ def wrap_asgi_app(
         usd_to_wei_rate=usd_to_wei_rate,
         cost_plus_floor_wei=cost_plus_floor_wei,
         model_rates_usd_per_1m=model_rates_usd_per_1m,
+        priority_lanes=priority_lanes,
+        default_priority_lane=default_priority_lane,
+        max_concurrent=max_concurrent,
+        outcome_deadline_ms=outcome_deadline_ms,
+        outcome_failure_floor_wei=outcome_failure_floor_wei,
+        outcome_required_keys=outcome_required_keys,
+        upstream_timeout_s=upstream_timeout_s,
     )
     obs = telemetry or ProxyTelemetry(
         TelemetryConfig(

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Amortia — The Economic &amp; Audit Layer for Autonomous AI Agents</title>
-  <meta name="description" content="Open-source W3C DID identity, composable pricing engines (Fixed, Tiered, EIP-1559, Virtual-AMM, Tail-Latency PID) & metering (Per-Tool, 4x Token, Cost-Plus), signed SHA-256 receipts, and 1,130x amortized Base L2 USDC batch settlement for unmodified MCP & A2A agents." />
+  <meta name="description" content="Open-source W3C DID identity, composable pricing engines (Fixed, Tiered, EIP-1559, Virtual-AMM, Tail-Latency PID, Priority SLA Lanes) & metering (Per-Tool, 4x Token, Cost-Plus, Outcome SLA), signed SHA-256 receipts, and 1,130x amortized Base L2 USDC batch settlement for unmodified MCP & A2A agents." />
   <link rel="icon" type="image/png" href="brand/png/favicon-32.png" />
   <link rel="apple-touch-icon" href="brand/png/apple-touch-icon-180.png" />
   <meta property="og:title" content="Amortia — The Economic &amp; Audit Layer for Autonomous AI Agents" />
@@ -340,11 +340,11 @@
     <div class="container">
       <div class="pill">
         <span class="dot"></span>
-        OPEN-SOURCE APACHE-2.0 &middot; v0.3.0 &middot; MCP &amp; A2A &middot; BASE L2 USDC
+        OPEN-SOURCE APACHE-2.0 &middot; v0.4.0 &middot; MCP &amp; A2A &middot; BASE L2 USDC
       </div>
       <h1>The Economic &amp; Audit Layer for <span class="grad-text">Autonomous AI Agents</span></h1>
       <p class="lead">
-        Wrap unmodified <strong>MCP tool servers</strong> and <strong>A2A specialist agents</strong> in 60 seconds with verifiable W3C <code>did:erc8004</code> identity, composable pricing &amp; metering (<strong>Fixed, Tiered, EIP-1559, AMM, Latency-PID &times; Per-Tool, Token, Cost-Plus</strong>), signed SHA-256 receipts, and <strong>1,130&times; amortized Base L2 USDC</strong> settlement.
+        Wrap unmodified <strong>MCP tool servers</strong> and <strong>A2A specialist agents</strong> in 60 seconds with verifiable W3C <code>did:erc8004</code> identity, composable pricing &amp; metering (<strong>Fixed, Tiered, EIP-1559, AMM, Latency-PID, Priority Lanes &times; Per-Tool, Token, Cost-Plus, Outcome SLA</strong>), signed SHA-256 receipts, and <strong>1,130&times; amortized Base L2 USDC</strong> settlement.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary btn-lg" href="#book-demo">Book a 15-Min Demo &rarr;</a>
@@ -421,7 +421,7 @@
           <p class="desc">Upgrade static per-call <code>x402</code> into congestion-resilient, sub-cent Base USDC micropayments without changing a single line of upstream MCP/A2A code.</p>
           <ul class="check-list">
             <li><strong>W3C Decentralized Identity (<code>did:erc8004</code>):</strong> Serves <code>/.well-known/did.json</code> and verifies on-chain owner &amp; collateral before spending.</li>
-            <li><strong>Composable Pricing &amp; Metering:</strong> 5 engines (<code>fixed</code>, <code>tiered</code>, <code>eip1559</code>, <code>amm</code>, <code>latency_pid</code>) &times; 5 metering modes (<code>per_call</code>, <code>per_tool</code>, 4&times; <code>token_asymmetric</code>, <code>cost_plus</code>).</li>
+            <li><strong>Composable Pricing &amp; Metering:</strong> 6 engines (<code>fixed</code>, <code>tiered</code>, <code>eip1559</code>, <code>amm</code>, <code>latency_pid</code>, <code>priority_lanes</code>) &times; 6 metering modes (<code>per_call</code>, <code>per_tool</code>, 4&times; <code>token_asymmetric</code>, <code>cost_plus</code>, <code>outcome</code>).</li>
             <li><strong>1-Line Middleware &amp; Desktop Bridge:</strong> <code>wrap_asgi_app()</code> for FastMCP/FastAPI plus <code>amortia-bridge</code> for Claude Desktop &amp; Cursor.</li>
             <li><strong>Crash-Safe Metering &amp; SSE Streaming:</strong> SQLite WAL / PostgreSQL voucher store + real-time streaming token metering with signed trailers.</li>
             <li><strong>Guarded-DP Base L2 Batch Settlement:</strong> <code>EscrowBatchSettlement.sol</code> (ETH &amp; USDC, 15/15 Foundry fuzz-tested) validated across 57,600 Base Mainnet blocks.</li>
@@ -489,7 +489,7 @@
           <div class="price-sub">Full SDK, sidecar, IDE bridge, observability stack, and Solidity contracts.</div>
           <ul class="check-list">
             <li><code>amortia-proxy</code>, <code>wrap_asgi_app</code> &amp; <code>amortia-bridge</code></li>
-            <li>5 pricing engines (Fixed, Tiered, EIP-1559, AMM, Latency-PID) &times; Per-Tool, Token &amp; Cost-Plus metering</li>
+            <li>6 pricing engines (Fixed, Tiered, EIP-1559, AMM, Latency-PID, Priority Lanes) &times; Per-Tool, Token, Cost-Plus &amp; Outcome SLA metering</li>
             <li>W3C <code>did:erc8004</code> &amp; offline <code>amortia-audit verify</code></li>
             <li>Prometheus <code>/metrics</code>, Grafana JSON &amp; Helm v3 chart</li>
             <li>Base L2 ETH + USDC <code>EscrowBatchSettlement.sol</code></li>

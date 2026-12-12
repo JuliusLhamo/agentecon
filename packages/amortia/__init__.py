@@ -14,29 +14,38 @@ from amortia.core.identity import build_did_document, format_agent_did, parse_ag
 from amortia.core.metering import (
     DEFAULT_MODEL_RATES_USD_PER_1M,
     MeteringSchedule,
+    OutcomeEvaluation,
     UsageBreakdown,
+    evaluate_outcome,
     extract_upstream_cost_wei,
     parse_tool_map,
 )
 from amortia.core.pricing import (
+    DEFAULT_PRIORITY_LANES,
+    AsyncPriorityGate,
     EIP1559Controller,
     FixedPricingEngine,
     LatencyPIDController,
     PriceTier,
     PricingEngine,
+    PriorityLane,
+    PriorityLaneController,
     TieredPricingEngine,
     VirtualAMMPool,
     parse_price_tiers,
+    parse_priority_lanes,
 )
 from amortia.proxy.app import EconProxyState, create_proxy_app
 from amortia.proxy.middleware import wrap_asgi_app, wrap_fastmcp
 from amortia.router.client import BudgetExceededError, EconomicMCPClient
 from amortia.router.router import MultiProviderA2ARouter
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "DEFAULT_MODEL_RATES_USD_PER_1M",
+    "DEFAULT_PRIORITY_LANES",
+    "AsyncPriorityGate",
     "AuditLedger",
     "BudgetExceededError",
     "CloudControlPlaneClient",
@@ -48,18 +57,23 @@ __all__ = [
     "LatencyPIDController",
     "MeteringSchedule",
     "MultiProviderA2ARouter",
+    "OutcomeEvaluation",
     "PriceTier",
     "PricingEngine",
+    "PriorityLane",
+    "PriorityLaneController",
     "TieredPricingEngine",
     "UsageBreakdown",
     "VirtualAMMPool",
     "__version__",
     "build_did_document",
     "create_proxy_app",
+    "evaluate_outcome",
     "extract_upstream_cost_wei",
     "format_agent_did",
     "parse_agent_did",
     "parse_price_tiers",
+    "parse_priority_lanes",
     "parse_tool_map",
     "verify_audit_ledger",
     "wrap_asgi_app",

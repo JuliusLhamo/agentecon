@@ -2,10 +2,10 @@
 
 Amortia separates pricing into two **orthogonal, composable axes**:
 
-1. **Pricing Engine (`AMORTIA_PRICING`)** — *how the base unit price evolves* (`fixed`, `tiered`, `eip1559`, `amm`, `latency_pid`).
-2. **Metering Schedule (`AMORTIA_METERING`)** — *what is measured per request* (`per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, or `legacy_output`).
+1. **Pricing Engine (`AMORTIA_PRICING`)** — *how the base unit price evolves* (`fixed`, `tiered`, `eip1559`, `amm`, `latency_pid`, `priority_lanes`).
+2. **Metering Schedule (`AMORTIA_METERING`)** — *what is measured per request* (`per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, `outcome`, or `legacy_output`).
 
-Any pricing engine composes cleanly with any metering schedule (e.g. `fixed` + `per_tool`, `tiered` + `per_call`, `latency_pid` + `token_asymmetric`, or `fixed` + `cost_plus`).
+Any pricing engine composes cleanly with any metering schedule (e.g. `fixed` + `per_tool`, `tiered` + `per_call`, `latency_pid` + `token_asymmetric`, `priority_lanes` + `outcome`, or `fixed` + `cost_plus`).
 
 ---
 
@@ -18,6 +18,7 @@ Any pricing engine composes cleanly with any metering schedule (e.g. `fixed` + `
 | **`eip1559`** | `EIP1559Controller` | Shared LLM/MCP endpoints with bursty traffic | Utilization-adaptive epoch fee adjustment with proven stability bound ($0 < \delta \le 0.25$) |
 | **`amm`** | `VirtualAMMPool` | Hard-bounded GPU slots & sandbox containers | Convex constant-product bonding curve ($V \cdot R = k$) preventing capacity saturation |
 | **`latency_pid`** | `LatencyPIDController` | Heavy-tailed LLM / reasoning / RAG queues with strict p95 SLAs | Tail-latency PID feedback loop ($\mathrm{p95}_t$ vs. $L^*$) with anti-windup & $\pm 25\%$ step clamp |
+| **`priority_lanes`** | `PriorityLaneController` | Latency-sensitive DeFi, trading & incident agents sharing queues with batch jobs | EIP-1559 base fee + explicit SLA lane tips (`economy`, `standard`, `urgent`) + priority queue jumping |
 
 ### 1. Fixed Rate (`pricing="fixed"`)
 Charges an exact constant base fee $p_t = p_0$ across every epoch while preserving full W3C DID identity, spend caps, kill-switches, and signed SHA-256 receipts.
@@ -73,6 +74,20 @@ amortia-proxy --target http://127.0.0.1:8000 \
   --pricing latency_pid --target-latency-ms 250 --metering token_asymmetric
 ```
 
+### 6. Priority SLA Lanes (`pricing="priority_lanes"`)
+Activates the `min_tip_wei` quote field into explicit priority lanes (`economy`, `standard`, `urgent`) backed by an EIP-1559 base fee plus additive priority tips. When `--max-concurrent` is configured, `AsyncPriorityGate` orders queued requests by $(\text{rank},\; -\text{tip},\; \text{seq})$ so `urgent` agents jump ahead of batch scrapers:
+
+$$
+p_{\ell} = p_{\text{base}} + \mathrm{tip}_{\ell} = p_{\text{base}} \cdot (1 + \tau_{\ell}), \qquad \tau_{\text{economy}} = 0,\quad \tau_{\text{standard}} = 0.25,\quad \tau_{\text{urgent}} = 1.0
+$$
+
+Clients request a lane via `X-Amortia-Priority: urgent` (or `client.call_tool(..., priority="urgent")`):
+
+```bash
+amortia-proxy --target http://127.0.0.1:8000 \
+  --pricing priority_lanes --priority-lanes "economy=0,standard=0.25,urgent=1.0" --max-concurrent 4
+```
+
 ---
 
 ## Axis 2: Metering Schedules (`amortia.core.metering`)
@@ -83,6 +98,7 @@ amortia-proxy --target http://127.0.0.1:8000 \
 | **`per_tool`** | `--metering per_tool` | Distinct fixed price (`--tool-prices`) or weight multiplier $w_{\text{tool}}$ (`--tool-multipliers`) per MCP tool / A2A skill |
 | **`token_asymmetric`** | `--metering token_asymmetric` | Weighted input / output / cached tokens auto-extracted from OpenAI, Anthropic, vLLM & MCP `usage` dicts (with deterministic fallback) |
 | **`cost_plus`** | `--metering cost_plus` | Upstream pass-through cost (`X-Upstream-Cost-Usd`, `X-Upstream-Cost-Wei`, JSON `cost_usd`, or built-in model rate table) $\times (1 + m)$ |
+| **`outcome`** | `--metering outcome` | Success-only / SLA-conditional billing: full price iff HTTP 2xx $\land$ no JSON-RPC error $\land$ latency $\le L_{\text{sla}}$ $\land$ required keys present; otherwise $C_{\text{fail}}$ (default $0$) with signed receipt |
 | **`legacy_output`** *(default)* | `--metering legacy_output` | 10-output-token blocks: $\max(1, \lfloor T_{\text{out}} / 10 \rfloor)$ |
 
 ### Asymmetric Token Weighting (`token_asymmetric`)
@@ -99,7 +115,17 @@ $$
 C_{\text{raw}} = \max\!\left(C_{\text{floor}},\; \operatorname{round}\!\left(C_{\text{upstream}} \cdot (1 + m) \cdot w_{\text{tool}}\right)\right), \qquad C_{\text{actual}} = \min\!\left(C_{\max},\; C_{\text{raw}}\right)
 $$
 
-### Composing Per-Tool, Asymmetric Tokens & Cost-Plus Margin
+### Success-Only / SLA-Conditional Billing (`outcome`)
+
+$$
+C_{\text{actual}} =
+\begin{cases}
+\min(C_{\max},\; p_{\text{eff}}) & \text{if } \mathrm{HTTP} \in [200, 299] \;\land\; \neg \mathrm{error} \;\land\; \ell \le L_{\text{sla}} \;\land\; \mathcal{K}_{\text{req}} \subseteq \mathrm{result}, \\
+\min(C_{\max},\; C_{\text{fail}}) & \text{otherwise (default } C_{\text{fail}} = 0\text{, signed receipt + }\texttt{X-Amortia-Outcome: SLA\_BREACH}\text{).}
+\end{cases}
+$$
+
+### Composing Per-Tool, Asymmetric Tokens, Cost-Plus & Outcome SLA
 
 ```python
 from amortia import wrap_asgi_app
@@ -133,6 +159,17 @@ wrapper_app = wrap_asgi_app(
     cost_plus_margin=0.20,       # +20% markup on X-Upstream-Cost-Usd or model usage
     usd_to_wei_rate=1_000_000.0, # 6-decimal Base USDC micro-units
     cost_plus_floor_wei=500,     # $0.0005 minimum gateway floor
+)
+
+# Example D: Priority SLA lanes + success-only outcome billing (pairs with StakeSlashingAdapter)
+sla_app = wrap_asgi_app(
+    my_defi_auditor_app,
+    pricing_mode="priority_lanes",
+    priority_lanes="economy=0,standard=0.25,urgent=1.0",
+    max_concurrent=4,
+    metering_mode="outcome",
+    outcome_deadline_ms=500.0,
+    outcome_required_keys=["protocol", "risk_score"],
 )
 ```
 

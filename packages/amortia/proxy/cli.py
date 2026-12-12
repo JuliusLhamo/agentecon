@@ -116,9 +116,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--pricing",
-        choices=["fixed", "tiered", "eip1559", "amm", "latency_pid"],
+        choices=["fixed", "tiered", "eip1559", "amm", "latency_pid", "priority_lanes"],
         default=get_env("AMORTIA_PRICING", "eip1559"),
-        help="Pricing engine: fixed | tiered | eip1559 | amm | latency_pid (env AMORTIA_PRICING; default: eip1559)",
+        help=(
+            "Pricing engine: fixed | tiered | eip1559 | amm | latency_pid | priority_lanes "
+            "(env AMORTIA_PRICING; default: eip1559)"
+        ),
+    )
+    parser.add_argument(
+        "--priority-lanes",
+        default=get_env("AMORTIA_PRIORITY_LANES"),
+        help="Priority lane tip multipliers, e.g. 'economy=0,standard=0.25,urgent=1.0' (env AMORTIA_PRIORITY_LANES)",
+    )
+    parser.add_argument(
+        "--default-priority-lane",
+        default=get_env("AMORTIA_DEFAULT_PRIORITY_LANE", "standard"),
+        help="Default lane when X-Amortia-Priority header is omitted (default: standard)",
+    )
+    parser.add_argument(
+        "--max-concurrent",
+        type=int,
+        default=_env_int("AMORTIA_MAX_CONCURRENT", None),
+        help="Optional upstream concurrency limit enabling priority-lane queue jumping (env AMORTIA_MAX_CONCURRENT)",
     )
     parser.add_argument(
         "--target-latency-ms",
@@ -160,12 +179,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--metering",
-        choices=["legacy_output", "per_call", "per_tool", "token_asymmetric", "cost_plus"],
+        choices=["legacy_output", "per_call", "per_tool", "token_asymmetric", "cost_plus", "outcome"],
         default=get_env("AMORTIA_METERING", "legacy_output"),
         help=(
-            "Metering schedule: legacy_output | per_call | per_tool | token_asymmetric | cost_plus "
+            "Metering schedule: legacy_output | per_call | per_tool | token_asymmetric | cost_plus | outcome "
             "(env AMORTIA_METERING; default: legacy_output)"
         ),
+    )
+    parser.add_argument(
+        "--outcome-deadline-ms",
+        type=float,
+        default=(
+            float(raw_dl)
+            if (raw_dl := get_env("AMORTIA_OUTCOME_DEADLINE_MS")) not in (None, "")
+            else None
+        ),
+        help="SLA deadline in ms for --metering outcome (breach bills failure floor; env AMORTIA_OUTCOME_DEADLINE_MS)",
+    )
+    parser.add_argument(
+        "--outcome-failure-floor-wei",
+        type=int,
+        default=_env_int("AMORTIA_OUTCOME_FAILURE_FLOOR_WEI", 0),
+        help="Fee charged on failed/breached call in outcome mode (default: 0; env AMORTIA_OUTCOME_FAILURE_FLOOR_WEI)",
+    )
+    parser.add_argument(
+        "--outcome-required-keys",
+        default=get_env("AMORTIA_OUTCOME_REQUIRED_KEYS"),
+        help="Comma-separated required JSON keys in result for outcome mode (env AMORTIA_OUTCOME_REQUIRED_KEYS)",
     )
     parser.add_argument(
         "--cost-plus-margin",
@@ -356,9 +396,9 @@ def build_init_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--pricing",
-        choices=["fixed", "tiered", "eip1559", "amm", "latency_pid"],
+        choices=["fixed", "tiered", "eip1559", "amm", "latency_pid", "priority_lanes"],
         default="eip1559",
-        help="Pricing engine: fixed | tiered | eip1559 | amm | latency_pid (default: eip1559)",
+        help="Pricing engine: fixed | tiered | eip1559 | amm | latency_pid | priority_lanes (default: eip1559)",
     )
     parser.add_argument(
         "--asset",
@@ -587,6 +627,16 @@ def build_app_from_args(argv: Sequence[str] | None = None) -> tuple[argparse.Nam
         cost_plus_margin=args.cost_plus_margin,
         usd_to_wei_rate=args.usd_to_wei_rate,
         cost_plus_floor_wei=args.cost_plus_floor_wei,
+        priority_lanes=args.priority_lanes,
+        default_priority_lane=args.default_priority_lane,
+        max_concurrent=args.max_concurrent,
+        outcome_deadline_ms=args.outcome_deadline_ms,
+        outcome_failure_floor_wei=args.outcome_failure_floor_wei,
+        outcome_required_keys=(
+            [k.strip() for k in str(args.outcome_required_keys).split(",") if k.strip()]
+            if args.outcome_required_keys
+            else None
+        ),
     )
     telemetry = ProxyTelemetry(
         TelemetryConfig(

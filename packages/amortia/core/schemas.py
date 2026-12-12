@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-PricingMode = Literal["fixed", "tiered", "eip1559", "amm", "latency_pid"]
-MeteringMode = Literal["legacy_output", "per_call", "per_tool", "token_asymmetric", "cost_plus"]
+PricingMode = Literal["fixed", "tiered", "eip1559", "amm", "latency_pid", "priority_lanes"]
+MeteringMode = Literal["legacy_output", "per_call", "per_tool", "token_asymmetric", "cost_plus", "outcome"]
 
 
 @dataclass(frozen=True)
