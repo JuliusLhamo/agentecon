@@ -15,7 +15,7 @@ For each `(client, provider, channelId)` tuple, the client signs monotonically i
 Because each new voucher supersedes all earlier nonces on that channel, `amortia-proxy` only needs to store and submit **one latest voucher per active client channel** when calling `POST /admin/settle`.
 
 - **Measured L2 compression:** **1,130x** gas compression (**78.8 L2 gas/call** batched across multi-channel Base Sepolia settlement).
-- **Pull-Over-Push Accounting:** `settleBatch()` and `settleBatchToken()` never push ETH or ERC-20 transfers inside the loop. They credit `providerBalance[provider]` / `tokenProviderBalance[token][provider]` in storage, eliminating DoS/griefing vectors. Providers withdraw accrued revenue in **O(1)** gas via `claimAllRevenue()` (37,478 gas) or `claimAllTokenRevenue(token)`.
+- **Pull-Over-Push Accounting:** `settleBatch()` and `settleBatchToken()` never push ETH or ERC-20 transfers inside the loop. They credit `providerBalance[provider]` / `tokenProviderBalance[token][provider]` in storage, eliminating DoS/griefing vectors. Providers withdraw accrued revenue in $\mathcal{O}(1)$ gas via `claimAllRevenue()` (37,478 gas) or `claimAllTokenRevenue(token)`.
 
 ---
 
@@ -48,17 +48,26 @@ Instead of flushing on a blind fixed timer (which may settle right into an L2 ba
 
 On each polling tick (`--interval-s`, default `120s`), `GuardedL2StoppingPolicy` evaluates four ordered gates:
 
-1. **Balance check:** If `unsettled_wei < min_unsettled_wei`, observe gas and remain idle.
-2. **Deadline & warmup:** Flush immediately if `deferral_age >= max_defer_epochs` or history `< min_history`.
-3. **Calm-regime CV gate & breakout guard:** Flush immediately if trailing volatility `CV < 0.12` (flat fee regime), or if `gas > 1.25 * Q95` or upward Page-CUSUM `>= 4.0` (breakout regime shift).
-4. **Markov Bellman reservation threshold:** Compute `G*(t)` via backward induction over empirical L2 gas quantiles; settle if `gas <= G*(t)`, otherwise defer one epoch.
+1. **Balance check:** If $B_{\text{unsettled}} < B_{\min}$, observe gas $g_t$ and remain idle.
+2. **Deadline & warmup:** Flush immediately if deferral age $a_t \ge H_{\max}$ or observed history $t < t_{\text{warmup}}$.
+3. **Calm-regime CV gate & breakout guard:** Flush immediately if trailing volatility $\mathrm{CV}_t < 0.12$ (flat fee regime), or if the OOD quantile ceiling or upward Page-CUSUM fires:
+
+$$
+\mathrm{CV}_t = \frac{\sigma_t}{\mu_t} < 0.12 \quad \lor \quad g_t > 1.25\,Q_{0.95}(g_{t-W:t-1}) \quad \lor \quad S_t = \max\!\left(0,\; S_{t-1} + z_t - k\right) \ge h
+$$
+
+4. **Markov Bellman reservation threshold:** Estimate a Laplace-smoothed empirical transition matrix $\hat{P}$ over gas quantiles and solve the finite-horizon Bellman recursion for remaining horizon $\tau = H_{\max} - a_t$:
+
+$$
+V_\tau(s) = \min\!\left(c(s),\; \lambda \bar{g} + \sum_{s'} \hat{P}(s' \mid s)\, V_{\tau - 1}(s')\right), \qquad \text{settle iff } g_t \le G^*(t)
+$$
 
 ### Policy Safeguards
 
-1. **Flat-Fee Volatility Gate (`CV < 0.12`):** During calm Base L2 periods where fees are flat, settles immediately with zero unnecessary deferral delay.
-2. **OOD Upper-Quantile & Page-CUSUM Guard:** Detects sustained upward L2 gas regime shifts (`val > 1.25 * Q95` or upward Page-CUSUM `>= 4.0`) and flushes early to prevent breakout tail regret.
-3. **Expanding-Window Markov Bellman DP:** Estimates a Laplace-smoothed empirical transition matrix over observed L2 gas quantiles and computes the finite-horizon reservation price `G*(t)` via backward induction.
-4. **Hard Deadline (`--max-defer-epochs`):** Guarantees settlement always flushes within a bounded window (default: 12 epochs).
+1. **Flat-Fee Volatility Gate ($\mathrm{CV}_t < 0.12$):** During calm Base L2 periods where fees are flat, settles immediately with zero unnecessary deferral delay.
+2. **OOD Upper-Quantile & Page-CUSUM Guard:** Detects sustained upward L2 gas regime shifts ($g_t > 1.25\,Q_{0.95}$ or $S_t \ge 4.0$) and flushes early to prevent breakout tail regret.
+3. **Expanding-Window Markov Bellman DP:** Computes the finite-horizon reservation price $G^*(t)$ strictly causally over observed L2 gas quantiles.
+4. **Hard Deadline (`--max-defer-epochs`):** Guarantees settlement always flushes within a bounded window (default: $H_{\max} = 12$ epochs).
 
 ### Running `amortia-settler`
 

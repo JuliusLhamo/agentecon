@@ -39,3 +39,16 @@
   height: auto;
   margin: 1.5rem auto;
 }
+
+.md-typeset .arithmatex {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.md-typeset .katex-display {
+  margin: 1.1rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--md-code-bg-color);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}

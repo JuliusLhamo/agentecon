@@ -13,14 +13,14 @@ Any pricing engine composes cleanly with any metering schedule (e.g. `fixed` + `
 
 | Mode | Engine Class | Best For | Behavior |
 | :--- | :--- | :--- | :--- |
-| **`fixed`** | `FixedPricingEngine` | Predictable B2B APIs & internal FinOps budgets | Constant unit price (`base_fee`), zero congestion drift |
-| **`tiered`** | `TieredPricingEngine` | Freemium MCP tools, volume discounts, or progressive surge brackets | Graduated call-count brackets (`per_client` or `global`), supports `0`-cost free tiers |
-| **`eip1559`** | `EIP1559Controller` | Shared LLM/MCP endpoints with bursty traffic | Utilization-adaptive epoch fee adjustment with proven stability bound (`step_delta <= 0.25`) |
-| **`amm`** | `VirtualAMMPool` | Hard-bounded GPU slots & sandbox containers | Convex constant-product bonding curve (`V * R = k`) preventing capacity saturation |
-| **`latency_pid`** | `LatencyPIDController` | Heavy-tailed LLM / reasoning / RAG queues with strict p95 SLAs | Tail-latency PID feedback loop (`p95` vs `target_latency_ms`) with anti-windup & `±25%` step clamp |
+| **`fixed`** | `FixedPricingEngine` | Predictable B2B APIs & internal FinOps budgets | Constant unit price ($p_t = p_0$), zero congestion drift |
+| **`tiered`** | `TieredPricingEngine` | Freemium MCP tools, volume discounts, or progressive surge brackets | Graduated call-count brackets (`per_client` or `global`), supports $0$-cost free tiers |
+| **`eip1559`** | `EIP1559Controller` | Shared LLM/MCP endpoints with bursty traffic | Utilization-adaptive epoch fee adjustment with proven stability bound ($0 < \delta \le 0.25$) |
+| **`amm`** | `VirtualAMMPool` | Hard-bounded GPU slots & sandbox containers | Convex constant-product bonding curve ($V \cdot R = k$) preventing capacity saturation |
+| **`latency_pid`** | `LatencyPIDController` | Heavy-tailed LLM / reasoning / RAG queues with strict p95 SLAs | Tail-latency PID feedback loop ($\mathrm{p95}_t$ vs. $L^*$) with anti-windup & $\pm 25\%$ step clamp |
 
 ### 1. Fixed Rate (`pricing="fixed"`)
-Charges an exact constant `base_fee` across every epoch while preserving full W3C DID identity, spend caps, kill-switches, and signed SHA-256 receipts.
+Charges an exact constant base fee $p_t = p_0$ across every epoch while preserving full W3C DID identity, spend caps, kill-switches, and signed SHA-256 receipts.
 
 ```bash
 amortia-proxy --target http://127.0.0.1:8000 \
@@ -36,34 +36,37 @@ amortia-proxy --target http://127.0.0.1:8000 \
   --pricing tiered --tiers "100:0,1000:500,*:200" --tier-scope per_client
 ```
 
-Free-tier (`0`-cost) calls still emit provider-signed SHA-256 `output_hash` receipts; as soon as a client crosses a bracket, `amortia-proxy` returns an updated HTTP `402` quote and `EconomicMCPClient` renegotiates automatically.
+Free-tier ($0$-cost) calls still emit provider-signed SHA-256 `output_hash` receipts; as soon as a client crosses a bracket boundary, `amortia-proxy` returns an updated HTTP `402` quote and `EconomicMCPClient` renegotiates automatically.
 
 ### 3. EIP-1559 Utilization Controller (`pricing="eip1559"`)
-Updates the per-unit base fee `p_t` at the end of each call epoch window (`epoch_calls_window`) based on observed utilization `u_t` relative to target utilization `u*`:
+Updates the per-unit base fee $p_t$ at the end of each call epoch window (`epoch_calls_window`) based on observed utilization $u_t$ relative to target utilization $u^*$:
 
-```text
-p_{t+1} = max(min_fee,  p_t * (1 + delta * (u_t - u*) / u*))
-```
+$$
+p_{t+1} = \max\!\left(p_{\min},\; p_t \left(1 + \delta \cdot \frac{u_t - u^*}{u^*}\right)\right)
+$$
 
-By default, `EIP1559Controller` enforces `0 < step_delta <= 0.25` (default `0.125`, matching Ethereum's EIP-1559 elasticity) to guarantee damped convergence without oscillatory chaos.
+By default, `EIP1559Controller` enforces $0 < \delta \le 0.25$ (default $\delta = 0.125$, matching Ethereum's EIP-1559 elasticity and guaranteeing $\delta\eta < 2$ damped stability without oscillatory chaos).
 
 ### 4. Virtual-AMM Bonding Curve (`pricing="amm"`)
-Protects **hard-bounded resources** with a constant-product invariant `V * R = k` where `R` is remaining capacity slots and `V` is the virtual reserve:
+Protects **hard-bounded resources** with a constant-product invariant $V \cdot R = k$, where $R$ is remaining capacity slots in the window and $V$ is the virtual reserve. Purchasing $u$ units ($0 < u < R$) costs:
 
-```text
-cost(u) = (V * u) / (R - u)
-```
+$$
+\operatorname{cost}(u) = \frac{V \cdot u}{R - u}
+$$
 
-As remaining capacity `R -> u`, marginal price climbs convexly, acting as a continuous economic admission barrier. Completed slots replenish along the curve via `replenish(units)`.
+As remaining capacity $R \to u$, marginal spot price $V / R$ climbs convexly toward infinity, acting as a continuous economic admission barrier. Completed slots replenish along the invariant via `replenish(units)`.
 
 ### 5. Tail-Latency PID SLA Controller (`pricing="latency_pid"`)
-Call-count `eip1559` treats a 20 ms cache lookup and a 10-second reasoning prompt identically. `LatencyPIDController` instead tracks a sliding window of upstream latencies, computes the live **p95 tail latency**, and regulates unit price to hold `p95 <= target_latency_ms`:
+Call-count `eip1559` treats a 20 ms cache lookup and a 10-second reasoning prompt identically. `LatencyPIDController` instead maintains a sliding window of observed upstream latencies, computes the live **p95 tail latency** $\mathrm{p95}_t$, and regulates unit price to hold $\mathrm{p95}_t \le L^*$:
 
-```text
-e_t   = (p95_t - L*) / L*
-u_t   = clip(Kp * e_t + Ki * I_t + Kd * (e_t - e_{t-1}), -0.25, +0.25)
-p_{t+1} = clip(p_t * (1 + u_t), min_fee, max_fee)
-```
+$$
+\begin{aligned}
+e_t &= \frac{\mathrm{p95}_t - L^*}{L^*} \\
+I_t &= \operatorname{clip}\!\left(I_{t-1} + e_t,\; -I_{\max},\; +I_{\max}\right) \\
+u_t &= \operatorname{clip}\!\left(K_p e_t + K_i I_t + K_d (e_t - e_{t-1}),\; -0.25,\; +0.25\right) \\
+p_{t+1} &= \operatorname{clip}\!\left(p_t (1 + u_t),\; p_{\min},\; p_{\max}\right)
+\end{aligned}
+$$
 
 ```bash
 amortia-proxy --target http://127.0.0.1:8000 \
@@ -76,11 +79,25 @@ amortia-proxy --target http://127.0.0.1:8000 \
 
 | Mode | CLI / Env Var | How Cost Is Calculated |
 | :--- | :--- | :--- |
-| **`per_call`** | `--metering per_call` | Exact `1.0` unit per call regardless of response size |
-| **`per_tool`** | `--metering per_tool` | Distinct fixed price (`--tool-prices`) or weight multiplier (`--tool-multipliers`) per MCP tool / A2A skill |
-| **`token_asymmetric`** | `--metering token_asymmetric` | Weighted `(uncached_in * 1.0 + cached_in * 0.25 + out * 4.0) / tokens_per_unit` from OpenAI / Anthropic / vLLM / MCP `usage` dicts (with deterministic fallback estimation) |
-| **`cost_plus`** | `--metering cost_plus` | Upstream pass-through cost (`X-Upstream-Cost-Usd`, `X-Upstream-Cost-Wei`, JSON `cost_usd`, or built-in model token rate lookup) × `(1 + margin)` |
-| **`legacy_output`** *(default)* | `--metering legacy_output` | 10-output-token blocks (`max(1, output_tokens // 10)`) |
+| **`per_call`** | `--metering per_call` | Exact $1.0$ unit per call regardless of response size |
+| **`per_tool`** | `--metering per_tool` | Distinct fixed price (`--tool-prices`) or weight multiplier $w_{\text{tool}}$ (`--tool-multipliers`) per MCP tool / A2A skill |
+| **`token_asymmetric`** | `--metering token_asymmetric` | Weighted input / output / cached tokens auto-extracted from OpenAI, Anthropic, vLLM & MCP `usage` dicts (with deterministic fallback) |
+| **`cost_plus`** | `--metering cost_plus` | Upstream pass-through cost (`X-Upstream-Cost-Usd`, `X-Upstream-Cost-Wei`, JSON `cost_usd`, or built-in model rate table) $\times (1 + m)$ |
+| **`legacy_output`** *(default)* | `--metering legacy_output` | 10-output-token blocks: $\max(1, \lfloor T_{\text{out}} / 10 \rfloor)$ |
+
+### Asymmetric Token Weighting (`token_asymmetric`)
+
+$$
+u_{\text{billable}} = \frac{w_{\text{in}} \cdot (T_{\text{in}} - T_{\text{cached}}) + w_{\text{cached}} \cdot T_{\text{cached}} + w_{\text{out}} \cdot T_{\text{out}}}{T_{\text{unit}}}
+$$
+
+with defaults $w_{\text{in}} = 1.0$, $w_{\text{out}} = 4.0$, $w_{\text{cached}} = 0.25$, and $T_{\text{unit}} = 1000$.
+
+### Upstream Cost Pass-Through + Margin (`cost_plus`)
+
+$$
+C_{\text{raw}} = \max\!\left(C_{\text{floor}},\; \operatorname{round}\!\left(C_{\text{upstream}} \cdot (1 + m) \cdot w_{\text{tool}}\right)\right), \qquad C_{\text{actual}} = \min\!\left(C_{\max},\; C_{\text{raw}}\right)
+$$
 
 ### Composing Per-Tool, Asymmetric Tokens & Cost-Plus Margin
 
@@ -125,7 +142,13 @@ wrapper_app = wrap_asgi_app(
 
 `EconomicMCPClient` and `MultiProviderA2ARouter` enforce deterministic spend ceilings **locally before signing any `X-PAYMENT` voucher**:
 
-- **Hard Session Budget (`budget_wei`):** Tracks `total_spent_wei` across all calls and raises `BudgetExceededError` before forwarding if `total_spent_wei + max_call_cost > budget_wei`.
+- **Hard Session Budget (`budget_wei`):** Tracks cumulative spent units across all calls and raises `BudgetExceededError` before forwarding if $C_{\text{spent}} + C_{\max} > B_{\text{session}}$.
 - **Per-Call Unit Cap (`max_units_per_call`):** Bounds maximum pre-authorized spend per single invocation so a price spike cannot drain a session in one call.
-- **Retry-Storm Cutoff:** Dynamic price escalation plus local circuit breaking cuts runaway retry spend by **23.9x–31.2x**.
-- **Urgency-Aware A2A Routing:** `MultiProviderA2ARouter` scores verified `x-econ` candidates via `score_i = quoted_cost_i + alpha_urgency * latency_i + gamma_risk * risk_i`, sending urgent tasks to low-latency tiers and background jobs to economy tiers with automatic `402` failover.
+- **Retry-Storm Cutoff:** Dynamic price escalation plus local circuit breaking cuts runaway retry spend by **23.9×–31.2×**.
+- **Urgency-Aware A2A Routing:** `MultiProviderA2ARouter` scores verified `x-econ` candidates by minimizing total utility cost:
+
+$$
+J_i(j) = c_j + \alpha_i \cdot \hat{\ell}_j + \gamma_i \cdot r_j
+$$
+
+sending urgent tasks (high $\alpha_i$) to low-latency tiers and background jobs to economy tiers with automatic HTTP `402` failover.

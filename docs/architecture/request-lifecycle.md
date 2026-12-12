@@ -24,12 +24,12 @@ This page traces the exact wire protocol between an `amortia.router` client, an 
   - `unit_price_wei`, `pricing_mode`, `epoch`, `agent_did`, `sla_contract`
 
 ### 3. Local Budget Cap & Urgency Routing
-- Before signing any voucher, `EconomicMCPClient` checks whether `total_spent_wei + max_call_cost <= budget_wei`. If not, it raises `BudgetExceededError` locally—**zero upstream traffic is sent**.
-- In multi-provider A2A fleets, `MultiProviderA2ARouter` scores each candidate provider by:
+- Before signing any voucher, `EconomicMCPClient` checks whether $C_{\text{spent}} + C_{\max} \le B_{\text{session}}$. If not, it raises `BudgetExceededError` locally—**zero upstream traffic is sent**.
+- In multi-provider A2A fleets, `MultiProviderA2ARouter` scores each candidate provider $j$ by:
 
-```text
-score(provider) = quoted_cost + alpha_urgency_wei_per_s * estimated_latency_s + gamma_risk_wei * risk_factor
-```
+$$
+J_i(j) = c_j + \alpha_{\text{urgency}} \cdot \hat{\ell}_j + \gamma_{\text{risk}} \cdot r_j
+$$
 
 - Providers below `min_stake_wei` or failing DID verification are filtered out prior to routing.
 
@@ -45,13 +45,13 @@ score(provider) = quoted_cost + alpha_urgency_wei_per_s * estimated_latency_s + 
 - For standard JSON responses, `amortia-proxy` computes metered units from output payload/token count.
 - For **Server-Sent Events (`text/event-stream`)**, `amortia-proxy` streams chunks to the client in real time while counting SSE tokens/events and finalizing metered usage upon stream close.
 - The updated channel state and latest signed voucher are persisted atomically to the configured `VoucherStore` (`sqlite://`, `postgresql://`, or `memory://`).
-- The EIP-1559 or Virtual-AMM pricing engine updates for the next call/epoch.
+- The pricing engine (`fixed`, `tiered`, `eip1559`, `amm`, or `latency_pid`) updates for the next call/epoch.
 
 ### 7. Signed Receipt (`X-PAYMENT-RESPONSE`) & Audit Append
-- `amortia-proxy` computes `output_hash = sha256(canonical_response_bytes)` and signs an EIP-191 metered receipt attached in the `X-PAYMENT-RESPONSE` header (plus `X-SLA-COMMITMENT` when `sla_contract` is configured).
+- `amortia-proxy` computes $\mathrm{output\_hash} = \operatorname{SHA256}(\text{canonical\_response\_bytes})$ and signs an EIP-191 metered receipt attached in the `X-PAYMENT-RESPONSE` header (plus `X-SLA-COMMITMENT` when `sla_contract` is configured).
 - `amortia.router` verifies the provider's signature and recomputes `SHA-256` over the received body. Any tamper or mismatch raises `ReceiptVerificationError`.
 - The verified record is appended to the hash-chained JSONL audit ledger (`prev_record_hash` → `record_hash`).
 
 ### 8. Asynchronous L2 Batch Settlement
 - On a schedule (Kubernetes `CronJob`, `amortia-settler` Guarded-DP daemon, or manual `POST /admin/settle`), `amortia-proxy` collects the **latest cumulative voucher per active channel** and submits a single `settleBatch()` (ETH) or `settleBatchToken()` (USDC) transaction to `EscrowBatchSettlement` on Base L2.
-- The contract verifies all EIP-712 signatures, debits each client's escrow by the exact incremental delta (`cumulativeAuthorized - settledAmount`), and credits `providerBalance` via **Pull-Over-Push** (zero external ETH/token transfers inside the batch loop).
+- The contract verifies all EIP-712 signatures, debits each client's escrow by the exact incremental delta $\Delta = \text{cumulativeAuthorized} - \text{settledAmount}$, and credits `providerBalance` via **Pull-Over-Push** (zero external ETH/token transfers inside the batch loop).

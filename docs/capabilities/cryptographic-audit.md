@@ -9,7 +9,7 @@ Every paid MCP or A2A call routed through Amortia produces a verifiable cryptogr
 Every entry in `AuditLedger` binds the full execution context into a deterministic SHA-256 chain:
 
 1. **Client Authorization (`X-PAYMENT`):** EIP-712 typed signature over the cumulative channel voucher (`client`, `provider`, `channelId`, `cumulativeAuthorized`, `maxCallCost`, `nonce`, `expiry`, and optional `token`).
-2. **Provider Receipt (`X-PAYMENT-RESPONSE`):** Provider EIP-191 signature over the metered execution result, including `actual_cost`, `metered_units`, `output_tokens`, `channel_id`, `nonce`, and `output_hash = SHA-256(canonical_response_json)`.
+2. **Provider Receipt (`X-PAYMENT-RESPONSE`):** Provider EIP-191 signature over the metered execution result, including `actual_cost`, `metered_units`, `output_tokens`, `channel_id`, `nonce`, and $\mathrm{output\_hash} = \operatorname{SHA256}(\text{canonical\_response\_json})$.
 3. **Optional SLA Commitment (`X-SLA-COMMITMENT`):** Signed when `AMORTIA_SLA_CONTRACT` is configured, allowing deterministic schema/output-mismatch slashing via `StakeSlashingAdapter.sol`.
 4. **Tamper-Evident Audit Ledger (`AuditLedger`):** Each call is appended as one JSONL line containing `index`, `recorded_at`, `protocol`, `endpoint`, `agent_did`, `task_hash`, `output_hash`, `voucher`, `receipt`, `prev_record_hash`, and `record_hash` (chained from `GENESIS_RECORD_HASH = 0x00...00`).
 
@@ -19,7 +19,7 @@ Every entry in `AuditLedger` binds the full execution context into a determinist
 
 ### Offline Cryptographic Verification
 
-Recomputes every `record_hash` in the chain, checks strict `prev_record_hash` linkage, recovers every client EIP-712 voucher signer, verifies every provider EIP-191 receipt signature, and confirms `receipt.output_hash == record.output_hash` and `actual_cost <= max_call_cost`:
+Recomputes every `record_hash` in the chain, checks strict `prev_record_hash` linkage, recovers every client EIP-712 voucher signer, verifies every provider EIP-191 receipt signature, and confirms $\mathrm{receipt.output\_hash} = \mathrm{record.output\_hash}$ and $C_{\text{actual}} \le C_{\max}$:
 
 ```bash
 amortia-audit verify /tmp/amortia_audit.jsonl
