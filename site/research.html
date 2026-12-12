@@ -187,6 +187,22 @@
       font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
       border: 1px dashed var(--border-hi); padding: 6px 11px; border-radius: 8px;
     }
+    .link-live {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600;
+      padding: 7px 13px; border-radius: 8px; transition: all .16s ease;
+    }
+    .link-live-primary {
+      background: linear-gradient(135deg, var(--blue), #0284C7);
+      color: #fff; border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 4px 14px rgba(0, 82, 255, 0.25);
+    }
+    .link-live-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0, 82, 255, 0.38); }
+    .link-live-pdf {
+      background: rgba(16, 185, 129, 0.12); color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.38);
+    }
+    .link-live-pdf:hover { background: rgba(16, 185, 129, 0.22); border-color: #34D399; color: #ECFDF5; }
 
     .repo-banner {
       background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(16, 29, 61, 0.92));
@@ -278,23 +294,23 @@
       </div>
 
       <div class="grid-2">
-        <article class="paper-card">
+        <article class="paper-card" style="border-color: rgba(56, 189, 248, 0.4);">
           <div class="paper-top">
             <span class="badge badge-verified">VERIFIED ON BASE SEPOLIA</span>
-            <span class="badge badge-soon">HTML &amp; PDF &middot; COMING SOON</span>
+            <span class="badge badge-format">TN-01 &middot; PUBLISHED (HTML &amp; PDF)</span>
           </div>
-          <h3>1,130&times; Layer-2 Gas Amortization &amp; O(1) Pull-Over-Push Solvency</h3>
+          <h3><a href="research/l2-gas-amortization.html" style="color:inherit;">1,130&times; Layer-2 Gas Amortization &amp; O(1) Pull-Over-Push Solvency</a></h3>
           <p>
             Compares naive per-call on-chain <code>x402</code> settlement (~89k gas/call) against Amortia's cumulative EIP-712 payment channels and <code>EscrowBatchSettlement.sol</code> across native ETH and Circle USDC on Base Sepolia.
           </p>
           <div class="stat-row">
-            <span class="stat-pill"><strong>78.8</strong> gas/call (7,500 calls/tx)</span>
+            <span class="stat-pill"><strong>78.85</strong> gas/call (7,500 calls/tx)</span>
             <span class="stat-pill"><strong>37,478</strong> gas O(1) claim</span>
-            <span class="stat-pill"><strong>15/15</strong> Foundry fuzz</span>
+            <span class="stat-pill"><strong>$2.93</strong> / 1M calls</span>
           </div>
           <div class="paper-actions">
-            <span class="link-disabled">HTML Article &mdash; Coming Soon</span>
-            <span class="link-disabled">PDF Paper &mdash; Coming Soon</span>
+            <a class="link-live link-live-primary" href="research/l2-gas-amortization.html">Read HTML Article &rarr;</a>
+            <a class="link-live link-live-pdf" href="research/papers/amortia-l2-gas-amortization.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
           </div>
         </article>
 

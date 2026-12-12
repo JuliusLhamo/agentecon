@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1,130x Layer-2 Gas Amortization &amp; O(1) Pull-Over-Push Solvency — Amortia Research</title>
+  <meta name="description" content="Live Base Sepolia empirical evaluation of Amortia's cumulative EIP-712 payment channels and EscrowBatchSettlement.sol: 78.85 gas/call (1,130.4x vs x402), $2.93 per million calls including L1 DA, and exact O(1) 37,478-gas revenue claims." />
+  <link rel="canonical" href="https://amortia.cloud/research/l2-gas-amortization.html" />
+  <link rel="icon" type="image/png" href="../brand/png/favicon-32.png" />
+  <link rel="apple-touch-icon" href="../brand/png/apple-touch-icon-180.png" />
+  <meta property="og:site_name" content="Amortia" />
+  <meta property="og:title" content="1,130x Layer-2 Gas Amortization &amp; O(1) Pull-Over-Push Solvency" />
+  <meta property="og:description" content="Live Base Sepolia benchmarks showing 1,130.4x L2 gas amortization (78.85 gas/call), ~50% L1 DA cost decomposition, and O(1) Pull-Over-Push solvency for MCP and A2A AI agents." />
+  <meta property="og:image" content="https://amortia.cloud/research/assets/l2-gas-scaling-dark.png" />
+  <meta property="og:url" content="https://amortia.cloud/research/l2-gas-amortization.html" />
+  <meta property="og:type" content="article" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://amortia.cloud/research/assets/l2-gas-scaling-dark.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "1,130x Layer-2 Gas Amortization and O(1) Pull-Over-Push Solvency for Autonomous AI Agents",
+    "description": "Live Base Sepolia empirical evaluation of cumulative EIP-712 payment channels and Pull-Over-Push settlement across ETH and Circle USDC.",
+    "author": {
+      "@type": "Person",
+      "name": "Julius Lhamo Landes",
+      "email": "julius.landes@amortia.cloud"
+    },
+    "publisher": { "@id": "https://amortia.cloud/#organization" },
+    "isPartOf": { "@id": "https://amortia.cloud/#website" },
+    "datePublished": "2026-12-12",
+    "url": "https://amortia.cloud/research/l2-gas-amortization.html",
+    "image": "https://amortia.cloud/research/assets/l2-gas-scaling-dark.png"
+  }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\[', right: '\\]', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    :root {
+      --bg: #070B16;
+      --surface: #0F172A;
+      --surface-2: #0B1120;
+      --border: #1E293B;
+      --border-hi: #334155;
+      --text: #F8FAFC;
+      --text-2: #CBD5E1;
+      --muted: #94A3B8;
+      --blue: #0052FF;
+      --sky: #38BDF8;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --purple: #A78BFA;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    p code, li code, td code, figcaption code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84em;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #E2E8F0;
+    }
+
+    .bg-grid {
+      position: fixed; inset: 0; pointer-events: none; z-index: -2;
+      background-image:
+        linear-gradient(to right, rgba(51, 65, 85, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.12) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: radial-gradient(ellipse 80% 45% at 50% 0%, #000 35%, transparent 100%);
+    }
+    .bg-aura {
+      position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+      width: 960px; height: 480px; pointer-events: none; z-index: -1;
+      background: radial-gradient(ellipse at center, rgba(0, 82, 255, 0.19) 0%, rgba(16, 185, 129, 0.07) 48%, transparent 76%);
+      filter: blur(42px);
+    }
+
+    /* Sticky Navbar (matches site/research.html) */
+    .nav-wrap {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(7, 11, 22, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+    }
+    .nav {
+      max-width: 1160px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.02em;
+    }
+    .brand img { width: 32px; height: 32px; display: block; }
+    .brand-word .accent { color: var(--sky); }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 500; color: var(--muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); }
+    .nav-cta { display: flex; align-items: center; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-weight: 600; font-size: 14px; border-radius: 10px; padding: 10px 18px;
+      transition: all .16s ease; cursor: pointer; border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), #0284C7);
+      color: #fff; box-shadow: 0 6px 24px rgba(0, 82, 255, 0.30);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 28px rgba(0, 82, 255, 0.42); }
+    .btn-ghost { color: var(--text-2); padding: 9px 14px; border-color: var(--border); background: rgba(15,23,42,0.55); }
+    .btn-ghost:hover { border-color: var(--sky); color: var(--text); }
+    .btn-emerald {
+      background: rgba(16, 185, 129, 0.14); color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.4); padding: 10px 16px;
+    }
+    .btn-emerald:hover { background: rgba(16, 185, 129, 0.22); border-color: #34D399; color: #ECFDF5; }
+
+    /* Article Layout */
+    .article-shell {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 44px 24px 72px;
+    }
+    .breadcrumb {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--sky);
+      margin-bottom: 24px;
+    }
+    .breadcrumb:hover { text-decoration: underline; }
+
+    .article-head {
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+    .eyebrow-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px;
+    }
+    .badge {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px; letter-spacing: 0.04em;
+    }
+    .badge-note { background: rgba(56, 189, 248, 0.12); color: #7DD3FC; border: 1px solid rgba(56, 189, 248, 0.32); }
+    .badge-verified { background: rgba(16, 185, 129, 0.14); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.35); }
+
+    .article-head h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(30px, 4.4vw, 44px);
+      font-weight: 700; line-height: 1.13; letter-spacing: -0.028em;
+      margin-bottom: 16px;
+    }
+    .subtitle {
+      font-size: 17px; color: var(--text-2); line-height: 1.65; margin-bottom: 22px;
+    }
+    .meta-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+      font-size: 13.5px; color: var(--muted); margin-bottom: 24px;
+    }
+    .meta-bar strong { color: var(--text); font-weight: 600; }
+    .meta-bar a { color: var(--sky); }
+    .meta-bar a:hover { text-decoration: underline; }
+    .action-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;
+      margin: 0 0 38px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .kpi-val {
+      font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700;
+      letter-spacing: -0.02em; color: var(--text); line-height: 1.15;
+    }
+    .kpi-val.sky { color: var(--sky); }
+    .kpi-val.emerald { color: #34D399; }
+    .kpi-label {
+      font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.4;
+    }
+
+    /* TOC */
+    .toc-box {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 22px; margin-bottom: 40px;
+    }
+    .toc-title {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin-bottom: 10px;
+    }
+    .toc-list {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px 20px; list-style: none; font-size: 13.5px;
+    }
+    .toc-list a { color: var(--text-2); }
+    .toc-list a:hover { color: var(--sky); }
+    .toc-num { font-family: 'JetBrains Mono', monospace; color: var(--sky); margin-right: 6px; font-size: 12px; }
+
+    /* Prose Typography */
+    .prose h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(22px, 2.8vw, 28px);
+      letter-spacing: -0.02em; line-height: 1.24;
+      margin: 46px 0 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(30, 41, 59, 0.65);
+    }
+    .prose h2:first-of-type { margin-top: 0; border-top: none; padding-top: 0; }
+    .prose h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18.5px; letter-spacing: -0.012em; color: var(--text);
+      margin: 28px 0 10px;
+    }
+    .prose p { margin-bottom: 16px; color: var(--text-2); font-size: 15.8px; }
+    .prose strong { color: var(--text); font-weight: 600; }
+    .prose ul, .prose ol { margin: 0 0 18px 22px; color: var(--text-2); font-size: 15.5px; }
+    .prose li { margin-bottom: 8px; }
+    .prose a { color: var(--sky); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(56, 189, 248, 0.35); }
+    .prose a:hover { text-decoration-color: var(--sky); }
+
+    /* Callouts & Theorem Boxes */
+    .callout {
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 3px solid var(--sky);
+      border-radius: 12px; padding: 20px 22px; margin: 24px 0;
+    }
+    .callout.emerald { border-left-color: var(--emerald); background: rgba(16, 185, 129, 0.06); }
+    .callout.amber { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.06); }
+    .callout-title {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; color: var(--sky);
+    }
+    .callout.emerald .callout-title { color: #34D399; }
+    .callout.amber .callout-title { color: #FCD34D; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+    /* Display Math Box */
+    .math-block {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin: 20px 0; overflow-x: auto; text-align: center;
+    }
+    .katex-display { margin: 0.35em 0 !important; }
+    .katex { font-size: 1.04em; color: var(--text); }
+
+    /* Code Block */
+    .code-wrap {
+      background: var(--surface-2); border: 1px solid var(--border-hi); border-radius: 14px;
+      overflow: hidden; margin: 24px 0;
+    }
+    .code-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 16px; background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    }
+    .code-bar a { color: var(--sky); text-decoration: none; }
+    .code-bar a:hover { text-decoration: underline; }
+    pre.code-body {
+      padding: 18px 20px; overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace; font-size: 12.8px; line-height: 1.65;
+      color: #E2E8F0; margin: 0;
+    }
+    .kw { color: #60A5FA; font-weight: 500; }
+    .ty { color: #38BDF8; }
+    .fn { color: #A78BFA; }
+    .str { color: #34D399; }
+    .cm { color: #64748B; font-style: italic; }
+
+    /* Figure */
+    figure.art-fig {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin: 28px 0;
+    }
+    figure.art-fig img {
+      width: 100%; height: auto; display: block; border-radius: 10px;
+    }
+    figure.art-fig figcaption {
+      margin-top: 14px; font-size: 13.5px; color: var(--muted); line-height: 1.6;
+      padding: 0 4px;
+    }
+    figure.art-fig figcaption strong { color: var(--text); }
+
+    /* Data Table */
+    .table-wrap {
+      overflow-x: auto; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--surface); margin: 24px 0;
+    }
+    table.data-table {
+      width: 100%; border-collapse: collapse; font-size: 13.5px; text-align: right;
+    }
+    table.data-table th {
+      font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+      background: var(--surface-2); padding: 13px 14px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.data-table td {
+      padding: 11px 14px; border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+      font-family: 'JetBrains Mono', monospace; color: var(--text-2); white-space: nowrap;
+    }
+    table.data-table th:first-child, table.data-table td:first-child,
+    table.data-table th:last-child, table.data-table td:last-child { text-align: left; }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tr.row-baseline td { color: var(--muted); background: rgba(15, 23, 42, 0.45); }
+    table.data-table tr.row-best td {
+      background: rgba(16, 185, 129, 0.09); color: var(--text); font-weight: 600;
+    }
+    table.data-table tr.row-best td.hi { color: #34D399; }
+    table.data-table tr.row-claim td {
+      background: rgba(56, 189, 248, 0.07); border-top: 1px solid var(--border-hi); color: var(--text);
+    }
+    table.data-table a { color: var(--sky); text-decoration: none; }
+    table.data-table a:hover { text-decoration: underline; }
+
+    /* BibTeX */
+    .cite-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin-top: 24px;
+    }
+    .cite-box pre {
+      font-family: 'JetBrains Mono', monospace; font-size: 12.2px; color: var(--text-2);
+      overflow-x: auto; line-height: 1.6; margin-top: 8px;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border); margin-top: 40px; padding: 40px 0 52px;
+      background: rgba(7, 11, 22, 0.9);
+    }
+    .foot-container { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+    .foot-top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: var(--muted); }
+    .foot-links a:hover { color: var(--sky); }
+    .foot-legal {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      font-size: 12.5px; color: #64748B;
+    }
+    .foot-legal a { color: var(--muted); }
+    @media (max-width: 820px) {
+      .nav-links { display: none; }
+      .article-shell { padding-top: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-aura" aria-hidden="true"></div>
+
+  <div class="nav-wrap">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="brand" href="/">
+        <img src="../brand/svg/amortia-mark.svg" alt="Amortia Prism Logo" />
+        <span class="brand-word">Amort<span class="accent">ia</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="/#platform">Platform</a>
+        <a href="/#architecture">Architecture</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="../research.html" class="active">Research</a>
+        <a href="../docs/">Docs</a>
+        <a href="../brand/brand-kit.html">Brand Kit</a>
+        <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <div class="nav-cta">
+        <a class="btn btn-ghost" href="../docs/">Docs</a>
+        <a class="btn btn-primary" href="/#book-demo">Book a Demo</a>
+      </div>
+    </nav>
+  </div>
+
+  <main class="article-shell">
+    <a class="breadcrumb" href="../research.html">&larr; Back to Amortia Research</a>
+
+    <header class="article-head">
+      <div class="eyebrow-row">
+        <span class="badge badge-note">TECHNICAL NOTE #01</span>
+        <span class="badge badge-verified">VERIFIED ON BASE SEPOLIA (CHAIN 84532)</span>
+      </div>
+      <h1>1,130&times; Layer-2 Gas Amortization &amp; \(\mathcal{O}(1)\) Pull-Over-Push Solvency</h1>
+      <p class="subtitle">
+        How monotonic off-chain EIP-712 payment channels and Pull-Over-Push multi-channel settlement compress per-call MCP &amp; A2A settlement from 89,132 gas down to 78.85 gas/call ($2.93 per million calls including L1 DA) with constant-gas revenue claims across native ETH and Circle USDC.
+      </p>
+      <div class="meta-bar">
+        <span><strong>Author:</strong> Julius Lhamo Landes</span>
+        <span><strong>Published:</strong> December 2026</span>
+        <span><strong>Contract:</strong> <a href="https://sepolia.basescan.org/address/0x82120fFb9F3e073Cc34e7829E2a59295313D9417" target="_blank" rel="noopener"><code>0x8212...9417</code> &#8599;</a></span>
+        <span><strong>Read time:</strong> ~7 min</span>
+      </div>
+      <div class="action-bar">
+        <a class="btn btn-primary" href="papers/amortia-l2-gas-amortization.pdf" target="_blank" rel="noopener">Download PDF Paper (5 pages) &darr;</a>
+        <a class="btn btn-emerald" href="https://github.com/amortia/amortia/blob/main/contracts/src/EscrowBatchSettlement.sol" target="_blank" rel="noopener">Inspect Solidity Contract &#8599;</a>
+        <a class="btn btn-ghost" href="../docs/capabilities/batch-settlement/">Settlement Docs</a>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Headline Empirical Results">
+      <div class="kpi-card">
+        <div class="kpi-val emerald">78.85 gas</div>
+        <div class="kpi-label">Per off-chain call at \(C=15, K=500\) (<strong>1,130.4&times;</strong> vs. x402)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val sky">$2.93</div>
+        <div class="kpi-label">All-in L1 DA + L2 cost per <strong>1,000,000 calls</strong> (@ $3k/ETH)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val">37,478 gas</div>
+        <div class="kpi-label">Exact \(\mathcal{O}(1)\) <code>claimAllRevenue()</code> across <strong>33 channels</strong></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val">0.9991 \(R^2\)</div>
+        <div class="kpi-label">Linear batch gas fit: \(42.9\text{k} + 36.4\text{k}\cdot C\)</div>
+      </div>
+    </section>
+
+    <nav class="toc-box" aria-label="Table of contents">
+      <div class="toc-title">Contents</div>
+      <ul class="toc-list">
+        <li><a href="#problem"><span class="toc-num">01</span>Why Per-Call x402 Breaks at Agent Scale</a></li>
+        <li><a href="#protocol"><span class="toc-num">02</span>Cumulative EIP-712 Channels &amp; Scaling Law</a></li>
+        <li><a href="#solvency"><span class="toc-num">03</span>Pull-Over-Push Solvency &amp; ETH/USDC Hardening</a></li>
+        <li><a href="#sepolia"><span class="toc-num">04</span>Live Base Sepolia Multi-Channel Sweep</a></li>
+        <li><a href="#security"><span class="toc-num">05</span>Verification, Security Posture &amp; Caveats</a></li>
+        <li><a href="#reproduce"><span class="toc-num">06</span>Reproducibility &amp; Citation</a></li>
+      </ul>
+    </nav>
+
+    <article class="prose">
+      <h2 id="problem">1. Why Per-Call On-Chain Settlement Breaks at Agent Scale</h2>
+      <p>
+        Autonomous AI agents invoke external tools and peer specialist agents via MCP (<code>tools/call</code>) and A2A (<code>/a2a</code>) at machine cadence&mdash;routinely executing tens to hundreds of calls per workflow. Individual tool calls (vector retrieval, structured extraction, market-data lookup, or short open-weights inference) commonly clear at <strong>$0.0001&ndash;$0.005 per invocation</strong>.
+      </p>
+      <p>
+        First-generation HTTP <code>402</code> payment schemes (such as naive per-call <code>x402</code>) execute one on-chain transaction for every tool call. Even on low-fee OP Stack rollups like Base, coupling every invocation to an on-chain transaction introduces three structural bottlenecks:
+      </p>
+      <ol>
+        <li>
+          <strong>Fixed per-transaction overhead overwhelms micro-calls.</strong> Every on-chain settlement pays the 21,000 intrinsic gas floor, ECDSA verification, storage updates, and an L1 data-availability (DA) blob/calldata fee. Measured live on Base Sepolia, a single-call settlement consumes \(G_{\text{x402}} = 89{,}132\) L2 execution gas plus \(649.8\text{ nETH}\) of L1 DA fee&mdash;roughly <strong>$3,620 per million calls</strong> even under calm gas conditions (\(0.00625\text{ gwei}\)), and an order of magnitude higher during L2 fee surges.
+        </li>
+        <li>
+          <strong>Synchronous latency coupling.</strong> Waiting for Base L2 block confirmation (\(\approx 2\text{ s}\)) on the synchronous tool-call path adds over \(200\times\) more latency than Amortia's off-chain sidecar middleware (\(&lt;9\text{ ms}\) median overhead).
+        </li>
+        <li>
+          <strong>Batch griefing in naive push loops.</strong> Naively combining payouts into a single transaction that executes external <code>.call{value: delta}("")</code> transfers inside a loop lets one reverting recipient contract revert settlement for every honest client and provider in the batch.
+        </li>
+      </ol>
+      <p>
+        Amortia cleanly separates <em>real-time cryptographic authorization</em> from <em>asynchronous Layer-2 finality</em>. Clients deposit once into <code>EscrowBatchSettlement.sol</code>, sign lightweight monotonic EIP-712 cumulative vouchers off-chain on every MCP/A2A call, and let providers settle accumulated deltas across many client channels in a single L2 transaction.
+      </p>
+
+      <h2 id="protocol">2. Monotonic Cumulative EIP-712 Channels &amp; Scaling Law</h2>
+      <p>
+        For a client \(u\), provider \(p\), settlement asset \(a \in \{\text{ETH}, \text{ERC-20}\}\), and channel identifier \(c \in \mathbb{N}\), Amortia derives a unique deterministic channel key:
+      </p>
+      <div class="math-block">
+        $$
+        \kappa(u, p, a, c) =
+        \begin{cases}
+          \mathrm{keccak256}(\mathrm{abi.encode}(u, p, c)) & \text{if } a = \text{ETH},\\[4pt]
+          \mathrm{keccak256}(\mathrm{abi.encode}(u, p, a, c)) & \text{if } a \in \text{ERC-20 (e.g., USDC)}.
+        \end{cases}
+        $$
+      </div>
+      <p>
+        On the \(k\)-th off-chain invocation, after receiving a dynamic HTTP <code>402</code> price quote \(q_k\), the client signs an EIP-712 structured voucher \(v_k = (u, p, [a], c, A_k, m_k, n_k, \tau_k)\) where \(A_k \ge A_{k-1} + q_k\) is the monotonic <strong>cumulative authorized ceiling</strong>, \(m_k\) is the per-call cap, \(n_k\) is a strictly increasing nonce, and \(\tau_k\) is the Unix expiry.
+      </p>
+      <p>
+        Because only the <em>latest</em> cumulative voucher \(v_K\) is submitted on-chain to prove all \(K\) off-chain calls, on-chain gas and calldata scale strictly with the number of settled channels \(C\) rather than the total tool calls \(C \cdot K\):
+      </p>
+      <div class="math-block">
+        $$
+        g_{\text{call}}(C, K) \;=\; \frac{G_{\text{tx}}(C)}{C \cdot K} \;=\; \frac{G_0 + G_{\text{ch}} \cdot C}{C \cdot K} \;=\; \frac{1}{K}\!\left(\frac{G_0}{C} + G_{\text{ch}}\right)
+        $$
+      </div>
+      <p>
+        This yields two orthogonal levers of compression: <strong>temporal batching (\(K\))</strong> divides both fixed and marginal costs by the calls accumulated per channel, while <strong>cross-channel batching (\(C\))</strong> amortizes the fixed transaction intercept \(G_0\) across \(C\) distinct client channels toward the asymptotic floor \(G_{\text{ch}} / K\).
+      </p>
+
+      <h2 id="solvency">3. Pull-Over-Push Solvency &amp; Dual ETH / USDC Hardening</h2>
+      <p>
+        Inside <code>EscrowBatchSettlement.sol</code>, both <code>settleBatch()</code> (native ETH) and <code>settleBatchToken()</code> (ERC-20 / Circle USDC) perform <strong>zero external calls inside the settlement loop</strong>. Every verified channel delta is transferred strictly between internal storage mappings (<code>escrowBalance</code> &rarr; <code>providerBalance</code>), leaving net contract liabilities invariant:
+      </p>
+
+      <div class="code-wrap">
+        <div class="code-bar">
+          <span>contracts/src/EscrowBatchSettlement.sol &middot; lines 202&ndash;226</span>
+          <a href="https://github.com/amortia/amortia/blob/main/contracts/src/EscrowBatchSettlement.sol#L202-L226" target="_blank" rel="noopener">View on GitHub &#8599;</a>
+        </div>
+        <pre class="code-body"><span class="kw">for</span> (<span class="ty">uint256</span> i = 0; i &lt; len; ++i) {
+    <span class="ty">CumulativeVoucher</span> <span class="kw">calldata</span> v = vouchers[i];
+    <span class="ty">uint256</span> claimedTotal = actualTotals[i];
+
+    <span class="fn">require</span>(v.provider != <span class="ty">address</span>(0), <span class="str">"zero provider"</span>);
+    <span class="fn">require</span>(block.timestamp &lt;= v.expiry, <span class="str">"voucher expired"</span>);
+    <span class="fn">require</span>(claimedTotal &lt;= v.cumulativeAuthorized, <span class="str">"exceeds authorized"</span>);
+
+    <span class="ty">address</span> signer = <span class="fn">_recoverSigner</span>(<span class="fn">voucherDigest</span>(v), signatures[i]);
+    <span class="fn">require</span>(signer != <span class="ty">address</span>(0) &amp;&amp; signer == v.client, <span class="str">"invalid signature"</span>);
+
+    <span class="ty">bytes32</span> key = <span class="fn">channelKey</span>(v.client, v.provider, v.channelId);
+    <span class="ty">uint256</span> prevSettled = settledAmount[key];
+    <span class="fn">require</span>(claimedTotal &gt; prevSettled, <span class="str">"nothing new to settle"</span>);
+
+    <span class="ty">uint256</span> delta = claimedTotal - prevSettled;
+    <span class="fn">require</span>(escrowBalance[v.client] &gt;= delta, <span class="str">"insufficient escrow"</span>);
+
+    <span class="cm">// Pull-Over-Push: zero external calls; net liabilities conserved identically</span>
+    escrowBalance[v.client] -= delta;
+    settledAmount[key] = claimedTotal;
+    providerBalance[v.provider] += delta;
+    totalSettledDelta += delta;
+
+    <span class="kw">emit</span> <span class="fn">ChannelSettled</span>(key, v.client, v.provider, delta, claimedTotal, v.nonce);
+}</pre>
+      </div>
+
+      <div class="callout emerald">
+        <div class="callout-title">Invariant 1 &middot; Asset Conservation &amp; \(\mathcal{O}(1)\) Claim Safety</div>
+        <p>
+          At every quiescent state across all native ETH and ERC-20 token channels \(a\):
+        </p>
+        <div class="math-block" style="margin:12px 0;background:rgba(7,11,22,0.75);">
+          $$
+          \mathrm{address(this).balance} \;\ge\; \texttt{totalLiabilities} \;=\; \sum_{u}\mathrm{escrow}[u] + \sum_{p}\mathrm{provider}[p]
+          $$
+          $$
+          \mathrm{IERC20}(a).\mathrm{balanceOf}(\mathrm{this}) \;\ge\; \texttt{totalTokenLiabilities}[a] \;=\; \sum_{u}\mathrm{tokEscrow}[a][u] + \sum_{p}\mathrm{tokProvider}[a][p]
+          $$
+        </div>
+        <p>
+          Providers later withdraw accumulated revenue in a single constant-gas call (<code>claimAllRevenue()</code> or <code>claimAllTokenRevenue(token)</code>) that zeroes one storage slot and transfers funds under strict Checks-Effects-Interactions (CEI) and <code>nonReentrant</code>.
+        </p>
+      </div>
+
+      <h3>Four Production Hardening Controls</h3>
+      <ul>
+        <li><strong>Low-\(s\) ECDSA malleability guard:</strong> <code>_recoverSigner()</code> rejects non-65-byte signatures, normalizes \(v \in \{27, 28\}\), and enforces \(s \le \texttt{SECP256K1N\_HALF}\).</li>
+        <li><strong>EIP-712 domain separation:</strong> <code>DOMAIN_SEPARATOR()</code> binds <code>block.chainid</code> and <code>address(this)</code> dynamically, preventing cross-chain and cross-deployment replay.</li>
+        <li><strong>Balance-delta ERC-20 custody:</strong> <code>depositToken()</code> credits exact \(\Delta B = B_{\text{after}} - B_{\text{before}}\) so fee-on-transfer tokens cannot break solvency conservation.</li>
+        <li><strong>Non-standard ERC-20 safe wrappers:</strong> Low-level <code>_safeTransfer</code> / <code>_safeTransferFrom</code> verify contract code existence and handle both boolean and empty return payloads.</li>
+      </ul>
+
+      <h2 id="sepolia">4. Live Base Sepolia Multi-Channel Evaluation</h2>
+      <p>
+        We executed a live multi-channel scaling sweep on <strong>Base Sepolia</strong> (<code>chainId 84532</code>) against <a href="https://sepolia.basescan.org/address/0x82120fFb9F3e073Cc34e7829E2a59295313D9417" target="_blank" rel="noopener"><code>EscrowBatchSettlement</code></a> across batch sizes \(C \in \{1, 2, 5, 10, 15\}\) with \(K = 500\) off-chain calls per channel&mdash;settling <strong>33 distinct channels and 16,500 off-chain calls</strong> across blocks <code>66057423</code>&ndash;<code>66057453</code> at a constant effective L2 gas price of \(p_{\text{L2}} = 0.00625\text{ gwei}\). Immediately afterward (block <code>66057460</code>), the provider called <code>claimAllRevenue()</code> once to withdraw revenue from all 33 channels.
+      </p>
+
+      <figure class="art-fig">
+        <img src="assets/l2-gas-scaling-dark.png" alt="Two-panel Base Sepolia chart showing per-call L2 gas amortization from 178.1 to 78.8 gas/call (1,130x vs x402) and linear batch scaling fit with constant 37.5k gas O(1) claimAllRevenue line" />
+        <figcaption>
+          <strong>Figure 1. Live Base Sepolia Multi-Channel Sweep (\(K = 500\) off-chain calls/channel).</strong>
+          <em>Panel A:</em> Per-call L2 execution gas drops from 89,132 gas/call (unbatched <code>x402</code>) to 178.1 gas/call at \(C=1\) (\(500\times\)) and <strong>78.85 gas/call</strong> at \(C=15\) (<strong>1,130.4&times;</strong>).
+          <em>Panel B:</em> Total batch execution gas scales linearly (\(G(C) = 42{,}852.2 + 36{,}402.1\,C\), \(R^2 = 0.9991\)) while Pull-Over-Push withdrawal via <code>claimAllRevenue()</code> remains flat at <strong>37,478 gas</strong> across all 33 aggregated channels.
+        </figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Batch (\(C\))</th>
+              <th>Calls (\(C \cdot K\))</th>
+              <th>Calldata</th>
+              <th>L2 Gas</th>
+              <th>Gas / Call</th>
+              <th>Amort.</th>
+              <th>L1 DA Share</th>
+              <th>$/1M Calls</th>
+              <th>BaseScan Proof</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-baseline">
+              <td>x402 (\(K=1\))</td>
+              <td>1</td>
+              <td>612 B</td>
+              <td>89,132</td>
+              <td>89,132.0</td>
+              <td>1.0&times;</td>
+              <td>~53.9%</td>
+              <td>~$3,620</td>
+              <td>Single-call baseline</td>
+            </tr>
+            <tr>
+              <td>\(C = 1\)</td>
+              <td>500</td>
+              <td>612 B</td>
+              <td>89,072</td>
+              <td>178.14</td>
+              <td>500.3&times;</td>
+              <td>53.86%</td>
+              <td>$7.24</td>
+              <td><a href="https://sepolia.basescan.org/tx/0xa41889974d940667af00b4a15f4995ad3b15ddbc724d9c03ea6c6854bc7fb9af" target="_blank" rel="noopener">66057423 / 0xa418..b9af &#8599;</a></td>
+            </tr>
+            <tr>
+              <td>\(C = 2\)</td>
+              <td>1,000</td>
+              <td>1,028 B</td>
+              <td>109,026</td>
+              <td>109.03</td>
+              <td>817.5&times;</td>
+              <td>57.75%</td>
+              <td>$4.84</td>
+              <td><a href="https://sepolia.basescan.org/tx/0x231080a5273a9f4ec8160d9bccb7550bc19dfb81a287ee258c6eca8ed76644b7" target="_blank" rel="noopener">66057430 / 0x2310..44b7 &#8599;</a></td>
+            </tr>
+            <tr>
+              <td>\(C = 5\)</td>
+              <td>2,500</td>
+              <td>2,276 B</td>
+              <td>220,285</td>
+              <td>88.11</td>
+              <td>1,011.6&times;</td>
+              <td>53.26%</td>
+              <td>$3.54</td>
+              <td><a href="https://sepolia.basescan.org/tx/0xe5984cde0a1e1e2034e0951b7add6e981966acf2d3a76f4c92ae17f276987787" target="_blank" rel="noopener">66057438 / 0xe598..7787 &#8599;</a></td>
+            </tr>
+            <tr>
+              <td>\(C = 10\)</td>
+              <td>5,000</td>
+              <td>4,356 B</td>
+              <td>405,777</td>
+              <td>81.16</td>
+              <td>1,098.3&times;</td>
+              <td>50.70%</td>
+              <td>$3.09</td>
+              <td><a href="https://sepolia.basescan.org/tx/0xe446af61484b090d846fbf1cab74baa1e3d9391f0074b8a02cce1e430810f358" target="_blank" rel="noopener">66057446 / 0xe446..f358 &#8599;</a></td>
+            </tr>
+            <tr class="row-best">
+              <td>\(C = 15\)</td>
+              <td>7,500</td>
+              <td>6,436 B</td>
+              <td>591,369</td>
+              <td class="hi">78.85</td>
+              <td class="hi">1,130.4&times;</td>
+              <td>49.59%</td>
+              <td class="hi">$2.93</td>
+              <td><a href="https://sepolia.basescan.org/tx/0x31717bc86ba62cd65ca3a9a14ed416e087f376c824f99f43818b42a5d44d0a13" target="_blank" rel="noopener">66057453 / 0x3171..0a13 &#8599;</a></td>
+            </tr>
+            <tr class="row-claim">
+              <td><code>claimAll</code></td>
+              <td>33 ch</td>
+              <td>&mdash;</td>
+              <td><strong>37,478</strong></td>
+              <td><strong>\(\mathcal{O}(1)\)</strong></td>
+              <td>&mdash;</td>
+              <td>55.76%</td>
+              <td>$0.0016/tx</td>
+              <td><a href="https://sepolia.basescan.org/tx/0xe45b65ce8f2e5697f8f58d4d2fb1e9d92b6221d6badf121a757842fc7bb5042e" target="_blank" rel="noopener">66057460 / 0xe45b..042e &#8599;</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Three Key Findings from the Sweep</h3>
+      <ol>
+        <li>
+          <strong>Tight linear scaling captures 92.3% of the asymptotic ceiling by \(C=15\).</strong>
+          OLS regression yields \(G(C) = 42{,}852.2 + 36{,}402.1\,C\) (\(R^2 = 0.999073\)) and exact calldata \(B(C) = 196 + 416\,C\) bytes. At \(K=500\), the theoretical asymptotic floor as \(C \to \infty\) is \(36{,}402 / 500 = 72.80\) gas/call (\(1{,}224\times\)). Settling just 15 channels per transaction already achieves \(78.85\) gas/call while keeping total gas under 600k.
+        </li>
+        <li>
+          <strong>L1 data-availability fees represent ~50% of real Base settlement cost.</strong>
+          Across all five OP Stack receipts, L1 DA posting (<code>l1Fee</code>) accounted for <strong>49.59%&ndash;57.75%</strong> of total ETH paid (e.g., at \(C=15\): \(3.696\,\mu\text{ETH}\) L2 execution + \(3.636\,\mu\text{ETH}\) L1 DA = \(7.332\,\mu\text{ETH}\)). Evaluating L2 gas alone understates cost by 2&times;. Because Amortia drops \(K-1\) intermediate signatures from L1 calldata altogether, it compresses both L2 execution and L1 DA simultaneously down to <strong>$2.93 per 1,000,000 tool calls</strong>.
+        </li>
+        <li>
+          <strong>Exact \(\mathcal{O}(1)\) provider claims verified across 33 channels.</strong>
+          Withdrawing all accumulated revenue across the 33 settled channels via <code>claimAllRevenue()</code> consumed <strong>37,478 L2 gas</strong> (\(0.530\,\mu\text{ETH}\) total L1+L2 fee, or $0.0016)&mdash;byte-for-byte identical to single-channel withdrawal gas (<code>37,478</code> gas). Post-sweep on-chain balance verification confirmed <code>escrow_solvency_holds == true</code>.
+        </li>
+      </ol>
+
+      <h2 id="security">5. Verification, Security Posture &amp; Honest Caveats</h2>
+      <p>
+        Every claim above is backed by continuous automated verification in the public Apache-2.0 repository:
+      </p>
+      <ul>
+        <li><strong>Foundry Unit &amp; Fuzz Suite:</strong> 15/15 tests pass across 1,000 fuzz runs per invariant, covering randomized ETH and ERC-20 deposit/settle/withdraw/claim paths, low-\(s\) malleability rejection, voucher expiry, fee-on-transfer balance deltas, and reverting-recipient Pull-Over-Push griefing tests.</li>
+        <li><strong>Static Analysis:</strong> Slither runs on every commit in GitHub Actions CI across <code>EscrowBatchSettlement.sol</code>, <code>MockERC8004Registry.sol</code>, and <code>StakeSlashingAdapter.sol</code> with zero high or medium findings.</li>
+      </ul>
+
+      <div class="callout amber">
+        <div class="callout-title">Honest Production Caveats</div>
+        <ul>
+          <li><strong>Independent Commercial Audit Pending:</strong> While verified live on Base Sepolia and continuously checked by Foundry fuzzing and Slither CI, <code>EscrowBatchSettlement.sol</code> has <strong>not yet undergone an independent third-party commercial smart-contract audit</strong>. High-TVL Base Mainnet deployments should wait for an external audit and pair settlement admin roles with multisig controls.</li>
+          <li><strong>Off-Chain Kill-Switch vs. Signed Voucher Boundary:</strong> Triggering Amortia's spend-firewall kill switch immediately stops the agent from signing <em>new</em> EIP-712 vouchers, but previously signed, unexpired vouchers remain settleable on-chain until expiry \(\tau_k\). Operators needing tight real-time exposure caps should combine short voucher expiries with modest escrow balances.</li>
+        </ul>
+      </div>
+
+      <h2 id="reproduce">6. Reproducibility &amp; Citation</h2>
+      <p>
+        You can inspect the contracts, run the Foundry fuzz suite locally, or integrate the Python client and sidecar proxy in under 60 seconds:
+      </p>
+      <div class="code-wrap">
+        <div class="code-bar">
+          <span>Reproduce locally (Apache-2.0)</span>
+          <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">github.com/amortia/amortia &#8599;</a>
+        </div>
+        <pre class="code-body">git clone https://github.com/amortia/amortia.git &amp;&amp; cd amortia
+forge test --root contracts --fuzz-runs 1000 -vv
+pip install amortia</pre>
+      </div>
+
+      <div class="cite-box">
+        <div class="toc-title" style="margin-bottom:0;">Cite this Technical Note (BibTeX)</div>
+        <pre>@techreport{landes2026amortia_l2,
+  title       = {1,130x Layer-2 Gas Amortization and O(1) Pull-Over-Push Solvency for Autonomous AI Agents},
+  author      = {Landes, Julius Lhamo},
+  institution = {Amortia Research},
+  number      = {TN-01},
+  year        = {2026},
+  month       = {December},
+  url         = {https://amortia.cloud/research/l2-gas-amortization.html}
+}</pre>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="foot-container">
+      <div class="foot-top">
+        <div>
+          <a class="brand" href="/" style="margin-bottom:8px;">
+            <img src="../brand/svg/amortia-mark.svg" alt="Amortia" />
+            <span class="brand-word">Amort<span class="accent">ia</span></span>
+          </a>
+          <div style="font-size:13.5px;color:var(--muted);max-width:360px;">
+            Empirical benchmarks, mechanism design, and open-source economic infrastructure for MCP &amp; A2A agents.
+          </div>
+        </div>
+        <div class="foot-links">
+          <a href="/">Home</a>
+          <a href="../research.html">Research</a>
+          <a href="../docs/">Documentation</a>
+          <a href="../brand/brand-kit.html">Brand Kit</a>
+          <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://pypi.org/project/amortia/" target="_blank" rel="noopener">PyPI</a>
+          <a href="../legal.html">Legal &amp; Privacy</a>
+        </div>
+      </div>
+      <div class="foot-legal">
+        <span>&copy; 2026 Julius Lhamo Landes &mdash; Amortia&trade;. Open-source SDK licensed under Apache-2.0.</span>
+        <span>Zurich, Switzerland &middot; <a href="../legal.html">Impressum &amp; Privacy</a> &middot; <a href="mailto:julius.landes@amortia.cloud">julius.landes@amortia.cloud</a></span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
