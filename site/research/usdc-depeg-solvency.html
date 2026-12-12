@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stablecoin Denomination &amp; Two-Sided Solvency Under Currency Depeg Shocks — Amortia Research</title>
+  <meta name="description" content="276,937 live Ethereum Mainnet Uniswap V2 Sync events across PEPE, APE, WLUNA, and USDC SVB depeg: why volatile settlement tokens fail clients (+39.1 pp exhaustion) and providers (-98.9% haircut), while Circle USDC stays 21x safer." />
+  <link rel="canonical" href="https://amortia.cloud/research/usdc-depeg-solvency.html" />
+  <link rel="icon" type="image/png" href="../brand/png/favicon-32.png" />
+  <link rel="apple-touch-icon" href="../brand/png/apple-touch-icon-180.png" />
+  <meta property="og:site_name" content="Amortia" />
+  <meta property="og:title" content="Stablecoin Denomination &amp; Two-Sided Solvency Under Currency Depeg Shocks" />
+  <meta property="og:description" content="276,937 live Uniswap V2 Sync events across 4 liquidity crises proving Circle USDC bounds even an SVB-scale depeg at -4.73% (20.9x safer than WLUNA) while holding 94.69% allocative efficiency." />
+  <meta property="og:image" content="https://amortia.cloud/research/assets/usdc-depeg-solvency-dark.png" />
+  <meta property="og:url" content="https://amortia.cloud/research/usdc-depeg-solvency.html" />
+  <meta property="og:type" content="article" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://amortia.cloud/research/assets/usdc-depeg-solvency-dark.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Stablecoin Denomination and Two-Sided Solvency Under Currency Depeg Shocks",
+    "description": "Empirical stress test across 276,937 live Ethereum Mainnet Uniswap V2 Sync events comparing volatile token settlement against Circle USDC under the March 2023 SVB depeg.",
+    "author": {
+      "@type": "Person",
+      "name": "Julius Lhamo Landes",
+      "email": "julius.landes@amortia.cloud"
+    },
+    "publisher": { "@id": "https://amortia.cloud/#organization" },
+    "isPartOf": { "@id": "https://amortia.cloud/#website" },
+    "datePublished": "2026-12-12",
+    "url": "https://amortia.cloud/research/usdc-depeg-solvency.html",
+    "image": "https://amortia.cloud/research/assets/usdc-depeg-solvency-dark.png"
+  }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\[', right: '\\]', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    :root {
+      --bg: #070B16;
+      --surface: #0F172A;
+      --surface-2: #0B1120;
+      --border: #1E293B;
+      --border-hi: #334155;
+      --text: #F8FAFC;
+      --text-2: #CBD5E1;
+      --muted: #94A3B8;
+      --blue: #0052FF;
+      --sky: #38BDF8;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --rose: #FB7185;
+      --purple: #A78BFA;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    p code, li code, td code, figcaption code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84em;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #E2E8F0;
+    }
+
+    .bg-grid {
+      position: fixed; inset: 0; pointer-events: none; z-index: -2;
+      background-image:
+        linear-gradient(to right, rgba(51, 65, 85, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.12) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: radial-gradient(ellipse 80% 45% at 50% 0%, #000 35%, transparent 100%);
+    }
+    .bg-aura {
+      position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+      width: 960px; height: 480px; pointer-events: none; z-index: -1;
+      background: radial-gradient(ellipse at center, rgba(0, 82, 255, 0.19) 0%, rgba(16, 185, 129, 0.07) 48%, transparent 76%);
+      filter: blur(42px);
+    }
+
+    .nav-wrap {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(7, 11, 22, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+    }
+    .nav {
+      max-width: 1160px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.02em;
+    }
+    .brand img { width: 32px; height: 32px; display: block; }
+    .brand-word .accent { color: var(--sky); }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 500; color: var(--muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); }
+    .nav-cta { display: flex; align-items: center; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-weight: 600; font-size: 14px; border-radius: 10px; padding: 10px 18px;
+      transition: all .16s ease; cursor: pointer; border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), #0284C7);
+      color: #fff; box-shadow: 0 6px 24px rgba(0, 82, 255, 0.30);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 28px rgba(0, 82, 255, 0.42); }
+    .btn-ghost { color: var(--text-2); padding: 9px 14px; border-color: var(--border); background: rgba(15,23,42,0.55); }
+    .btn-ghost:hover { border-color: var(--sky); color: var(--text); }
+    .btn-emerald {
+      background: rgba(16, 185, 129, 0.14); color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.4); padding: 10px 16px;
+    }
+    .btn-emerald:hover { background: rgba(16, 185, 129, 0.22); border-color: #34D399; color: #ECFDF5; }
+
+    .article-shell {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 44px 24px 72px;
+    }
+    .breadcrumb {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--sky);
+      margin-bottom: 24px;
+    }
+    .breadcrumb:hover { text-decoration: underline; }
+
+    .article-head {
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+    .eyebrow-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px;
+    }
+    .badge {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px; letter-spacing: 0.04em;
+    }
+    .badge-note { background: rgba(56, 189, 248, 0.12); color: #7DD3FC; border: 1px solid rgba(56, 189, 248, 0.32); }
+    .badge-verified { background: rgba(16, 185, 129, 0.14); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.35); }
+
+    .article-head h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(30px, 4.4vw, 44px);
+      font-weight: 700; line-height: 1.13; letter-spacing: -0.028em;
+      margin-bottom: 16px;
+    }
+    .subtitle {
+      font-size: 17px; color: var(--text-2); line-height: 1.65; margin-bottom: 22px;
+    }
+    .meta-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+      font-size: 13.5px; color: var(--muted); margin-bottom: 24px;
+    }
+    .meta-bar strong { color: var(--text); font-weight: 600; }
+    .meta-bar a { color: var(--sky); }
+    .meta-bar a:hover { text-decoration: underline; }
+    .action-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;
+      margin: 0 0 38px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .kpi-val {
+      font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700;
+      letter-spacing: -0.02em; color: var(--text); line-height: 1.15;
+    }
+    .kpi-val.sky { color: var(--sky); }
+    .kpi-val.emerald { color: #34D399; }
+    .kpi-val.rose { color: var(--rose); }
+    .kpi-label {
+      font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.4;
+    }
+
+    .toc-box {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 22px; margin-bottom: 40px;
+    }
+    .toc-title {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin-bottom: 10px;
+    }
+    .toc-list {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px 20px; list-style: none; font-size: 13.5px;
+    }
+    .toc-list a { color: var(--text-2); }
+    .toc-list a:hover { color: var(--sky); }
+    .toc-num { font-family: 'JetBrains Mono', monospace; color: var(--sky); margin-right: 6px; font-size: 12px; }
+
+    .prose h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(22px, 2.8vw, 28px);
+      letter-spacing: -0.02em; line-height: 1.24;
+      margin: 46px 0 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(30, 41, 59, 0.65);
+    }
+    .prose h2:first-of-type { margin-top: 0; border-top: none; padding-top: 0; }
+    .prose h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18.5px; letter-spacing: -0.012em; color: var(--text);
+      margin: 28px 0 10px;
+    }
+    .prose p { margin-bottom: 16px; color: var(--text-2); font-size: 15.8px; }
+    .prose strong { color: var(--text); font-weight: 600; }
+    .prose ul, .prose ol { margin: 0 0 18px 22px; color: var(--text-2); font-size: 15.5px; }
+    .prose li { margin-bottom: 8px; }
+    .prose a { color: var(--sky); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(56, 189, 248, 0.35); }
+    .prose a:hover { text-decoration-color: var(--sky); }
+
+    .callout {
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 3px solid var(--sky);
+      border-radius: 12px; padding: 20px 22px; margin: 24px 0;
+    }
+    .callout.emerald { border-left-color: var(--emerald); background: rgba(16, 185, 129, 0.06); }
+    .callout.amber { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.06); }
+    .callout-title {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; color: var(--sky);
+    }
+    .callout.emerald .callout-title { color: #34D399; }
+    .callout.amber .callout-title { color: #FCD34D; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+    .math-block {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin: 20px 0; overflow-x: auto; text-align: center;
+    }
+    .katex-display { margin: 0.35em 0 !important; }
+    .katex { font-size: 1.04em; color: var(--text); }
+
+    .code-wrap {
+      background: var(--surface-2); border: 1px solid var(--border-hi); border-radius: 14px;
+      overflow: hidden; margin: 24px 0;
+    }
+    .code-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 16px; background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    }
+    .code-bar a { color: var(--sky); text-decoration: none; }
+    .code-bar a:hover { text-decoration: underline; }
+    pre.code-body {
+      padding: 18px 20px; overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace; font-size: 12.6px; line-height: 1.65;
+      color: #E2E8F0; margin: 0;
+    }
+    .kw { color: #60A5FA; font-weight: 500; }
+    .ty { color: #38BDF8; }
+    .fn { color: #A78BFA; }
+    .str { color: #34D399; }
+    .cm { color: #64748B; font-style: italic; }
+
+    figure.art-fig {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin: 28px 0;
+    }
+    figure.art-fig img {
+      width: 100%; height: auto; display: block; border-radius: 10px;
+    }
+    figure.art-fig figcaption {
+      margin-top: 14px; font-size: 13.5px; color: var(--muted); line-height: 1.6;
+      padding: 0 4px;
+    }
+    figure.art-fig figcaption strong { color: var(--text); }
+
+    .table-wrap {
+      overflow-x: auto; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--surface); margin: 24px 0;
+    }
+    table.data-table {
+      width: 100%; border-collapse: collapse; font-size: 13.3px; text-align: right;
+    }
+    table.data-table th {
+      font-family: 'JetBrains Mono', monospace; font-size: 11.2px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+      background: var(--surface-2); padding: 12px 13px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.data-table td {
+      padding: 11px 13px; border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+      font-family: 'JetBrains Mono', monospace; color: var(--text-2); white-space: nowrap;
+    }
+    table.data-table th:first-child, table.data-table td:first-child { text-align: left; }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tr.row-best td { background: rgba(16, 185, 129, 0.09); color: var(--text); font-weight: 600; }
+    td.hi-pos { color: #34D399; font-weight: 600; }
+    td.hi-neg { color: #FB7185; font-weight: 600; }
+
+    .cite-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin-top: 24px;
+    }
+    .cite-box pre {
+      font-family: 'JetBrains Mono', monospace; font-size: 12.2px; color: var(--text-2);
+      overflow-x: auto; line-height: 1.6; margin-top: 8px;
+    }
+
+    footer {
+      border-top: 1px solid var(--border); margin-top: 40px; padding: 40px 0 52px;
+      background: rgba(7, 11, 22, 0.9);
+    }
+    .foot-container { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+    .foot-top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: var(--muted); }
+    .foot-links a:hover { color: var(--sky); }
+    .foot-legal {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      font-size: 12.5px; color: #64748B;
+    }
+    .foot-legal a { color: var(--muted); }
+    @media (max-width: 820px) {
+      .nav-links { display: none; }
+      .article-shell { padding-top: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-aura" aria-hidden="true"></div>
+
+  <div class="nav-wrap">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="brand" href="/">
+        <img src="../brand/svg/amortia-mark.svg" alt="Amortia Prism Logo" />
+        <span class="brand-word">Amort<span class="accent">ia</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="/#platform">Platform</a>
+        <a href="/#architecture">Architecture</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="../research.html" class="active">Research</a>
+        <a href="../docs/">Docs</a>
+        <a href="../brand/brand-kit.html">Brand Kit</a>
+        <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <div class="nav-cta">
+        <a class="btn btn-ghost" href="../docs/">Docs</a>
+        <a class="btn btn-primary" href="/#book-demo">Book a Demo</a>
+      </div>
+    </nav>
+  </div>
+
+  <main class="article-shell">
+    <a class="breadcrumb" href="../research.html">&larr; Back to Amortia Research</a>
+
+    <header class="article-head">
+      <div class="eyebrow-row">
+        <span class="badge badge-note">TECHNICAL NOTE #04</span>
+        <span class="badge badge-verified">276,937 LIVE UNISWAP V2 SYNC EVENTS</span>
+      </div>
+      <h1>Stablecoin Denomination &amp; Two-Sided Solvency Under Currency Depeg Shocks</h1>
+      <p class="subtitle">
+        Why volatile native settlement tokens fail autonomous agent economies symmetrically&mdash;exhausting clients on rallies (<strong>+39.11&nbsp;pp</strong> during <code>PEPE/WETH</code>) and wiping out providers on crashes (<strong>&minus;98.93%</strong> during <code>WLUNA/WETH</code>)&mdash;whereas Circle USDC bounds even an SVB-scale banking depeg at <strong>&minus;4.73%</strong> (<strong>20.9&times; safer</strong>).
+      </p>
+      <div class="meta-bar">
+        <span><strong>Author:</strong> Julius Lhamo Landes</span>
+        <span><strong>Published:</strong> December 2026</span>
+        <span><strong>Dataset:</strong> Ethereum Mainnet Uniswap V2 (4 Crises, 10,404 Blocks)</span>
+        <span><strong>Read time:</strong> ~6 min</span>
+      </div>
+      <div class="action-bar">
+        <a class="btn btn-primary" href="papers/amortia-usdc-depeg-solvency.pdf" target="_blank" rel="noopener">Download PDF Paper (3 pages) &darr;</a>
+        <a class="btn btn-emerald" href="https://github.com/amortia/amortia/blob/main/contracts/src/EscrowBatchSettlement.sol#L236-L285" target="_blank" rel="noopener">Inspect USDC Contract Rail &#8599;</a>
+        <a class="btn btn-ghost" href="../docs/capabilities/batch-settlement/">Settlement Docs</a>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Headline Empirical Results">
+      <div class="kpi-card">
+        <div class="kpi-val emerald">20.9&times; safer</div>
+        <div class="kpi-label">Circle USDC SVB worst haircut (<strong>&minus;4.73%</strong>) vs. <code>WLUNA</code> (&minus;98.93%)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val sky">94.69%</div>
+        <div class="kpi-label">Allocative efficiency held during SVB depeg (only &minus;0.07&nbsp;pp vs. peg)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val rose">+39.11 pp</div>
+        <div class="kpi-label">Excess client budget exhaustion under volatile upside surge (<code>PEPE</code>)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val">276,937</div>
+        <div class="kpi-label">Live Ethereum Mainnet Uniswap V2 <code>Sync</code> reserve events replayed</div>
+      </div>
+    </section>
+
+    <nav class="toc-box" aria-label="Table of contents">
+      <div class="toc-title">Contents</div>
+      <ul class="toc-list">
+        <li><a href="#trap"><span class="toc-num">01</span>The Two-Sided Trap of Volatile Settlement Tokens</a></li>
+        <li><a href="#dataset"><span class="toc-num">02</span>276,937-Event Uniswap V2 Crisis Dataset</a></li>
+        <li><a href="#results"><span class="toc-num">03</span>Empirical Solvency &amp; Client Welfare Results</a></li>
+        <li><a href="#rail"><span class="toc-num">04</span>First-Class Circle USDC Rail in Amortia</a></li>
+        <li><a href="#caveats"><span class="toc-num">05</span>Residual Depeg Caveats &amp; Citation</a></li>
+      </ul>
+    </nav>
+
+    <article class="prose">
+      <h2 id="trap">1. The Two-Sided Trap of Volatile Settlement Tokens</h2>
+      <p>
+        Across <a href="l2-gas-amortization.html">TN-01</a>&ndash;<a href="llm-retry-containment.html">TN-03</a>, we established how cumulative EIP-712 payment channels, Guarded-DP stopping, and EIP-1559 dynamic pricing make autonomous MCP and A2A agent economies scalable on Base Layer-2. One foundational design choice remains: <em>which asset should denominate client escrow and off-chain vouchers?</em>
+      </p>
+      <p>
+        Many Web3 agent networks propose denominating tool calls in a volatile native utility token \(T\). Yet real AI providers pay GPU and cloud bills in USD, and enterprise clients govern agent budgets in USD. Whenever an asynchronous settlement rail buffers off-chain vouchers over a batching window \(H\) (e.g., \(H = 18\) epochs &approx; 36&nbsp;minutes), volatile denomination creates <strong>two-sided symmetric failure</strong>:
+      </p>
+      <ol>
+        <li><strong>Upside surges hurt clients:</strong> When token \(T\) rallies rapidly mid-session, fixed token quotes translate into soaring USD call costs, exhausting client budgets and collapsing social welfare.</li>
+        <li><strong>Downside crashes hurt providers:</strong> When token \(T\) drops between voucher issuance at epoch \(t\) and on-chain <code>settleBatch()</code> at \(t + H\), the provider absorbs a direct mark-to-market solvency haircut on already-delivered compute:</li>
+      </ol>
+      <div class="math-block">
+        $$
+        \mathrm{Haircut}_{t, H} \;=\; \frac{P_{t+H} - P_t}{P_t}
+        $$
+      </div>
+      <p>
+        Even regulated fiat-backed stablecoins are not strictly risk-free&mdash;as Circle USDC's March 2023 Silicon Valley Bank (SVB) depeg proved. Rather than assuming stablecoins are immune, we stress-tested USDC during its worst historical shock head-to-head against three volatile DeFi crises using real Ethereum Mainnet Uniswap V2 reserves.
+      </p>
+
+      <h2 id="dataset">2. Real Uniswap V2 Crisis Dataset (276,937 Sync Events)</h2>
+      <p>
+        We extracted <strong>276,937 live Uniswap V2 <code>Sync</code> events</strong> across four canonical Ethereum Mainnet pools (10,404 raw blocks total) and replayed 180-epoch multi-agent markets across 10 seeds:
+      </p>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Crisis Event</th>
+              <th>Uniswap V2 Pool</th>
+              <th>Block Range</th>
+              <th>Peak L1 Gas</th>
+              <th>Price Swing</th>
+              <th>Mean Downside</th>
+              <th>Worst 18-Ep Haircut</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>PEPE/WETH</code> (Apr 2023)</td>
+              <td><code>0xa43f..ec9f</code></td>
+              <td>17047545&ndash;17051145</td>
+              <td>68.8 gwei</td>
+              <td>+16,335.8%</td>
+              <td>&minus;0.64%</td>
+              <td>&minus;15.09%</td>
+            </tr>
+            <tr>
+              <td><code>APE/WETH</code> (May 2022)</td>
+              <td><code>0xb011..e67f</code></td>
+              <td>14688000&ndash;14690000</td>
+              <td>8,051.7 gwei</td>
+              <td>&minus;19.7%</td>
+              <td>&minus;3.02%</td>
+              <td>&minus;11.11%</td>
+            </tr>
+            <tr>
+              <td><code>WLUNA/WETH</code> (May 2022)</td>
+              <td><code>0x60a3..f6f3</code></td>
+              <td>14765720&ndash;14768120</td>
+              <td>148.9 gwei</td>
+              <td class="hi-neg">&minus;99.8%</td>
+              <td class="hi-neg">&minus;38.33%</td>
+              <td class="hi-neg">&minus;98.93%</td>
+            </tr>
+            <tr class="row-best">
+              <td><code>USDC/USDT</code> SVB (Mar 2023)</td>
+              <td><code>0x3041..6f5f</code></td>
+              <td>16801308&ndash;16803708</td>
+              <td>361.4 gwei</td>
+              <td>&minus;11.7%</td>
+              <td class="hi-pos">&minus;1.44%</td>
+              <td class="hi-pos">&minus;4.73%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="results">3. Empirical Solvency &amp; Client Welfare Results</h2>
+
+      <figure class="art-fig">
+        <img src="assets/usdc-depeg-solvency-dark.png" alt="Two-panel chart showing real Uniswap V2 normalized crisis trajectories for USDC SVB, APE Otherdeed, and WLUNA Terra collapse, alongside 18-epoch provider settlement haircut magnitudes showing USDC at -4.7% vs WLUNA at -98.9%" />
+        <figcaption>
+          <strong>Figure 1. Live Uniswap V2 Liquidity Crisis Replay (276,937 <code>Sync</code> Events, \(H = 18\) Epochs).</strong>
+          <em>Panel A:</em> Normalized reserve prices show <code>WLUNA/WETH</code> collapsing straight to \(0.002\times\) (&minus;99.8%), while <code>USDC/USDT</code> during the SVB banking shock troughs at 0.883 and rapidly rebounds.
+          <em>Panel B:</em> Circle USDC bounds worst-batch provider insolvency at <strong>&minus;4.73%</strong> (<strong>20.9&times; safer</strong> than <code>WLUNA</code>'s &minus;98.93%), while upside rallies (<code>PEPE/WETH</code>) crush client budgets by +39.11&nbsp;pp.
+        </figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Crisis Event</th>
+              <th>x402 Eff.</th>
+              <th>x402 Exh.</th>
+              <th>Stable Eff.</th>
+              <th>Stable Exh.</th>
+              <th>Volatile Eff.</th>
+              <th>Volatile Exh.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>PEPE/WETH</code> Surge</td>
+              <td>87.01%</td>
+              <td>34.77%</td>
+              <td>94.75%</td>
+              <td>13.61%</td>
+              <td class="hi-neg">78.32%</td>
+              <td class="hi-neg">52.72%</td>
+            </tr>
+            <tr>
+              <td><code>APE/WETH</code> Otherdeed</td>
+              <td class="hi-neg">38.53%</td>
+              <td class="hi-neg">79.56%</td>
+              <td>94.63%</td>
+              <td>14.39%</td>
+              <td>94.58%</td>
+              <td>13.98%</td>
+            </tr>
+            <tr>
+              <td><code>WLUNA/WETH</code> Collapse</td>
+              <td>82.33%</td>
+              <td>46.91%</td>
+              <td>94.75%</td>
+              <td>13.63%</td>
+              <td>91.12%</td>
+              <td>8.78%</td>
+            </tr>
+            <tr class="row-best">
+              <td><code>USDC/USDT</code> SVB Depeg</td>
+              <td>70.41%</td>
+              <td>69.10%</td>
+              <td>94.76%</td>
+              <td>13.67%</td>
+              <td class="hi-pos">94.69%</td>
+              <td class="hi-pos">13.35%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Three Core Takeaways</h3>
+      <ol>
+        <li><strong>Upside token rallies destroy client welfare (<code>PEPE/WETH</code>):</strong> As <code>PEPE/WETH</code> rallied +16,335.8%, volatile-denominated client budget exhaustion surged <strong>+39.11&nbsp;pp</strong> (13.61% &rarr; 52.72%) and social welfare fell <strong>&minus;16.43&nbsp;pp</strong> (94.75% &rarr; 78.32%). Intraday pullbacks still exposed providers to &minus;15.09% single-batch haircuts.</li>
+        <li><strong>Downside crashes wipe out providers (<code>WLUNA/WETH</code>):</strong> Providers holding 18-epoch unsettled vouchers suffered a <strong>&minus;38.33% mean downside haircut</strong> and a <strong>&minus;98.93% worst-batch wipeout</strong>&mdash;delivering GPU compute essentially for free.</li>
+        <li><strong>Circle USDC remains 20.9&times; safer even under SVB:</strong> Even during the worst institutional banking shock in USDC's history (&minus;11.7% instantaneous trough), bounded mean-reversion across 18 epochs capped worst-batch provider loss at <strong>&minus;4.73%</strong> (mean downside &minus;1.44%) while holding client allocative efficiency at <strong>94.69%</strong> (&minus;0.07&nbsp;pp vs. a perfect peg).</li>
+      </ol>
+
+      <h2 id="rail">4. First-Class Circle USDC Rail in Amortia</h2>
+      <p>
+        Guided directly by these measurements, Amortia provides first-class ERC-20 Circle USDC channels alongside ETH in <code>EscrowBatchSettlement.sol</code> (targeting native Base USDC <code>0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</code>). <code>depositToken()</code> uses exact balance-delta custody accounting so fee-on-transfer tokens cannot break solvency conservation:
+      </p>
+
+      <div class="code-wrap">
+        <div class="code-bar">
+          <span>contracts/src/EscrowBatchSettlement.sol &middot; lines 236&ndash;249</span>
+          <a href="https://github.com/amortia/amortia/blob/main/contracts/src/EscrowBatchSettlement.sol#L236-L249" target="_blank" rel="noopener">View on GitHub &#8599;</a>
+        </div>
+        <pre class="code-body"><span class="kw">function</span> <span class="fn">depositToken</span>(<span class="ty">address</span> token, <span class="ty">uint256</span> amount)
+    <span class="kw">external</span> <span class="kw">nonReentrant</span> <span class="kw">returns</span> (<span class="ty">uint256</span> received)
+{
+    <span class="fn">require</span>(token != <span class="ty">address</span>(0), <span class="str">"zero token"</span>);
+    <span class="fn">require</span>(amount &gt; 0, <span class="str">"zero deposit"</span>);
+
+    <span class="ty">uint256</span> balBefore = <span class="ty">IERC20Minimal</span>(token).<span class="fn">balanceOf</span>(<span class="ty">address</span>(<span class="kw">this</span>));
+    <span class="fn">_safeTransferFrom</span>(token, msg.sender, <span class="ty">address</span>(<span class="kw">this</span>), amount);
+    <span class="ty">uint256</span> balAfter = <span class="ty">IERC20Minimal</span>(token).<span class="fn">balanceOf</span>(<span class="ty">address</span>(<span class="kw">this</span>));
+    <span class="fn">require</span>(balAfter &gt; balBefore, <span class="str">"no tokens received"</span>);
+
+    received = balAfter - balBefore;
+    tokenEscrowBalance[token][msg.sender] += received;
+    totalTokenLiabilities[token] += received;
+    <span class="kw">emit</span> <span class="fn">TokenDeposited</span>(token, msg.sender, received);
+}</pre>
+      </div>
+
+      <h2 id="caveats">5. Residual Depeg Caveats &amp; Citation</h2>
+      <div class="callout amber">
+        <div class="callout-title">Honest Production Caveats</div>
+        <ul>
+          <li><strong>Residual Issuer &amp; Banking Tail Risk:</strong> Regulated fiat-backed stablecoins cut settlement insolvency risk by ~21&times; vs. volatile tokens, but do not eliminate tail risk completely (as SVB's &minus;4.73% worst 18-epoch haircut illustrates). High-volume operators can shorten settlement horizons (\(H\)) or accept multiple independent stablecoins via <code>TokenCumulativeVoucher</code>'s per-token channel keys.</li>
+          <li><strong>Mainnet Audit Reminder:</strong> As noted in <a href="l2-gas-amortization.html">TN-01</a>, <code>EscrowBatchSettlement.sol</code> passes 15/15 Foundry ETH+ERC-20 fuzz tests and Slither CI, but should undergo an independent commercial smart-contract audit prior to holding significant Base Mainnet USDC TVL.</li>
+        </ul>
+      </div>
+
+      <div class="cite-box">
+        <div class="toc-title" style="margin-bottom:0;">Cite this Technical Note (BibTeX)</div>
+        <pre>@techreport{landes2026amortia_usdc,
+  title       = {Stablecoin Denomination and Two-Sided Solvency Under Currency Depeg Shocks},
+  author      = {Landes, Julius Lhamo},
+  institution = {Amortia Research},
+  number      = {TN-04},
+  year        = {2026},
+  month       = {December},
+  url         = {https://amortia.cloud/research/usdc-depeg-solvency.html}
+}</pre>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="foot-container">
+      <div class="foot-top">
+        <div>
+          <a class="brand" href="/" style="margin-bottom:8px;">
+            <img src="../brand/svg/amortia-mark.svg" alt="Amortia" />
+            <span class="brand-word">Amort<span class="accent">ia</span></span>
+          </a>
+          <div style="font-size:13.5px;color:var(--muted);max-width:360px;">
+            Empirical benchmarks, mechanism design, and open-source economic infrastructure for MCP &amp; A2A agents.
+          </div>
+        </div>
+        <div class="foot-links">
+          <a href="/">Home</a>
+          <a href="../research.html">Research</a>
+          <a href="../docs/">Documentation</a>
+          <a href="../brand/brand-kit.html">Brand Kit</a>
+          <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://pypi.org/project/amortia/" target="_blank" rel="noopener">PyPI</a>
+          <a href="../legal.html">Legal &amp; Privacy</a>
+        </div>
+      </div>
+      <div class="foot-legal">
+        <span>&copy; 2026 Julius Lhamo Landes &mdash; Amortia&trade;. Open-source SDK licensed under Apache-2.0.</span>
+        <span>Zurich, Switzerland &middot; <a href="../legal.html">Impressum &amp; Privacy</a> &middot; <a href="mailto:julius.landes@amortia.cloud">julius.landes@amortia.cloud</a></span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
