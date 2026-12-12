@@ -290,7 +290,7 @@
       <div class="sec-head">
         <div class="eyebrow">Published Technical Notes &middot; Empirical Benchmarks</div>
         <h2>Measured Results Powering Amortia</h2>
-        <p>Seven empirical benchmark studies published as standalone HTML technical notes (with KaTeX math) and downloadable LaTeX PDF papers.</p>
+        <p>Eight empirical benchmark studies published as standalone HTML technical notes (with KaTeX math) and downloadable LaTeX PDF papers.</p>
       </div>
 
       <div class="grid-2">
@@ -433,35 +433,31 @@
             <a class="link-live link-live-pdf" href="research/papers/amortia-outcome-slashing.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
           </div>
         </article>
-      </div>
-    </div>
-  </section>
 
-  <!-- Section 2: Upcoming Research Benchmarks (v0.4.0+ Engines) -->
-  <section id="upcoming">
-    <div class="container">
-      <div class="sec-head">
-        <div class="eyebrow">Upcoming Benchmark Suite &middot; Amortia v0.4.1+</div>
-        <h2>Next Benchmark in Progress</h2>
-        <p>Upcoming evaluation targeting Base Mainnet multi-tenant USDC and ERC-4337 smart-wallet settlement rails.</p>
-      </div>
-
-      <div class="grid-2">
-        <article class="paper-card">
+        <article class="paper-card" style="border-color: rgba(56, 189, 248, 0.4);">
           <div class="paper-top">
-            <span class="badge badge-soon">COMING SOON &middot; BENCHMARK</span>
-            <span class="badge badge-format">BASE MAINNET USDC &amp; ERC-4337</span>
+            <span class="badge badge-verified">FOUNDRY SOLC 0.8.26 &middot; 56 RUNS</span>
+            <span class="badge badge-format">TN-08 &middot; PUBLISHED (HTML &amp; PDF)</span>
           </div>
-          <h3>Base Mainnet USDC Multi-Tenant Settlement &amp; Smart-Wallet Signers</h3>
+          <h3><a href="research/usdc-smart-wallets.html" style="color:inherit;">Base Mainnet USDC Multi-Tenant Settlement &amp; Smart-Wallet Signers</a></h3>
           <p>
-            End-to-end gas, finality, and paymaster ergonomics comparing EOA EIP-712 signers vs. ERC-1271 / Coinbase CDP Smart Wallet accounts settling high-frequency MCP tool workloads on Base Mainnet.
+            Compares EOA EIP-712, Coinbase CDP 1-of-1, Session-Key, and 2-of-3 Safe ERC-1271 signers across 100-tenant Base USDC batches&mdash;proving enterprise custody adds &lt;$0.45/1M calls and bounded <code>staticcall{50k}</code> blocks gas-bomb DoS.
           </p>
+          <div class="stat-row">
+            <span class="stat-pill"><strong>+$0.10&ndash;$0.45</strong> / 1M ERC-1271</span>
+            <span class="stat-pill"><strong>+$0.0011</strong> gasless 4337</span>
+            <span class="stat-pill"><strong>49/49</strong> DoS liveness</span>
+          </div>
+          <div class="paper-actions">
+            <a class="link-live link-live-primary" href="research/usdc-smart-wallets.html">Read HTML Article &rarr;</a>
+            <a class="link-live link-live-pdf" href="research/papers/amortia-usdc-smart-wallets.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
+          </div>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- Section 3: Dedicated amortia-research Repo Preview -->
+  <!-- Section 2: Dedicated amortia-research Repo Preview -->
   <section id="repo">
     <div class="container">
       <div class="repo-banner">

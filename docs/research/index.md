@@ -17,12 +17,7 @@ Browse the full visual showcase on **[amortia.cloud/research.html](https://amort
 | **TN-05 · Tail-Latency PID vs. Call-Count EIP-1559** | 10-seed $G/G/8$ GPU heavy-tailed reasoning benchmark (unified 42 req/s baseline) | **$88.9\%$–$90.4\%$** urgent SLA goodput · **$0.70\text{ s}$** wave p95 ($21.6\times$ lower) · **#1 SLA welfare** in all 3 regimes | [Read HTML](https://amortia.cloud/research/latency-pid-vs-eip1559.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-latency-pid-vs-eip1559.pdf) |
 | **TN-06 · Priority SLA Lanes & Tip-Spread Equilibrium** | 10-seed $G/G/8$ sweep ($\rho \le 1.35$), Wardrop IC equilibrium, & live `asyncio` `AsyncPriorityGate` | **$190.5\text{ ms}$** urgent p95 (**$99.8\%$** SLA) @ 135% load · **$65.1\% \to 0.7\%$** starvation cut · **$9.50\times$** live speedup ($0.71\,\mu\text{s}$/op) | [Read HTML](https://amortia.cloud/research/priority-lanes-isolation.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-priority-lanes-isolation.pdf) |
 | **TN-07 · Outcome Billing & Optimistic Schema Slashing** | 800 live signed ASGI fault-injection calls + Foundry Solc 0.8.26 (`StakeSlashingAdapter.sol`) | **$100\%$** 0-wei fault protection (**$0.34\,\mu\text{s}$**) · **$356\times$–$3{,}563\times$** L2 gas cut · **$3.71\times$** refute defense | [Read HTML](https://amortia.cloud/research/outcome-slashing.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-outcome-slashing.pdf) |
-
----
-
-## Upcoming `amortia-research` Benchmark *(v0.4.1+ Engines)*
-
-- **Base Mainnet USDC & ERC-4337 / ERC-1271 Signers:** End-to-end gas & paymaster benchmarks for smart-wallet agent accounts. *(Coming Soon)*
+| **TN-08 · Base Mainnet USDC & Smart-Wallet Signers** | Foundry Solc 0.8.26 (56 EVM gas runs: EOA, 1-of-1, Session-Key, 2-of-3 Safe, GasBomb DoS) | **$+\$0.10$–$\$0.45$/1M** ERC-1271 premium · **$+\$0.0011$** gasless 4337 · **$49/49$** DoS liveness | [Read HTML](https://amortia.cloud/research/usdc-smart-wallets.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-usdc-smart-wallets.pdf) |
 
 ---
 
