@@ -22,6 +22,7 @@ import uvicorn
 from eth_account import Account
 from fastapi import FastAPI
 
+from econ_core.cloud import CloudControlPlaneClient
 from econ_core.identity import BASE_SEPOLIA_ERC8004_REGISTRY, DEFAULT_ANVIL_ERC8004_REGISTRY
 from econ_proxy.app import EconProxyState, create_proxy_app
 from econ_proxy.telemetry import ProxyTelemetry, TelemetryConfig
@@ -203,6 +204,33 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["text", "json"],
         default=os.environ.get("ECON_LOG_FORMAT", "text"),
         help="Structured audit log format: text | json (or env ECON_LOG_FORMAT)",
+    )
+    parser.add_argument(
+        "--cloud-url",
+        default=os.environ.get("ECON_CLOUD_URL") or os.environ.get("AMORTIA_CLOUD_URL"),
+        help="Optional Amortia Cloud control-plane URL (env ECON_CLOUD_URL)",
+    )
+    parser.add_argument(
+        "--cloud-api-key",
+        default=os.environ.get("ECON_CLOUD_API_KEY") or os.environ.get("AMORTIA_CLOUD_API_KEY"),
+        help="Scoped Amortia Cloud API key amk_live_... (env ECON_CLOUD_API_KEY)",
+    )
+    parser.add_argument(
+        "--cloud-agent-id",
+        default=os.environ.get("ECON_CLOUD_AGENT_ID") or os.environ.get("AMORTIA_CLOUD_AGENT_ID"),
+        help="Agent policy ID registered in Amortia Cloud (env ECON_CLOUD_AGENT_ID)",
+    )
+    parser.add_argument(
+        "--cloud-fail-mode",
+        choices=["closed", "open"],
+        default=os.environ.get("ECON_CLOUD_FAIL_MODE", "closed"),
+        help="Control-plane unreachable behavior: closed (block, default) | open (env ECON_CLOUD_FAIL_MODE)",
+    )
+    parser.add_argument(
+        "--cloud-usd-per-unit",
+        type=float,
+        default=_env_float("ECON_CLOUD_USD_PER_UNIT", 0.05),
+        help="USD per metered unit for Amortia Cloud spend reporting (env ECON_CLOUD_USD_PER_UNIT)",
     )
     return parser
 
@@ -414,6 +442,13 @@ def build_app_from_args(argv: Sequence[str] | None = None) -> tuple[argparse.Nam
     )
     args.rpc_url = args.rpc_url if args.rpc_url is not None else preset["rpc_url"]
 
+    cloud_client = CloudControlPlaneClient.from_env(
+        cloud_url=args.cloud_url,
+        api_key=args.cloud_api_key,
+        agent_id=args.cloud_agent_id,
+        fail_mode=args.cloud_fail_mode,
+        usd_per_unit=args.cloud_usd_per_unit,
+    )
     mode: Literal["eip1559", "amm"] = args.pricing
     state = EconProxyState(
         upstream_url=args.target,
@@ -430,6 +465,7 @@ def build_app_from_args(argv: Sequence[str] | None = None) -> tuple[argparse.Nam
         sla_contract=args.sla_contract,
         storage_url=args.storage_url,
         settlement_token=args.settlement_token,
+        cloud_client=cloud_client,
     )
     telemetry = ProxyTelemetry(
         TelemetryConfig(

@@ -9,6 +9,7 @@ Top-level convenience facade re-exporting the core symbols from ``econ_core``,
 from __future__ import annotations
 
 from econ_core.audit import AuditLedger, verify_audit_ledger
+from econ_core.cloud import CloudControlPlaneClient, CloudPolicyBlockedError
 from econ_core.identity import build_did_document, format_agent_did, parse_agent_did
 from econ_core.pricing import EIP1559Controller, VirtualAMMPool
 from econ_proxy.app import EconProxyState, create_proxy_app
@@ -21,6 +22,8 @@ __version__ = "0.1.2"
 __all__ = [
     "AuditLedger",
     "BudgetExceededError",
+    "CloudControlPlaneClient",
+    "CloudPolicyBlockedError",
     "EIP1559Controller",
     "EconProxyState",
     "EconomicMCPClient",

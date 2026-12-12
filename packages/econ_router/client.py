@@ -12,6 +12,7 @@ from eth_account import Account
 from web3 import Web3
 
 from econ_core.audit import AuditLedger
+from econ_core.cloud import CloudControlPlaneClient, CloudPolicyBlockedError
 from econ_core.identity import ERC8004IdentityResolver, IdentityVerificationError
 from econ_core.schemas import CumulativeVoucher, MeteredReceipt
 from econ_core.vouchers import (
@@ -63,6 +64,7 @@ class EconomicMCPClient:
         identity_resolver: ERC8004IdentityResolver | None = None,
         require_verified_identity: bool = False,
         audit_log_path: str | Path | None = None,
+        cloud_client: CloudControlPlaneClient | None = None,
     ) -> None:
         self.private_key = private_key
         self.address = Account.from_key(private_key).address
@@ -76,6 +78,7 @@ class EconomicMCPClient:
         self.identity_resolver = identity_resolver
         self.require_verified_identity = require_verified_identity
         self.audit_ledger = AuditLedger(audit_log_path) if audit_log_path is not None else None
+        self.cloud_client = cloud_client
         self._channels: dict[str, ChannelTracker] = {}
 
     def _verify_quote_identity(self, quote: dict[str, Any]) -> None:
@@ -141,6 +144,15 @@ class EconomicMCPClient:
             voucher: CumulativeVoucher | None = None
             if tracker.last_quote is not None:
                 self._verify_quote_identity(tracker.last_quote)
+                if self.cloud_client is not None:
+                    est_usd = self.cloud_client.estimate_usd(metered_units=float(self.max_units_per_call))
+                    dec = await self.cloud_client.authorize(
+                        provider_did=str(tracker.last_quote.get("agent_did", "")),
+                        endpoint=endpoint,
+                        requested_usd=est_usd,
+                    )
+                    if not dec.allowed:
+                        raise CloudPolicyBlockedError(dec.decision, dec.reason, dec.http_status)
                 voucher = self._build_signed_voucher(tracker.last_quote, tracker)
                 headers["X-PAYMENT"] = encode_payment_header(voucher)
 
@@ -174,7 +186,30 @@ class EconomicMCPClient:
                             voucher=voucher,
                             receipt=receipt,
                         )
+                    if self.cloud_client is not None and tracker.last_quote is not None:
+                        unit_p = max(1, int(tracker.last_quote["unit_price_wei"]))
+                        actual_usd = self.cloud_client.estimate_usd(
+                            metered_units=max(1.0, receipt.actual_cost / unit_p),
+                            raw_amount=receipt.actual_cost,
+                        )
+                        await self.cloud_client.ingest_receipt(
+                            provider_did=str(tracker.last_quote.get("agent_did", "")),
+                            receipt=receipt,
+                            actual_cost_usd=actual_usd,
+                        )
                     return resp_json, receipt
+
+                if resp.headers.get("X-Amortia-Decision"):
+                    err_body = {}
+                    try:
+                        err_body = resp.json()
+                    except ValueError:
+                        pass
+                    raise CloudPolicyBlockedError(
+                        str(resp.headers["X-Amortia-Decision"]),
+                        str(err_body.get("reason", resp.text)),
+                        resp.status_code,
+                    )
 
                 if resp.status_code == 402:
                     if attempt >= self.max_retries_per_call:
@@ -183,6 +218,15 @@ class EconomicMCPClient:
                         )
                     quote = resp.json()["x402"]
                     self._verify_quote_identity(quote)
+                    if self.cloud_client is not None:
+                        est_usd = self.cloud_client.estimate_usd(metered_units=float(self.max_units_per_call))
+                        dec = await self.cloud_client.authorize(
+                            provider_did=str(quote.get("agent_did", "")),
+                            endpoint=endpoint,
+                            requested_usd=est_usd,
+                        )
+                        if not dec.allowed:
+                            raise CloudPolicyBlockedError(dec.decision, dec.reason, dec.http_status)
                     tracker.last_quote = quote
                     voucher = self._build_signed_voucher(quote, tracker)
                     headers["X-PAYMENT"] = encode_payment_header(voucher)

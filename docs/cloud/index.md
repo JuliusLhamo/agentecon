@@ -34,8 +34,22 @@ Evaluate every outbound agent tool or A2A call against centralized organization 
 - **Pinned `did:erc8004` allowlists** (`BLOCK_DID_NOT_ALLOWED` → HTTP `403`)
 - **Instant per-agent or global emergency kill-switch** (`BLOCK_KILL_SWITCH` → HTTP `429`)
 
-### 2. Drop-In Gateway Enforcement (`ForwardAuth` / `ext_authz`)
-Plug Amortia Cloud directly into the API gateway you already run—zero agent code changes required:
+### 2. Connect Any Open-Source Sidecar or Gateway in 30 Seconds
+
+Connect any running `amortia-proxy`, `wrap_fastmcp()` server, or `EconomicMCPClient` to **Amortia Cloud** using a scoped Organization API Key (`amk_live_...`)—zero upstream code changes:
+
+=== "Amortia Sidecar (`amortia-proxy`)"
+
+    ```bash
+    export ECON_CLOUD_URL="https://app.amortia.cloud"
+    export ECON_CLOUD_API_KEY="amk_live_YOUR_SCOPED_KEY"
+    export ECON_CLOUD_AGENT_ID="defi-risk-orchestrator"
+    export ECON_CLOUD_FAIL_MODE="closed"   # "closed" (block on outage) or "open"
+
+    amortia-proxy --target http://127.0.0.1:8000 --network base-sepolia --port 8080
+    ```
+
+    Every paid call evaluates `POST /api/v1/authorize` before touching upstream compute (obeying your live Kill-Switch and daily USD caps) and ships the provider-signed EIP-191 receipt straight into your WORM Audit Vault.
 
 === "Traefik ForwardAuth"
 
@@ -47,6 +61,7 @@ Plug Amortia Cloud directly into the API gateway you already run—zero agent co
             address: "https://app.amortia.cloud/api/v1/ext-authz"
             trustForwardHeader: true
             authRequestHeaders:
+              - "Authorization"          # Bearer amk_live_...
               - "X-Agent-Id"
               - "X-Provider-Did"
               - "X-Estimated-Cost-Usd"
@@ -68,7 +83,7 @@ Plug Amortia Cloud directly into the API gateway you already run—zero agent co
         proxy_pass https://app.amortia.cloud/api/v1/ext-authz;
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
-        proxy_set_header X-Org-Id "your-org-slug";
+        proxy_set_header Authorization "Bearer amk_live_YOUR_SCOPED_KEY";
         proxy_set_header X-Agent-Id $http_x_agent_id;
         proxy_set_header X-Original-URI $request_uri;
     }

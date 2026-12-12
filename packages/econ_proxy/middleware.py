@@ -27,6 +27,7 @@ from typing import Any, Literal
 import httpx
 from fastapi import FastAPI
 
+from econ_core.cloud import CloudControlPlaneClient
 from econ_proxy.app import EconProxyState, create_proxy_app
 from econ_proxy.cli import DEFAULT_DEV_PK, NETWORK_PRESETS
 from econ_proxy.telemetry import ProxyTelemetry, TelemetryConfig
@@ -54,6 +55,11 @@ def wrap_asgi_app(
     otlp_endpoint: str | None = None,
     log_format: Literal["text", "json"] = "json",
     telemetry: ProxyTelemetry | None = None,
+    cloud_url: str | None = None,
+    cloud_api_key: str | None = None,
+    cloud_agent_id: str | None = None,
+    cloud_fail_mode: str = "closed",
+    cloud_client: CloudControlPlaneClient | None = None,
 ) -> FastAPI:
     """Wrap any unmodified ASGI MCP/A2A app in-process with the full AgentEcon sidecar."""
     if network not in NETWORK_PRESETS:
@@ -68,6 +74,12 @@ def wrap_asgi_app(
     eff_sla = sla_contract if sla_contract is not None else preset["sla_contract"]
     eff_rpc = rpc_url if rpc_url is not None else preset["rpc_url"]
 
+    eff_cloud = cloud_client or CloudControlPlaneClient.from_env(
+        cloud_url=cloud_url,
+        api_key=cloud_api_key,
+        agent_id=cloud_agent_id,
+        fail_mode=cloud_fail_mode,
+    )
     state = EconProxyState(
         upstream_url="http://inprocess-mcp.local",
         provider_private_key=eff_key,
@@ -83,6 +95,7 @@ def wrap_asgi_app(
         sla_contract=str(eff_sla) if eff_sla else None,
         storage_url=storage_url or os.environ.get("ECON_STORAGE_URL"),
         settlement_token=settlement_token or os.environ.get("ECON_SETTLEMENT_TOKEN"),
+        cloud_client=eff_cloud,
     )
     obs = telemetry or ProxyTelemetry(
         TelemetryConfig(

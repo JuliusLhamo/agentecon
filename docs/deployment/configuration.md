@@ -55,6 +55,15 @@ Explicit CLI Flag  >  Environment Variable (ECON_*)  >  Network Preset (ECON_NET
 | `ECON_MLFLOW_EXPERIMENT` | `--mlflow-experiment` | `econ-proxy` | MLflow experiment name |
 | `ECON_OTLP_ENDPOINT` | `--otlp-endpoint` | *(derived)* | Explicit OTLP/HTTP traces URL (also reads `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`) |
 
+### Optional Amortia Cloud Control Plane
+| Environment Variable | CLI Flag | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `ECON_CLOUD_URL` | `--cloud-url` | *(disabled)* | Amortia Cloud base URL (e.g., `https://app.amortia.cloud`) |
+| `ECON_CLOUD_API_KEY` | `--cloud-api-key` | *(disabled)* | Scoped organization API key (`amk_live_...`) |
+| `ECON_CLOUD_AGENT_ID` | `--cloud-agent-id` | `default-agent` | Policy ID in Amortia Cloud (overridable per call via `X-Agent-Id`) |
+| `ECON_CLOUD_FAIL_MODE` | `--cloud-fail-mode` | `closed` | Behavior if control plane is unreachable: `closed` (HTTP `503`) or `open` |
+| `ECON_CLOUD_USD_PER_UNIT` | `--cloud-usd-per-unit` | `0.05` | USD per metered unit when reporting non-USDC calls to the Spend Firewall |
+
 ---
 
 ## 3. Proxy HTTP Endpoints Reference

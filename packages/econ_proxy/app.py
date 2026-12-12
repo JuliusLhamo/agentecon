@@ -15,6 +15,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from web3 import Web3
 
+from econ_core.cloud import CloudControlPlaneClient
 from econ_core.identity import (
     BASE_SEPOLIA_ERC8004_REGISTRY,
     DEFAULT_ANVIL_ERC8004_REGISTRY,
@@ -124,6 +125,7 @@ class EconProxyState:
         storage_url: str | None = None,
         voucher_store: VoucherStore | None = None,
         settlement_token: str | None = None,
+        cloud_client: CloudControlPlaneClient | None = None,
     ) -> None:
         self.upstream_url = upstream_url.rstrip("/")
         self.provider_private_key = provider_private_key
@@ -169,6 +171,9 @@ class EconProxyState:
         )
         self.channels: dict[tuple[str, int], ChannelLedgerEntry] = {}
         self.metrics = ProxyMetricsRegistry()
+        self.cloud_client: CloudControlPlaneClient | None = (
+            cloud_client if cloud_client is not None else CloudControlPlaneClient.from_env()
+        )
         self._hydrate_channels_from_store()
 
     def _hydrate_channels_from_store(self) -> None:
@@ -410,6 +415,50 @@ def create_proxy_app(
                     }
                 )
 
+            # Optional Amortia Cloud Spend Firewall & Global Kill-Switch pre-call check
+            cloud_agent_id = request.headers.get("X-Agent-Id") or None
+            if state.cloud_client is not None:
+                est_usd = state.cloud_client.estimate_usd(
+                    metered_units=max(1.0, voucher.max_call_cost / max(1, unit_price)),
+                    raw_amount=voucher.max_call_cost,
+                    is_usdc_token=state.settlement_token is not None,
+                )
+                decision = await state.cloud_client.authorize(
+                    provider_did=state.agent_did,
+                    endpoint=f"{state.upstream_url}{upstream_path}",
+                    requested_usd=est_usd,
+                    agent_id=cloud_agent_id,
+                )
+                if not decision.allowed:
+                    state.metrics.record_request(
+                        upstream_path, method, decision.http_status, decision.decision.lower()
+                    )
+                    obs.log_event(
+                        "cloud_firewall_blocked",
+                        path=upstream_path,
+                        method=method,
+                        tool=tool_name or None,
+                        status_code=decision.http_status,
+                        decision=decision.decision,
+                        reason=decision.reason,
+                    )
+                    block_headers = {"X-Amortia-Decision": decision.decision}
+                    if decision.remaining_budget_usd is not None:
+                        block_headers["X-Amortia-Remaining-Budget-Usd"] = (
+                            f"{decision.remaining_budget_usd:.4f}"
+                        )
+                    if decision.http_status == 429:
+                        block_headers["Retry-After"] = "60"
+                    return JSONResponse(
+                        status_code=decision.http_status,
+                        content={
+                            "error": "amortia_cloud_blocked",
+                            "decision": decision.decision,
+                            "reason": decision.reason,
+                        },
+                        headers=block_headers,
+                    )
+
             wants_sse = (
                 "text/event-stream" in request.headers.get("accept", "").lower()
                 or method in ("tasks/sendSubscribe", "message/stream")
@@ -486,6 +535,18 @@ def create_proxy_app(
                         overhead_ms=max(0.0, (time.perf_counter() - req_t0 - elapsed_stream_s) * 1000.0),
                         upstream_ms=elapsed_stream_s * 1000.0,
                     )
+                    if state.cloud_client is not None:
+                        actual_usd = state.cloud_client.estimate_usd(
+                            metered_units=float(stream_units),
+                            raw_amount=stream_cost,
+                            is_usdc_token=state.settlement_token is not None,
+                        )
+                        await state.cloud_client.ingest_receipt(
+                            provider_did=state.agent_did,
+                            receipt=stream_receipt,
+                            actual_cost_usd=actual_usd,
+                            agent_id=cloud_agent_id,
+                        )
                     obs.log_event(
                         "paid_stream_completed",
                         path=upstream_path,
@@ -592,6 +653,19 @@ def create_proxy_app(
                         "econ.cumulative_metered_wei": new_metered,
                         "econ.sla_signed": sla_signed,
                     }
+                )
+
+            if state.cloud_client is not None:
+                actual_usd = state.cloud_client.estimate_usd(
+                    metered_units=float(metered_units),
+                    raw_amount=actual_cost,
+                    is_usdc_token=state.settlement_token is not None,
+                )
+                await state.cloud_client.ingest_receipt(
+                    provider_did=state.agent_did,
+                    receipt=receipt,
+                    actual_cost_usd=actual_usd,
+                    agent_id=cloud_agent_id,
                 )
 
             total_ms = (time.perf_counter() - req_t0) * 1000.0

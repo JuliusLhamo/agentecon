@@ -42,6 +42,11 @@ amortia-proxy --target http://127.0.0.1:8000 [OPTIONS]
 | `--mlflow-experiment` | `ECON_MLFLOW_EXPERIMENT` | `econ-proxy` | MLflow experiment name |
 | `--otlp-endpoint` | `ECON_OTLP_ENDPOINT` | *(derived)* | Explicit OTLP/HTTP traces URL |
 | `--log-format` | `ECON_LOG_FORMAT` | `text` | Structured audit log format (`text` or `json`) |
+| `--cloud-url` | `ECON_CLOUD_URL` | *(disabled)* | Optional Amortia Cloud control-plane URL |
+| `--cloud-api-key` | `ECON_CLOUD_API_KEY` | *(disabled)* | Scoped `amk_live_...` organization API key |
+| `--cloud-agent-id` | `ECON_CLOUD_AGENT_ID` | `default-agent` | Agent policy ID in Amortia Cloud |
+| `--cloud-fail-mode` | `ECON_CLOUD_FAIL_MODE` | `closed` | Unreachable behavior: `closed` (block) or `open` |
+| `--cloud-usd-per-unit` | `ECON_CLOUD_USD_PER_UNIT` | `0.05` | USD per metered unit for cloud spend reporting |
 
 ---
 
