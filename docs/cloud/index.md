@@ -4,8 +4,7 @@ The open-source **Apache-2.0** runtime (`amortia-proxy`, `econ_router`, `amortia
 
 **Amortia Cloud** is the managed multi-tenant **Spend Firewall, Emergency Kill-Switch, and Cryptographic WORM Audit Vault** built for teams operating fleets of autonomous MCP and A2A agents in regulated or production environments.
 
-[Sign In to Amortia Cloud](https://app.amortia.cloud/){ .md-button .md-button--primary }
-[Book a Live Control-Plane Demo](https://cal.com/amortia-julius-landes/amortia-demo){ .md-button }
+[Request Private Beta Access (Book Demo)](https://cal.com/amortia-julius-landes/amortia-demo){ .md-button .md-button--primary }
 [Contact Engineering](mailto:julius.landes@amortia.cloud){ .md-button }
 
 ---
