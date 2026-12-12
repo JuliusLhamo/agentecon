@@ -23,20 +23,7 @@ Layer 1  Runtime      LLMs (vLLM, Claude, GPT, Gemini) · Frameworks (FastMCP, L
 
 ## End-to-End Component Topology
 
-```text
-Client / Orchestrator                       Provider Pod / Host (Private Network)
-┌─────────────────────────────────┐         ┌────────────────────────┐      ┌─────────────────────────┐
-│ AI Agent / IDE Host             │         │ amortia-proxy (:8080)  │      │ Unmodified MCP / A2A    │
-│   └─ econ_router / bridge       │──HTTP──▶│  · HTTP 402 / EIP-1559 │─────▶│  Server (:8000)         │
-│        └─ JSONL Audit Ledger    │◀─200────│  · SHA-256 receipts    │ 127  │  (Not publicly exposed) │
-└────────────────┬────────────────┘         │  · /metrics & OTLP     │ .0.0 └─────────────────────────┘
-                 │                          └───────────┬────────────┘  .1
-                 │ eth_call agents(id)                  │ SQLite WAL / Postgres
-                 ▼                                      ▼
-┌─────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ Base Layer-2 (8453 / 84532):  ERC-8004 Registry  ·  EscrowBatchSettlement (ETH/USDC)  ·  Settler    │
-└─────────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
+![Amortia End-to-End System Topology](../assets/amortia-architecture.svg){ .excalidraw-img }
 
 ### Key Architectural Boundaries
 

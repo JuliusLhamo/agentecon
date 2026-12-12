@@ -6,28 +6,7 @@ This page traces the exact wire protocol between an `econ_router` client, an `am
 
 ## Sequence Diagram
 
-```text
-Client (econ_router)              Sidecar (amortia-proxy)          Upstream (:8000)       Base L2
-        │                                    │                            │                  │
-        │ 1. GET /.well-known/did.json       │                            │                  │
-        │    GET /.well-known/agent.json     │                            │                  │
-        ├───────────────────────────────────▶│                            │                  │
-        │ 2. [Optional] eth_call agents(id)  │                            │                  │
-        ├────────────────────────────────────┼────────────────────────────┼─────────────────▶│
-        │ 3. POST /mcp or /a2a (no payment)  │                            │                  │
-        ├───────────────────────────────────▶│                            │                  │
-        │ 4. HTTP 402 Quote (price, DID, L2) │                            │                  │
-        │◀───────────────────────────────────┤                            │                  │
-        │ 5. Budget cap -> Sign EIP-712      │                            │                  │
-        │    POST + X-PAYMENT                │                            │                  │
-        ├───────────────────────────────────▶│ 6. Forward unmodified call │                  │
-        │                                    ├───────────────────────────▶│                  │
-        │                                    │    JSON-RPC or SSE stream  │                  │
-        │ 7. HTTP 200 + X-PAYMENT-RESPONSE   │◀───────────────────────────┤                  │
-        │◀───────────────────────────────────┤                            │                  │
-        │    Verify SHA-256 -> Audit JSONL   │ 8. [Async] settleBatch() / settleBatchToken() │
-        │                                    ├────────────────────────────┼─────────────────▶│
-```
+![Amortia Request and Settlement Lifecycle](../assets/amortia-lifecycle.svg){ .excalidraw-img }
 
 ---
 
