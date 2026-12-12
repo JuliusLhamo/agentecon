@@ -11,7 +11,7 @@ Browse the full visual showcase on **[amortia.cloud/research.html](https://amort
 | Study | Scope & Dataset | Measured Outcome | Status |
 | :--- | :--- | :--- | :--- |
 | **L2 Batch Gas Amortization** | Live Base Sepolia (`EscrowBatchSettlement.sol`, ETH & USDC) | **$1{,}130.4\times$ gas cut** ($78.85$ L2 gas/call at $7{,}500$ calls/tx; $\$2.93$/1M calls); $\mathcal{O}(1)$ claims ($37{,}478$ gas) | [Read HTML](https://amortia.cloud/research/l2-gas-amortization.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-l2-gas-amortization.pdf) |
-| **Causal Guarded-DP Optimal Stopping** | $57{,}600$ real Base Mainnet blocks (`eth_feeHistory`, incl. 29.5 gwei surge) | **$+6.14\%$** Burst · **$+8.14\%$** Surge · **$+13.39\%$** across $86.6\times$ shift (vs. $-15.94\%$ naive online DP) | HTML & PDF · *Coming Soon* |
+| **Causal Guarded-DP Optimal Stopping** | $57{,}600$ real Base Mainnet blocks (`eth_feeHistory`, incl. 29.50 gwei surge) | **$+6.14\%$** Burst · **$+8.14\%$** Surge (+24.1 pp) · **$+13.39\%$** Shift (vs. $-15.94\%$ naive online DP) | [Read HTML](https://amortia.cloud/research/guarded-dp-stopping.html) · [PDF Paper](https://amortia.cloud/research/papers/amortia-guarded-dp-stopping.pdf) |
 | **LLM Retry-Storm Containment** | 7 live Apple Silicon `vllm-metal` models (`1.5B`–`14.8B`) | **$23.9\times$–$31.2\times$** spend suppression · **$0.47\%$** proxy latency overhead @ 14.8B · **$95.6\%$** EIP-1559 welfare | HTML & PDF · *Coming Soon* |
 | **Stablecoin Denomination & Depeg Risk** | $276{,}937$ live Uniswap V2 swap events across 4 crises | **USDC $21\times$ safer** ($-4.7\%$ SVB depeg worst-case vs. $-98.9\%$ `WLUNA/WETH` collapse) | HTML & PDF · *Coming Soon* |
 
