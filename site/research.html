@@ -288,9 +288,9 @@
   <section id="findings">
     <div class="container">
       <div class="sec-head">
-        <div class="eyebrow">Core Empirical Findings &middot; UZH BDLT Origin</div>
+        <div class="eyebrow">Published Technical Notes &middot; Empirical Benchmarks</div>
         <h2>Measured Results Powering Amortia</h2>
-        <p>All four core empirical benchmark studies are now published as standalone HTML technical notes (with KaTeX math) and downloadable LaTeX PDF papers.</p>
+        <p>Five empirical benchmark studies published as standalone HTML technical notes (with KaTeX math) and downloadable LaTeX PDF papers.</p>
       </div>
 
       <div class="grid-2">
@@ -373,6 +373,26 @@
             <a class="link-live link-live-pdf" href="research/papers/amortia-usdc-depeg-solvency.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
           </div>
         </article>
+
+        <article class="paper-card" style="border-color: rgba(56, 189, 248, 0.4);">
+          <div class="paper-top">
+            <span class="badge badge-verified">10-SEED G/G/8 GPU BENCHMARK</span>
+            <span class="badge badge-format">TN-05 &middot; PUBLISHED (HTML &amp; PDF)</span>
+          </div>
+          <h3><a href="research/latency-pid-vs-eip1559.html" style="color:inherit;">Tail-Latency PID vs. Call-Count EIP-1559 on Heavy-Tailed Reasoning Workloads</a></h3>
+          <p>
+            Benchmarks <code>LatencyPIDController</code> against call-count EIP-1559 and static FIFO caps under heavy-tailed reasoning mixes&mdash;uncovering the <em>zero-traffic freeze</em> and <em>multiplicative double-integrator</em> traps and proving velocity-form log-price PI.
+          </p>
+          <div class="stat-row">
+            <span class="stat-pill"><strong>89%&ndash;90%</strong> urgent SLA (all 3)</span>
+            <span class="stat-pill"><strong>0.70 s</strong> wave p95 (21.6&times;)</span>
+            <span class="stat-pill"><strong>#1</strong> welfare in all regimes</span>
+          </div>
+          <div class="paper-actions">
+            <a class="link-live link-live-primary" href="research/latency-pid-vs-eip1559.html">Read HTML Article &rarr;</a>
+            <a class="link-live link-live-pdf" href="research/papers/amortia-latency-pid-vs-eip1559.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
+          </div>
+        </article>
       </div>
     </div>
   </section>
@@ -387,17 +407,6 @@
       </div>
 
       <div class="grid-2">
-        <article class="paper-card">
-          <div class="paper-top">
-            <span class="badge badge-soon">COMING SOON &middot; BENCHMARK</span>
-            <span class="badge badge-format">LATENCY_PID vs. EIP-1559</span>
-          </div>
-          <h3>Tail-Latency PID vs. Call-Count EIP-1559 on Heavy-Tailed Reasoning Workloads</h3>
-          <p>
-            Benchmarks <code>LatencyPIDController</code> against call-count EIP-1559 and static rate limits under mixed short-lookup + long-chain reasoning prompts, measuring p95 SLA adherence, integral anti-windup stability, and goodput preservation.
-          </p>
-        </article>
-
         <article class="paper-card">
           <div class="paper-top">
             <span class="badge badge-soon">COMING SOON &middot; BENCHMARK</span>

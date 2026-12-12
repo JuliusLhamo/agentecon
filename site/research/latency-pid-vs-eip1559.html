@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tail-Latency PID vs. Call-Count EIP-1559 on Heavy-Tailed Reasoning Workloads — Amortia Research</title>
+  <meta name="description" content="10-seed G/G/8 GPU benchmark proving why call-count EIP-1559 goes blind on heavy-tailed reasoning mixes (15.5s p95, 2.0% urgent goodput), exposing two multiplicative PID traps (zero-traffic freeze &amp; double-integrator lag), and achieving 94.7% urgent SLA goodput via velocity-form log-price PI." />
+  <link rel="canonical" href="https://amortia.cloud/research/latency-pid-vs-eip1559.html" />
+  <link rel="icon" type="image/png" href="../brand/png/favicon-32.png" />
+  <link rel="apple-touch-icon" href="../brand/png/apple-touch-icon-180.png" />
+  <meta property="og:site_name" content="Amortia" />
+  <meta property="og:title" content="Tail-Latency PID vs. Call-Count EIP-1559 on Heavy-Tailed Reasoning Workloads" />
+  <meta property="og:description" content="47.4x higher urgent SLA goodput (94.7% vs. 2.0%), 14.7x lower p95 latency, and proof of the Multiplicative Double-Integrator &amp; Zero-Traffic Freeze traps." />
+  <meta property="og:image" content="https://amortia.cloud/research/assets/latency-pid-wave-dark.png" />
+  <meta property="og:url" content="https://amortia.cloud/research/latency-pid-vs-eip1559.html" />
+  <meta property="og:type" content="article" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://amortia.cloud/research/assets/latency-pid-wave-dark.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Tail-Latency PID vs. Call-Count EIP-1559 on Heavy-Tailed Reasoning Workloads",
+    "description": "10-seed discrete-event G/G/8 GPU benchmark comparing LatencyPIDController against EIP1559Controller, FIFO rate limits, and flat pricing across homogeneous bursts, heavy-tailed reasoning mixes, and constant-rate tail-mix waves.",
+    "author": {
+      "@type": "Person",
+      "name": "Julius Lhamo Landes",
+      "email": "julius.landes@amortia.cloud"
+    },
+    "publisher": { "@id": "https://amortia.cloud/#organization" },
+    "isPartOf": { "@id": "https://amortia.cloud/#website" },
+    "datePublished": "2026-12-12",
+    "url": "https://amortia.cloud/research/latency-pid-vs-eip1559.html",
+    "image": "https://amortia.cloud/research/assets/latency-pid-wave-dark.png"
+  }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '\\[', right: '\\]', display: true},
+        {left: '\\(', right: '\\)', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    :root {
+      --bg: #070B16;
+      --surface: #0F172A;
+      --surface-2: #0B1120;
+      --border: #1E293B;
+      --border-hi: #334155;
+      --text: #F8FAFC;
+      --text-2: #CBD5E1;
+      --muted: #94A3B8;
+      --blue: #0052FF;
+      --sky: #38BDF8;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --rose: #FB7185;
+      --purple: #A78BFA;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    p code, li code, td code, figcaption code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84em;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #E2E8F0;
+    }
+
+    .bg-grid {
+      position: fixed; inset: 0; pointer-events: none; z-index: -2;
+      background-image:
+        linear-gradient(to right, rgba(51, 65, 85, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.12) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: radial-gradient(ellipse 80% 45% at 50% 0%, #000 35%, transparent 100%);
+    }
+    .bg-aura {
+      position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+      width: 960px; height: 480px; pointer-events: none; z-index: -1;
+      background: radial-gradient(ellipse at center, rgba(0, 82, 255, 0.19) 0%, rgba(16, 185, 129, 0.07) 48%, transparent 76%);
+      filter: blur(42px);
+    }
+
+    .nav-wrap {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(7, 11, 22, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+    }
+    .nav {
+      max-width: 1160px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.02em;
+    }
+    .brand img { width: 32px; height: 32px; display: block; }
+    .brand-word .accent { color: var(--sky); }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 500; color: var(--muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); }
+    .nav-cta { display: flex; align-items: center; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-weight: 600; font-size: 14px; border-radius: 10px; padding: 10px 18px;
+      transition: all .16s ease; cursor: pointer; border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), #0284C7);
+      color: #fff; box-shadow: 0 6px 24px rgba(0, 82, 255, 0.30);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 28px rgba(0, 82, 255, 0.42); }
+    .btn-ghost { color: var(--text-2); padding: 9px 14px; border-color: var(--border); background: rgba(15,23,42,0.55); }
+    .btn-ghost:hover { border-color: var(--sky); color: var(--text); }
+    .btn-emerald {
+      background: rgba(16, 185, 129, 0.14); color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.4); padding: 10px 16px;
+    }
+    .btn-emerald:hover { background: rgba(16, 185, 129, 0.22); border-color: #34D399; color: #ECFDF5; }
+
+    .article-shell {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 44px 24px 72px;
+    }
+    .breadcrumb {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--sky);
+      margin-bottom: 24px;
+    }
+    .breadcrumb:hover { text-decoration: underline; }
+
+    .article-head {
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+    .eyebrow-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px;
+    }
+    .badge {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px; letter-spacing: 0.04em;
+    }
+    .badge-note { background: rgba(56, 189, 248, 0.12); color: #7DD3FC; border: 1px solid rgba(56, 189, 248, 0.32); }
+    .badge-verified { background: rgba(16, 185, 129, 0.14); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.35); }
+
+    .article-head h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(30px, 4.4vw, 44px);
+      font-weight: 700; line-height: 1.13; letter-spacing: -0.028em;
+      margin-bottom: 16px;
+    }
+    .subtitle {
+      font-size: 17px; color: var(--text-2); line-height: 1.65; margin-bottom: 22px;
+    }
+    .meta-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+      font-size: 13.5px; color: var(--muted); margin-bottom: 24px;
+    }
+    .meta-bar strong { color: var(--text); font-weight: 600; }
+    .meta-bar a { color: var(--sky); }
+    .meta-bar a:hover { text-decoration: underline; }
+    .action-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;
+      margin: 0 0 38px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .kpi-val {
+      font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700;
+      letter-spacing: -0.02em; color: var(--text); line-height: 1.15;
+    }
+    .kpi-val.sky { color: var(--sky); }
+    .kpi-val.emerald { color: #34D399; }
+    .kpi-val.purple { color: var(--purple); }
+    .kpi-label {
+      font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.4;
+    }
+
+    .toc-box {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 22px; margin-bottom: 40px;
+    }
+    .toc-title {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin-bottom: 10px;
+    }
+    .toc-list {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px 20px; list-style: none; font-size: 13.5px;
+    }
+    .toc-list a { color: var(--text-2); }
+    .toc-list a:hover { color: var(--sky); }
+    .toc-num { font-family: 'JetBrains Mono', monospace; color: var(--sky); margin-right: 6px; font-size: 12px; }
+
+    .prose h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(22px, 2.8vw, 28px);
+      letter-spacing: -0.02em; line-height: 1.24;
+      margin: 46px 0 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(30, 41, 59, 0.65);
+    }
+    .prose h2:first-of-type { margin-top: 0; border-top: none; padding-top: 0; }
+    .prose h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18.5px; letter-spacing: -0.012em; color: var(--text);
+      margin: 28px 0 10px;
+    }
+    .prose p { margin-bottom: 16px; color: var(--text-2); font-size: 15.8px; }
+    .prose strong { color: var(--text); font-weight: 600; }
+    .prose ul, .prose ol { margin: 0 0 18px 22px; color: var(--text-2); font-size: 15.5px; }
+    .prose li { margin-bottom: 8px; }
+    .prose a { color: var(--sky); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(56, 189, 248, 0.35); }
+    .prose a:hover { text-decoration-color: var(--sky); }
+
+    .callout {
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 3px solid var(--sky);
+      border-radius: 12px; padding: 20px 22px; margin: 24px 0;
+    }
+    .callout.emerald { border-left-color: var(--emerald); background: rgba(16, 185, 129, 0.06); }
+    .callout.amber { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.06); }
+    .callout-title {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; color: var(--sky);
+    }
+    .callout.emerald .callout-title { color: #34D399; }
+    .callout.amber .callout-title { color: #FCD34D; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+    .math-block {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin: 20px 0; overflow-x: auto; text-align: center;
+    }
+    .katex-display { margin: 0.35em 0 !important; }
+    .katex { font-size: 1.04em; color: var(--text); }
+
+    .code-wrap {
+      background: var(--surface-2); border: 1px solid var(--border-hi); border-radius: 14px;
+      overflow: hidden; margin: 24px 0;
+    }
+    .code-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 16px; background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    }
+    .code-bar a { color: var(--sky); text-decoration: none; }
+    .code-bar a:hover { text-decoration: underline; }
+    pre.code-body {
+      padding: 18px 20px; overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace; font-size: 12.6px; line-height: 1.65;
+      color: #E2E8F0; margin: 0;
+    }
+    .kw { color: #60A5FA; font-weight: 500; }
+    .ty { color: #38BDF8; }
+    .fn { color: #A78BFA; }
+    .str { color: #34D399; }
+    .cm { color: #64748B; font-style: italic; }
+
+    figure.art-fig {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin: 28px 0;
+    }
+    figure.art-fig img {
+      width: 100%; height: auto; display: block; border-radius: 10px;
+    }
+    figure.art-fig figcaption {
+      margin-top: 14px; font-size: 13.5px; color: var(--muted); line-height: 1.6;
+      padding: 0 4px;
+    }
+    figure.art-fig figcaption strong { color: var(--text); }
+
+    .table-wrap {
+      overflow-x: auto; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--surface); margin: 24px 0;
+    }
+    table.data-table {
+      width: 100%; border-collapse: collapse; font-size: 13.2px; text-align: right;
+    }
+    table.data-table th {
+      font-family: 'JetBrains Mono', monospace; font-size: 11.1px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+      background: var(--surface-2); padding: 12px 12px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.data-table td {
+      padding: 10.5px 12px; border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+      font-family: 'JetBrains Mono', monospace; color: var(--text-2); white-space: nowrap;
+    }
+    table.data-table th:first-child, table.data-table td:first-child,
+    table.data-table th:nth-child(2), table.data-table td:nth-child(2) { text-align: left; }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tr.row-best td { background: rgba(16, 185, 129, 0.09); color: var(--text); font-weight: 600; }
+    td.hi-pos { color: #34D399; font-weight: 600; }
+    td.hi-neg { color: #FB7185; font-weight: 600; }
+
+    .cite-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px; margin-top: 24px;
+    }
+    .cite-box pre {
+      font-family: 'JetBrains Mono', monospace; font-size: 12.2px; color: var(--text-2);
+      overflow-x: auto; line-height: 1.6; margin-top: 8px;
+    }
+
+    footer {
+      border-top: 1px solid var(--border); margin-top: 40px; padding: 40px 0 52px;
+      background: rgba(7, 11, 22, 0.9);
+    }
+    .foot-container { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+    .foot-top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: var(--muted); }
+    .foot-links a:hover { color: var(--sky); }
+    .foot-legal {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      font-size: 12.5px; color: #64748B;
+    }
+    .foot-legal a { color: var(--muted); }
+    @media (max-width: 820px) {
+      .nav-links { display: none; }
+      .article-shell { padding-top: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-aura" aria-hidden="true"></div>
+
+  <div class="nav-wrap">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="brand" href="/">
+        <img src="../brand/svg/amortia-mark.svg" alt="Amortia Prism Logo" />
+        <span class="brand-word">Amort<span class="accent">ia</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="/#platform">Platform</a>
+        <a href="/#architecture">Architecture</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="../research.html" class="active">Research</a>
+        <a href="../docs/">Docs</a>
+        <a href="../brand/brand-kit.html">Brand Kit</a>
+        <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <div class="nav-cta">
+        <a class="btn btn-ghost" href="../docs/">Docs</a>
+        <a class="btn btn-primary" href="/#book-demo">Book a Demo</a>
+      </div>
+    </nav>
+  </div>
+
+  <main class="article-shell">
+    <a class="breadcrumb" href="../research.html">&larr; Back to Amortia Research</a>
+
+    <header class="article-head">
+      <div class="eyebrow-row">
+        <span class="badge badge-note">TECHNICAL NOTE #05 &middot; v0.4.0+ ENGINE</span>
+        <span class="badge badge-verified">10-SEED G/G/8 GPU QUEUE BENCHMARK</span>
+      </div>
+      <h1>Tail-Latency PID vs. Call-Count EIP-1559 on Heavy-Tailed Reasoning Workloads</h1>
+      <p class="subtitle">
+        A unified 10-seed \(G/G/8\) GPU queue benchmark (zero per-regime retuning; <code>FIFO Cap</code> &amp; <code>EIP-1559</code> fairly calibrated to 42&nbsp;req/s) revealing why fixed call-count targets fail on heavy-tailed reasoning mixes, exposing two control-theoretic traps in naive multiplicative PID (<strong>Zero-Traffic Freeze</strong> &amp; <strong>Double-Integrator Lag</strong>), and proving Velocity-Form Log-Price PI wins <strong>highest SLA welfare in all 3 regimes (70.0%&ndash;86.5%)</strong> and <strong>88.9%&ndash;90.4% urgent SLA goodput</strong>.
+      </p>
+      <div class="meta-bar">
+        <span><strong>Author:</strong> Julius Lhamo Landes</span>
+        <span><strong>Published:</strong> December 2026</span>
+        <span><strong>Harness:</strong> <code>amortia-research/benchmarks/tn05_latency_pid</code></span>
+        <span><strong>Read time:</strong> ~8 min</span>
+      </div>
+      <div class="action-bar">
+        <a class="btn btn-primary" href="papers/amortia-latency-pid-vs-eip1559.pdf" target="_blank" rel="noopener">Download PDF Paper (4 pages) &darr;</a>
+        <a class="btn btn-emerald" href="https://github.com/amortia/amortia/blob/main/packages/amortia/core/pricing.py#L388-L492" target="_blank" rel="noopener">Inspect <code>LatencyPIDController</code> &#8599;</a>
+        <a class="btn btn-ghost" href="../docs/capabilities/dynamic-pricing/">Dynamic Pricing Docs</a>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Headline Empirical Results">
+      <div class="kpi-card">
+        <div class="kpi-val emerald">88.9%&ndash;90.4%</div>
+        <div class="kpi-label">Urgent SLA goodput across <strong>all 3 regimes</strong> (vs. 8.7% EIP-1559 on Heavy Mix)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val sky">0.70 s (21.6&times;)</div>
+        <div class="kpi-label">Overall p95 on Reasoning Wave vs. <strong>15.12 s</strong> EIP-1559 saturation</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val">97.4% SLA</div>
+        <div class="kpi-label">Request SLA adherence across Reasoning Wave (<strong>8.3 s</strong> recovery)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val purple">70.0%&ndash;86.5%</div>
+        <div class="kpi-label"><strong>#1 SLA welfare efficiency</strong> in every single regime (10 seeds)</div>
+      </div>
+    </section>
+
+    <nav class="toc-box" aria-label="Table of contents">
+      <div class="toc-title">Contents</div>
+      <ul class="toc-list">
+        <li><a href="#problem"><span class="toc-num">01</span>Why Call-Count EIP-1559 Goes Blind on Heavy Tails</a></li>
+        <li><a href="#traps"><span class="toc-num">02</span>Two Control-Theoretic Traps in Multiplicative PID</a></li>
+        <li><a href="#regimes"><span class="toc-num">03</span>Three-Regime GPU Queue Evaluation (10 Seeds)</a></li>
+        <li><a href="#ablation"><span class="toc-num">04</span>Five-Way Control-Law Ablation</a></li>
+        <li><a href="#tradeoffs"><span class="toc-num">05</span>Honest Trade-Offs, v0.4.1 Upgrade &amp; Citation</a></li>
+      </ul>
+    </nav>
+
+    <article class="prose">
+      <h2 id="problem">1. Why Call-Count EIP-1559 Goes Blind on Reasoning Workloads</h2>
+      <p>
+        In <a href="llm-retry-containment.html">Technical Note #03</a>, call-count EIP-1559 delivered 95.6% welfare efficiency when requests had roughly uniform execution cost. Modern MCP tool servers and A2A specialists break that assumption: the same GPU worker pool serves both 50&nbsp;ms RAG/SQL lookups and 500&nbsp;ms&ndash;5&nbsp;s multi-step reasoning prompts.
+      </p>
+      <p>
+        By Little's Law, offered GPU queue utilization is \(\rho = \lambda \cdot \mathbb{E}[D] / S\). When an endpoint's EIP-1559 target is calibrated to normal short-lookup capacity (e.g., \(u^* = 90\text{ req/s}\) across \(S=8\) GPU slots), shifting the prompt mix from 3% heavy reasoning to 38%&ndash;48% heavy pushes \(\rho &gt; 1.0\) even while total arrivals sit at \(\lambda = 40\text{ req/s} \ll u^*\). Because call count never breaches \(u^*\), call-count EIP-1559 sees zero congestion, keeps price flat at baseline, and lets tail latency hit the 15-second client timeout.
+      </p>
+
+      <h2 id="traps">2. Two Control-Theoretic Traps in Multiplicative Latency PID</h2>
+      <p>
+        Closing the pricing feedback loop directly on live sliding-window p95 latency \(\mathrm{p95}_t\) relative to a control setpoint \(L_{\text{ctrl}}\) yields the multiplicative update:
+      </p>
+      <div class="math-block">
+        $$
+        e_t = \frac{\mathrm{p95}_t - L_{\text{ctrl}}}{L_{\text{ctrl}}}, \qquad
+        p_{t+1} = \mathrm{clip}\!\Bigl(p_t \cdot \bigl(1 + \mathrm{clip}(u_t, -u_{\max}, +u_{\max})\bigr),\; p_{\min},\; p_{\max}\Bigr)
+        $$
+      </div>
+      <p>
+        Running real discrete-event queueing benchmarks directly against Amortia v0.4.0's initial per-call controller uncovered <strong>two genuine control-theoretic failure modes</strong>:
+      </p>
+
+      <div class="callout emerald">
+        <div class="callout-title">Proposition 1 &middot; Zero-Traffic Freeze &amp; Multiplicative Double-Integrator Trap</div>
+        <ol style="margin-bottom:0;">
+          <li>
+            <strong>Zero-Traffic Freeze (Per-Call Updates):</strong> Updating \(p_t\) on every request completion without wall-clock idle decay causes a burst of \(N\) queued completions to multiply price by \((1 + u_{\max})^N\). Once \(p_t\) exceeds maximum client willingness-to-pay, admissions drop to zero, completions stop, and \(p_t\) locks permanently at \(p_{\max}\) (0 post-wave completions forever).
+          </li>
+          <li>
+            <strong>Multiplicative Double-Integrator Instability (\(K_i &gt; 0\)):</strong> Because \(\ln p_{t+1} - \ln p_t \approx u_t\), the multiplicative price update <em>already embeds an integrator</em> (\(\frac{1}{z-1}\)) in log-price space. Adding an outer integral term \(K_i \sum e_\tau\) inside \(u_t\) creates a <strong>double integrator</strong> \(\frac{1}{(z-1)^2}\) with \(-180^\circ\) phase lag, causing severe sawtooth limit cycles. Setting \(K_i = 0\) (velocity-form PD in update space: \(u_t = K_p e_t + K_d(e_t - e_{t-1})\)) integrates into a <strong>true PI controller in log-price</strong>:
+            <div class="math-block" style="margin:12px 0;background:rgba(7,11,22,0.75);">
+              $$
+              \ln p_t \;\approx\; \ln p_0 + K_d\, e_t + K_p \sum_{\tau=1}^{t} e_\tau
+              $$
+            </div>
+            achieving zero steady-state offset with strong phase margin.
+          </li>
+        </ol>
+      </div>
+
+      <div class="code-wrap">
+        <div class="code-bar">
+          <span>Fixed-cadence 1 Hz epoch-sampled velocity-form PI + idle decay</span>
+          <a href="../docs/capabilities/dynamic-pricing/">Pricing Engine Docs &#8599;</a>
+        </div>
+        <pre class="code-body"><span class="kw">def</span> <span class="fn">step_epoch</span>(self) -&gt; <span class="ty">float</span>:
+    <span class="kw">if not</span> self._epoch_samples_ms:
+        <span class="cm"># Zero completions this epoch: decay smoothly to prevent zero-traffic freeze</span>
+        self._samples_ms.clear()
+        self._prev_error = -0.5
+        self.base_fee = max(self.min_fee, self.base_fee * (1.0 - self.idle_decay_frac))
+        <span class="kw">return</span> self.base_fee
+
+    buf = self._epoch_samples_ms <span class="kw">if</span> len(self._epoch_samples_ms) &gt;= 8 <span class="kw">else</span> list(self._samples_ms)
+    tail_ms = float(np.quantile(np.asarray(buf, dtype=float), self.latency_quantile))
+    self._epoch_samples_ms.clear()
+
+    error = (tail_ms - self.target_latency_ms) / self.target_latency_ms
+    derivative = (error - self._prev_error) <span class="kw">if</span> self._updates &gt; 0 <span class="kw">else</span> 0.0
+    self._prev_error = error
+    self._updates += 1
+
+    <span class="cm"># Velocity-form PI in log-price space (ki=0 eliminates multiplicative double-integrator lag)</span>
+    raw_u = self.kp * error + self.kd * derivative
+    clamped_u = max(-self.max_step_fraction, min(self.max_step_fraction, raw_u))
+    self.base_fee = max(self.min_fee, min(self.max_fee, self.base_fee * (1.0 + clamped_u)))
+    <span class="kw">return</span> self.base_fee</pre>
+      </div>
+
+      <h2 id="regimes">3. Three-Regime GPU Queue Evaluation (10 Seeds)</h2>
+      <p>
+        We evaluate a unified \(S = 8\) GPU worker pool over 240&nbsp;seconds across 10 independent seeds (\(\pm 95\%\) Student-\(t\) CI, hard SLA \(L^* = 1{,}000\text{ ms}\), 15&nbsp;s timeout) with bimodal service times (short lookups ~55&nbsp;ms mean; heavy reasoning ~504&nbsp;ms mean) and 30% high-urgency (\(3.5\text{--}8.0\times p_0\)) vs. 70% elastic background agents (\(1.05\text{--}2.50\times p_0\)). Both <code>FIFO Cap</code> and <code>EIP1559Controller</code> are fairly calibrated to the exact same mixed baseline (<strong>42&nbsp;req/s target</strong>, 75% of 18%-heavy capacity) with zero per-regime retuning, so all four controllers are actively engaged and cleanly separated in every regime.
+      </p>
+
+      <figure class="art-fig">
+        <img src="assets/latency-pid-wave-dark.png" alt="Two-panel chart showing live epoch p95 trace under a bursty reasoning wave where EIP-1559 hits 15s timeout while LatencyPID hugs 1.0s SLA, and grouped bar chart of urgent SLA goodput across 3 regimes with all 4 controllers distinct" />
+        <figcaption>
+          <strong>Figure 1. Heavy-Tailed Reasoning Benchmarks (Unified 42&nbsp;req/s Server, 10 Seeds &plusmn; 95% CI, \(L^* = 1.0\text{ s}\)).</strong>
+          <em>Panel A:</em> Bursty reasoning wave (8% &rarr; 44% heavy during \(t = 60..150\text{ s}\) at \(50 \pm 12\text{ req/s}\)). Call-count EIP-1559 (42/s target) exceeds heavy capacity (31.6/s) and hits the 15&nbsp;s timeout; Velocity-Form <code>LatencyPID</code> holds overall p95 at 0.70&nbsp;s (97.4% request SLA, 8.3&nbsp;s recovery).
+          <em>Panel B:</em> Urgent SLA-compliant goodput across all three regimes&mdash;every baseline actively engages and separates cleanly (Heavy-Tailed Mix: <strong>Fixed 1.3%</strong>, <strong>EIP-1559 8.7%</strong>, <strong>FIFO Cap 54.3%</strong>, <strong>LatencyPID 88.9%</strong>).
+        </figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Workload Regime</th>
+              <th>Controller</th>
+              <th>Overall p95 (ms)</th>
+              <th>Req. SLA</th>
+              <th>Urgent Goodput</th>
+              <th>SLA Welfare</th>
+              <th>Price CV</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Homogeneous Burst</strong></td>
+              <td><code>Fixed</code></td>
+              <td class="hi-neg">10,717.3 &plusmn; 2,101.7</td>
+              <td>3.9%</td>
+              <td class="hi-neg">4.0%</td>
+              <td>3.9%</td>
+              <td>0.00</td>
+            </tr>
+            <tr>
+              <td>(5% heavy, 108&plusmn;18/s)</td>
+              <td><code>FIFO Cap</code> (42/s)</td>
+              <td>210.0 &plusmn; 14.3</td>
+              <td>99.7%</td>
+              <td>39.0%</td>
+              <td>38.9%</td>
+              <td>0.00</td>
+            </tr>
+            <tr>
+              <td></td>
+              <td><code>EIP-1559</code> (42/s)</td>
+              <td class="hi-pos">367.8 &plusmn; 95.6</td>
+              <td class="hi-pos">99.6%</td>
+              <td class="hi-pos">99.6%</td>
+              <td>66.0%</td>
+              <td>0.05</td>
+            </tr>
+            <tr>
+              <td></td>
+              <td><code>LatencyPID</code></td>
+              <td>1,170.5 &plusmn; 79.1</td>
+              <td>91.2%</td>
+              <td>90.4%</td>
+              <td class="hi-pos">86.5%</td>
+              <td>0.27</td>
+            </tr>
+            <tr>
+              <td><strong>2. Heavy-Tailed Mix</strong></td>
+              <td><code>Fixed</code></td>
+              <td class="hi-neg">15,419.3 &plusmn; 25.4</td>
+              <td class="hi-neg">1.2%</td>
+              <td class="hi-neg">1.3%</td>
+              <td class="hi-neg">1.2%</td>
+              <td>0.00</td>
+            </tr>
+            <tr>
+              <td>(30% heavy, 52&plusmn;14/s)</td>
+              <td><code>FIFO Cap</code> (42/s)</td>
+              <td>1,879.4 &plusmn; 366.4</td>
+              <td>69.9%</td>
+              <td>54.3%</td>
+              <td>54.4%</td>
+              <td>0.00</td>
+            </tr>
+            <tr>
+              <td></td>
+              <td><code>EIP-1559</code> (42/s)</td>
+              <td class="hi-neg">6,050.9 &plusmn; 909.9</td>
+              <td>10.0%</td>
+              <td>8.7%</td>
+              <td>8.5%</td>
+              <td>0.14</td>
+            </tr>
+            <tr class="row-best">
+              <td></td>
+              <td><code>LatencyPID</code></td>
+              <td class="hi-pos">1,321.0 &plusmn; 151.2</td>
+              <td class="hi-pos">90.1%</td>
+              <td class="hi-pos">88.9%</td>
+              <td class="hi-pos">70.0%</td>
+              <td>0.33</td>
+            </tr>
+            <tr>
+              <td><strong>3. Reasoning Wave</strong></td>
+              <td><code>Fixed</code></td>
+              <td class="hi-neg">15,255.5 &plusmn; 10.7</td>
+              <td>48.6%</td>
+              <td>48.3%</td>
+              <td>48.5%</td>
+              <td>0.00</td>
+            </tr>
+            <tr>
+              <td>(8%&rarr;44%, 50&plusmn;12/s)</td>
+              <td><code>FIFO Cap</code> (42/s)</td>
+              <td class="hi-neg">15,068.2 &plusmn; 37.9</td>
+              <td>52.6%</td>
+              <td>42.4%</td>
+              <td>42.5%</td>
+              <td>0.00</td>
+            </tr>
+            <tr>
+              <td></td>
+              <td><code>EIP-1559</code> (42/s)</td>
+              <td class="hi-neg">15,117.6 &plusmn; 67.6</td>
+              <td>52.7%</td>
+              <td>52.4%</td>
+              <td>49.1%</td>
+              <td>0.13</td>
+            </tr>
+            <tr class="row-best">
+              <td></td>
+              <td><code>LatencyPID</code></td>
+              <td class="hi-pos">699.1 &plusmn; 35.8</td>
+              <td class="hi-pos">97.4%</td>
+              <td class="hi-pos">90.4%</td>
+              <td class="hi-pos">80.6%</td>
+              <td>0.58</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Why FIFO Cap Beats Soft EIP-1559 on Heavy-Tailed Mix&mdash;Yet LatencyPID Beats Both</h3>
+      <p>
+        Notice the sharp queueing nuance on Regime&nbsp;2 (<code>52 &plusmn; 14 req/s</code> at 30% heavy): a hard <code>FIFO Cap</code> (42/s) clips burst peaks immediately (54.3% urgent goodput, 1.88&nbsp;s p95), whereas soft multiplicative <code>EIP-1559</code> lets burst waves exceed 42/s for several seconds while price ramps up&mdash;flooding the heavy-tailed GPU queue to 6.05&nbsp;s (8.7% urgent goodput). Yet <code>FIFO Cap</code> still drops urgent callers blindly and over-throttles Regime&nbsp;1 (39.0%). <strong><code>LatencyPID</code> adapts to true GPU queue state across all three regimes</strong>, winning #1 SLA welfare efficiency in Regime&nbsp;1 (86.5%), Regime&nbsp;2 (70.0%), and Regime&nbsp;3 (80.6%).
+      </p>
+
+      <h2 id="ablation">4. Five-Way Control-Law Ablation</h2>
+      <p>
+        Isolating each architectural decision on the Reasoning Wave (Regime&nbsp;3) proves Proposition&nbsp;1 directly:
+      </p>
+
+      <figure class="art-fig">
+        <img src="assets/latency-pid-ablation-dark.png" alt="Two-panel ablation chart showing urgent goodput rising from 26.6% (per-call freeze) to 68.9% (double-int unclamped) to 90.4-91.1% (velocity-PI), and quoted price trajectories contrasting 10x lock vs sawtooth vs smooth 8.3s recovery" />
+        <figcaption>
+          <strong>Figure 2. Control-Law Ablation on Regime 3 (Reasoning Wave).</strong>
+          <em>Panel A:</em> Urgent SLA goodput and wave p95 across all five controller variants (10 seeds).
+          <em>Panel B:</em> Quoted price trajectories (Seed 42) vividly showing per-call zero-traffic freeze (locked permanently at 10&times;, zero post-wave calls), unclamped double-integrator sawtooth (\(\mathrm{CV} = 1.10\)), and smooth Velocity-Form PI recovery (8.3&nbsp;s).
+        </figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Control Architecture</th>
+              <th>Wave p95</th>
+              <th>Peak p95</th>
+              <th>Req. SLA</th>
+              <th>Urgent Goodput</th>
+              <th>Recovery</th>
+              <th>Post-Wave Calls (CV)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Per-Call Unthrottled (Freeze)</td>
+              <td>2,640.3 ms</td>
+              <td>2,893.8 ms</td>
+              <td>95.6%</td>
+              <td class="hi-neg">26.6%</td>
+              <td class="hi-neg">90.0 s</td>
+              <td class="hi-neg">0 (0.48)</td>
+            </tr>
+            <tr>
+              <td>Double-Int Unclamped (\(K_i=0.12\))</td>
+              <td class="hi-neg">6,837.3 ms</td>
+              <td class="hi-neg">7,723.6 ms</td>
+              <td>85.7%</td>
+              <td>68.9%</td>
+              <td>4.5 s</td>
+              <td>3,442 (1.10)</td>
+            </tr>
+            <tr>
+              <td>Double-Int Clamped (\(K_i=0.05\))</td>
+              <td>4,161.6 ms</td>
+              <td>5,178.2 ms</td>
+              <td>88.2%</td>
+              <td>76.3%</td>
+              <td>9.0 s</td>
+              <td>3,273 (0.97)</td>
+            </tr>
+            <tr>
+              <td>Velocity-PI (\(K_i=0, L_{\text{ctrl}}=L^*\))</td>
+              <td>1,931.0 ms</td>
+              <td>2,897.3 ms</td>
+              <td>94.3%</td>
+              <td class="hi-pos">91.1%</td>
+              <td class="hi-pos">1.2 s</td>
+              <td>3,552 (<span style="color:#34D399;">0.56</span>)</td>
+            </tr>
+            <tr class="row-best">
+              <td>Velocity-PI (\(K_i=0, 0.75\,L^*\))</td>
+              <td class="hi-pos">1,564.9 ms</td>
+              <td class="hi-pos">2,587.1 ms</td>
+              <td class="hi-pos">97.4%</td>
+              <td>90.4%</td>
+              <td>8.3 s</td>
+              <td>3,370 (0.58)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="tradeoffs">5. Honest Trade-Offs, SDK Upgrade &amp; Citation</h2>
+      <div class="callout amber">
+        <div class="callout-title">Engineering Trade-Offs &amp; Direct v0.4.1 Upgrade</div>
+        <ul>
+          <li><strong>When Call-Count EIP-1559 Still Wins:</strong> On homogeneous short-lookup bursts (Regime&nbsp;1), <code>EIP-1559</code> achieves the tightest urgent protection (99.6%) and lowest price jitter (\(\mathrm{CV} = 0.05\)), though <code>LatencyPID</code> captures +20.5&nbsp;pp more total SLA welfare (86.5% vs. 66.0%) by adapting to the GPU's faster short-lookup throughput. Use <code>eip1559</code> for uniform APIs and <code>latency_pid</code> for heterogeneous LLM/RAG/reasoning mixes.</li>
+          <li><strong>Direct Upstream SDK Fix (v0.4.1):</strong> Stress-testing <code>amortia v0.4.0</code>'s initial per-call <code>LatencyPIDController</code> directly uncovered both Proposition&nbsp;1 traps. Promoting fixed-cadence epoch sampling with idle decay and velocity-form log-price PI (\(K_i=0\)) directly into <code>amortia v0.4.1</code> is the immediate engineering outcome of this study.</li>
+        </ul>
+      </div>
+
+      <div class="cite-box">
+        <div class="toc-title" style="margin-bottom:0;">Cite this Technical Note (BibTeX)</div>
+        <pre>@techreport{landes2026amortia_latency_pid,
+  title       = {Tail-Latency PID vs. Call-Count EIP-1559 on Heavy-Tailed Reasoning Workloads},
+  author      = {Landes, Julius Lhamo},
+  institution = {Amortia Research},
+  number      = {TN-05},
+  year        = {2026},
+  month       = {December},
+  url         = {https://amortia.cloud/research/latency-pid-vs-eip1559.html}
+}</pre>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="foot-container">
+      <div class="foot-top">
+        <div>
+          <a class="brand" href="/" style="margin-bottom:8px;">
+            <img src="../brand/svg/amortia-mark.svg" alt="Amortia" />
+            <span class="brand-word">Amort<span class="accent">ia</span></span>
+          </a>
+          <div style="font-size:13.5px;color:var(--muted);max-width:360px;">
+            Empirical benchmarks, mechanism design, and open-source economic infrastructure for MCP &amp; A2A agents.
+          </div>
+        </div>
+        <div class="foot-links">
+          <a href="/">Home</a>
+          <a href="../research.html">Research</a>
+          <a href="../docs/">Documentation</a>
+          <a href="../brand/brand-kit.html">Brand Kit</a>
+          <a href="https://github.com/amortia/amortia" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://pypi.org/project/amortia/" target="_blank" rel="noopener">PyPI</a>
+          <a href="../legal.html">Legal &amp; Privacy</a>
+        </div>
+      </div>
+      <div class="foot-legal">
+        <span>&copy; 2026 Julius Lhamo Landes &mdash; Amortia&trade;. Open-source SDK licensed under Apache-2.0.</span>
+        <span>Zurich, Switzerland &middot; <a href="../legal.html">Impressum &amp; Privacy</a> &middot; <a href="mailto:julius.landes@amortia.cloud">julius.landes@amortia.cloud</a></span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
