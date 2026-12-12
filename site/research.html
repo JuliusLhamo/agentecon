@@ -290,7 +290,7 @@
       <div class="sec-head">
         <div class="eyebrow">Published Technical Notes &middot; Empirical Benchmarks</div>
         <h2>Measured Results Powering Amortia</h2>
-        <p>Five empirical benchmark studies published as standalone HTML technical notes (with KaTeX math) and downloadable LaTeX PDF papers.</p>
+        <p>Six empirical benchmark studies published as standalone HTML technical notes (with KaTeX math) and downloadable LaTeX PDF papers.</p>
       </div>
 
       <div class="grid-2">
@@ -393,6 +393,26 @@
             <a class="link-live link-live-pdf" href="research/papers/amortia-latency-pid-vs-eip1559.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
           </div>
         </article>
+
+        <article class="paper-card" style="border-color: rgba(56, 189, 248, 0.4);">
+          <div class="paper-top">
+            <span class="badge badge-verified">10-SEED G/G/8 + LIVE ASYNCIO</span>
+            <span class="badge badge-format">TN-06 &middot; PUBLISHED (HTML &amp; PDF)</span>
+          </div>
+          <h3><a href="research/priority-lanes-isolation.html" style="color:inherit;">Priority SLA Lane Isolation &amp; Tip-Spread Equilibrium Under Saturated Fleets</a></h3>
+          <p>
+            Benchmarks <code>PriorityLaneController</code> + <code>AsyncPriorityGate</code> across 135% overload and rational agent Wardrop self-selection&mdash;proving EIP-1559 shedding eliminates strict-priority starvation while preserving 99.8% Urgent SLA.
+          </p>
+          <div class="stat-row">
+            <span class="stat-pill"><strong>190.5 ms</strong> urg p95 @ 135%</span>
+            <span class="stat-pill"><strong>65%&rarr;0.7%</strong> starvation cut</span>
+            <span class="stat-pill"><strong>9.50&times;</strong> live gate (0.71&nbsp;&mu;s)</span>
+          </div>
+          <div class="paper-actions">
+            <a class="link-live link-live-primary" href="research/priority-lanes-isolation.html">Read HTML Article &rarr;</a>
+            <a class="link-live link-live-pdf" href="research/papers/amortia-priority-lanes-isolation.pdf" target="_blank" rel="noopener">Download PDF Paper &darr;</a>
+          </div>
+        </article>
       </div>
     </div>
   </section>
@@ -401,23 +421,12 @@
   <section id="upcoming">
     <div class="container">
       <div class="sec-head">
-        <div class="eyebrow">Upcoming Benchmark Suite &middot; Amortia v0.4.0+</div>
+        <div class="eyebrow">Upcoming Benchmark Suite &middot; Amortia v0.4.1+</div>
         <h2>Next Benchmarks in Progress</h2>
-        <p>New open benchmarks targeting the v0.4.0 composable pricing engines and enterprise SLA enforcement rails.</p>
+        <p>New open benchmarks targeting enterprise SLA enforcement and Base Mainnet smart-wallet settlement rails.</p>
       </div>
 
       <div class="grid-2">
-        <article class="paper-card">
-          <div class="paper-top">
-            <span class="badge badge-soon">COMING SOON &middot; BENCHMARK</span>
-            <span class="badge badge-format">PRIORITY_LANES &amp; QUEUEING</span>
-          </div>
-          <h3>Priority SLA Lane Isolation Under Saturated Multi-Agent Fleets</h3>
-          <p>
-            Measures end-to-end latency separation between <code>urgent</code>, <code>standard</code>, and <code>economy</code> lanes under <code>AsyncPriorityGate</code> saturation—quantifying optimal tip spreads for latency-sensitive DeFi and incident-response agents.
-          </p>
-        </article>
-
         <article class="paper-card">
           <div class="paper-top">
             <span class="badge badge-soon">COMING SOON &middot; BENCHMARK</span>
