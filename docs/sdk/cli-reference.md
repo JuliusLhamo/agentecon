@@ -30,7 +30,10 @@ amortia-proxy --target http://127.0.0.1:8000 [OPTIONS]
 | `--default-priority-lane` | `AMORTIA_DEFAULT_PRIORITY_LANE` | `standard` | Default lane when `X-Amortia-Priority` header is omitted |
 | `--max-concurrent` | `AMORTIA_MAX_CONCURRENT` | *(unlimited)* | Concurrency limit enabling priority-lane queue jumping |
 | `--target-latency-ms` | `AMORTIA_TARGET_LATENCY_MS` | `250.0` | Target p95 upstream latency SLA (ms) for `latency_pid` |
-| `--pid-kp` / `--pid-ki` / `--pid-kd` | `AMORTIA_PID_KP` / `KI` / `KD` | `0.25` / `0.05` / `0.08` | PID feedback gains for `latency_pid` |
+| `--pid-kp` / `--pid-ki` / `--pid-kd` | `AMORTIA_PID_KP` / `KI` / `KD` | `0.14` / `0.0` / `0.28` | Velocity-form log-price PI/PID gains (`ki=0` avoids double-integrator lag) |
+| `--pid-epoch-seconds` | `AMORTIA_PID_EPOCH_SECONDS` | `1.0` | Fixed-cadence control epoch in seconds (`0` = per-call) |
+| `--pid-idle-decay` | `AMORTIA_PID_IDLE_DECAY` | `0.15` | Per-epoch fractional price decay during zero-traffic epochs |
+| `--pid-headroom` | `AMORTIA_PID_HEADROOM` | `0.75` | Internal SLA control headroom ratio $L_{\text{ctrl}} / L^*$ |
 | `--tiers` | `AMORTIA_TIERS` | *(preset default)* | Graduated tier brackets for `--pricing tiered`, e.g. `100:0,1000:500,*:200` |
 | `--tier-scope` | `AMORTIA_TIER_SCOPE` | `per_client` | Tier call-counter scope: `per_client` or `global` |
 | `--metering` | `AMORTIA_METERING` | `legacy_output` | Metering schedule: `legacy_output`, `per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, or `outcome` |

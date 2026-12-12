@@ -15,8 +15,9 @@ from __future__ import annotations
 import asyncio
 import heapq
 import json
+import time
 from collections import defaultdict, deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
@@ -387,31 +388,49 @@ class VirtualAMMPool:
 
 @dataclass
 class LatencyPIDController:
-    """Tail-latency PID SLA controller adjusting unit price from live p95 upstream latency.
+    """Tail-latency velocity-form log-price PI/PID SLA controller.
 
     Solves heavy-tailed LLM / RAG / reasoning congestion where call-count EIP-1559 is blind:
     one 10-second reasoning prompt saturates GPU queues far more than 20 fast lookups.
-    Uses a sliding latency window, empirical quantile (default p95), anti-windup integral
-    clamping, and a bounded per-step multiplier so single outliers cannot destabilize pricing.
+
+    Implements the control-theoretic design proved in Amortia Technical Note #05:
+      1. **Velocity-Form Log-Price PI (default ``ki=0.0``):** Because multiplicative updates
+         ``p_{t+1} = p_t * (1 + u_t)`` already embed an integrator in log-price space
+         (``ln p_{t+1} - ln p_t ≈ u_t``), setting ``ki=0`` with ``kp, kd > 0`` avoids the
+         multiplicative double-integrator (``-180°`` phase lag) sawtooth trap while preserving
+         zero steady-state tracking error.
+      2. **Fixed-Cadence Epoch Sampling & Zero-Traffic Idle Decay:** When ``epoch_seconds > 0``
+         (or when driven externally via :meth:`step_epoch`), completions are buffered per wall-clock
+         epoch and empty epochs smoothly decay ``base_fee`` by ``idle_decay_frac``, eliminating
+         the per-call zero-traffic freeze deadlock even when arrivals drop to zero.
+      3. **Configurable SLA Headroom (``headroom_ratio``):** Optionally controls around
+         ``L_ctrl = headroom_ratio * target_latency_ms`` (e.g. ``0.75`` for 25% burst headroom).
     """
 
     base_fee: float
     target_latency_ms: float = 250.0
-    kp: float = 0.25
-    ki: float = 0.05
-    kd: float = 0.08
+    kp: float = 0.14
+    ki: float = 0.0
+    kd: float = 0.28
     window_size: int = 20
     latency_quantile: float = 0.95
     min_fee: float | None = None
     max_fee: float | None = None
     max_step_fraction: float = 0.25
     integral_clamp: float = 4.0
+    epoch_seconds: float = 0.0
+    idle_decay_frac: float = 0.15
+    headroom_ratio: float = 1.0
+    min_epoch_samples: int = 8
+    clock: Callable[[], float] = field(default=time.monotonic, repr=False)
     mode: PricingMode = field(default="latency_pid", init=False)
     _samples_ms: deque[float] = field(init=False, repr=False)
+    _epoch_samples_ms: list[float] = field(default_factory=list, init=False, repr=False)
     _integral: float = field(default=0.0, init=False, repr=False)
     _prev_error: float = field(default=0.0, init=False, repr=False)
     _last_tail_ms: float = field(default=0.0, init=False, repr=False)
     _updates: int = field(default=0, init=False, repr=False)
+    _last_epoch_ts: float = field(default=0.0, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.base_fee <= 0:
@@ -422,6 +441,12 @@ class LatencyPIDController:
             raise ValueError("latency_quantile must lie in (0, 1]")
         if not (0.0 < self.max_step_fraction <= 0.5):
             raise ValueError("max_step_fraction must lie in (0, 0.5]")
+        if self.epoch_seconds < 0.0:
+            raise ValueError("epoch_seconds must be non-negative")
+        if not (0.0 <= self.idle_decay_frac < 1.0):
+            raise ValueError("idle_decay_frac must lie in [0, 1)")
+        if not (0.1 <= self.headroom_ratio <= 1.0):
+            raise ValueError("headroom_ratio must lie in [0.1, 1.0]")
         if self.min_fee is None:
             self.min_fee = max(1.0, self.base_fee * 0.1)
         if self.max_fee is None:
@@ -430,6 +455,13 @@ class LatencyPIDController:
             raise ValueError("max_fee must be >= min_fee")
         self.base_fee = max(self.min_fee, min(self.max_fee, self.base_fee))
         self._samples_ms = deque(maxlen=max(2, self.window_size))
+        self._epoch_samples_ms = []
+        self._last_epoch_ts = float(self.clock())
+
+    @property
+    def control_target_ms(self) -> float:
+        """Effective internal latency setpoint ``L_ctrl = headroom_ratio * target_latency_ms``."""
+        return self.target_latency_ms * self.headroom_ratio
 
     @property
     def tail_latency_ms(self) -> float:
@@ -437,18 +469,17 @@ class LatencyPIDController:
             return 0.0
         return float(np.quantile(np.asarray(self._samples_ms, dtype=float), self.latency_quantile))
 
-    def observe_latency(self, observed_latency_ms: float) -> float:
-        """Record an upstream execution latency (ms) and return the updated unit price."""
-        lat_ms = max(0.0, float(observed_latency_ms))
-        self._samples_ms.append(lat_ms)
-        tail_ms = self.tail_latency_ms
+    def _apply_control_step(self, tail_ms: float) -> float:
         self._last_tail_ms = tail_ms
-
-        error = (tail_ms - self.target_latency_ms) / self.target_latency_ms
-        self._integral = max(
-            -self.integral_clamp,
-            min(self.integral_clamp, self._integral + error),
-        )
+        ctrl_target = self.control_target_ms
+        error = (tail_ms - ctrl_target) / ctrl_target
+        if self.ki != 0.0:
+            self._integral = max(
+                -self.integral_clamp,
+                min(self.integral_clamp, self._integral + error),
+            )
+        else:
+            self._integral = 0.0
         derivative = (error - self._prev_error) if self._updates > 0 else 0.0
         self._prev_error = error
         self._updates += 1
@@ -460,12 +491,71 @@ class LatencyPIDController:
         self.base_fee = max(lo, min(hi, self.base_fee * (1.0 + clamped_u)))
         return self.base_fee
 
+    def _apply_idle_decay(self, n_idle_epochs: int = 1) -> float:
+        if n_idle_epochs <= 0:
+            return self.base_fee
+        self._samples_ms.clear()
+        self._epoch_samples_ms.clear()
+        self._prev_error = -0.5
+        decay = (1.0 - self.idle_decay_frac) ** n_idle_epochs
+        self._integral *= decay
+        self._last_tail_ms = 0.0
+        lo = float(self.min_fee if self.min_fee is not None else 1.0)
+        self.base_fee = max(lo, self.base_fee * decay)
+        return self.base_fee
+
+    def step_epoch(self) -> float:
+        """Advance one fixed-cadence control epoch with zero-traffic idle decay.
+
+        If no completions were observed since the previous epoch, clears stale window
+        samples and decays ``base_fee`` by ``idle_decay_frac`` so the controller can
+        never suffer a zero-traffic freeze.
+        """
+        if not self._epoch_samples_ms:
+            return self._apply_idle_decay(1)
+        buf = (
+            self._epoch_samples_ms
+            if len(self._epoch_samples_ms) >= self.min_epoch_samples
+            else list(self._samples_ms)
+        )
+        tail_ms = float(np.quantile(np.asarray(buf, dtype=float), self.latency_quantile))
+        self._epoch_samples_ms.clear()
+        return self._apply_control_step(tail_ms)
+
+    def _advance_wall_clock_epochs(self) -> None:
+        if self.epoch_seconds <= 0.0:
+            return
+        now = float(self.clock())
+        elapsed = now - self._last_epoch_ts
+        if elapsed < self.epoch_seconds:
+            return
+        n_epochs = int(elapsed // self.epoch_seconds)
+        self._last_epoch_ts += n_epochs * self.epoch_seconds
+        if self._epoch_samples_ms:
+            self.step_epoch()
+            n_epochs -= 1
+        if n_epochs > 0:
+            self._apply_idle_decay(n_epochs)
+
+    def observe_latency(self, observed_latency_ms: float) -> float:
+        """Record an upstream execution latency (ms) and return the updated unit price."""
+        lat_ms = max(0.0, float(observed_latency_ms))
+        self._samples_ms.append(lat_ms)
+        self._epoch_samples_ms.append(lat_ms)
+        if self.epoch_seconds > 0.0:
+            self._advance_wall_clock_epochs()
+            return self.base_fee
+        self._epoch_samples_ms.clear()
+        return self._apply_control_step(self.tail_latency_ms)
+
     def quote_unit_price(
         self,
         *,
         token_usd_price: float = 1.0,
         client_id: str | None = None,
     ) -> float:
+        if self.epoch_seconds > 0.0:
+            self._advance_wall_clock_epochs()
         return self.base_fee * token_usd_price
 
     def record_usage(
@@ -478,13 +568,20 @@ class LatencyPIDController:
         self.observe_latency(observed_latency_s * 1000.0)
 
     def metadata(self, *, client_id: str | None = None) -> dict[str, Any]:
+        if self.epoch_seconds > 0.0:
+            self._advance_wall_clock_epochs()
         return {
             "pricing_mode": self.mode,
             "base_fee": round(self.base_fee, 4),
             "target_latency_ms": self.target_latency_ms,
+            "control_target_ms": round(self.control_target_ms, 3),
+            "headroom_ratio": self.headroom_ratio,
             "tail_latency_ms": round(self._last_tail_ms, 3),
             "latency_quantile": self.latency_quantile,
             "samples": len(self._samples_ms),
+            "epoch_seconds": self.epoch_seconds,
+            "idle_decay_frac": self.idle_decay_frac,
+            "epoch_updates": self._updates,
             "integral": round(self._integral, 4),
             "kp": self.kp,
             "ki": self.ki,

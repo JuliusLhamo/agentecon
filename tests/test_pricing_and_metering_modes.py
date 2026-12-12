@@ -369,6 +369,75 @@ def test_latency_pid_controller_escalation_clamping_and_recovery() -> None:
     assert p_after >= 200.0
 
 
+def test_latency_pid_v041_velocity_pi_epoch_and_zero_traffic_idle_decay() -> None:
+    """Verify TN-05 Proposition 1 fixes: ki=0 velocity-form PI, fixed-cadence epochs, idle decay."""
+    now = [100.0]
+    pid = LatencyPIDController(
+        base_fee=1_000.0,
+        target_latency_ms=1_000.0,
+        epoch_seconds=1.0,
+        idle_decay_frac=0.15,
+        headroom_ratio=0.75,
+        min_fee=500.0,
+        max_fee=10_000.0,
+        clock=lambda: now[0],
+    )
+    # Defaults match TN-05 velocity-form log-price PI (ki=0 avoids multiplicative double-integrator lag)
+    assert pid.ki == 0.0 and pid.kp == 0.14 and pid.kd == 0.28
+    assert pid.control_target_ms == 750.0
+
+    # Within a single 1.0s epoch, burst of 15 heavy completions buffers WITHOUT compounding price 15x!
+    for _ in range(15):
+        p = pid.observe_latency(2_500.0)
+    assert p == 1_000.0  # epoch hasn't elapsed yet -> no per-call burst freeze!
+
+    # Advancing wall clock by 1.0s triggers exactly one bounded epoch step (<= +25%)
+    now[0] += 1.0
+    p_step1 = pid.quote_unit_price()
+    assert 1_000.0 < p_step1 <= 1_250.0
+    assert pid.metadata()["integral"] == 0.0
+
+    # Push price up via explicit step_epoch() calls during sustained saturation
+    for _ in range(6):
+        for _ in range(10):
+            pid.observe_latency(3_000.0)
+        p_peak = pid.step_epoch()
+    assert p_peak > 3_000.0
+
+    # Now traffic drops to ZERO (zero-traffic freeze scenario): quote_unit_price() after 12 idle seconds
+    # must smoothly decay base_fee back down toward min_fee even with ZERO incoming completions!
+    now[0] += 12.0
+    p_recovered = pid.quote_unit_price()
+    assert p_recovered < p_peak * 0.25
+    assert p_recovered >= 500.0
+    assert pid.metadata()["samples"] == 0
+
+
+@pytest.mark.asyncio
+async def test_latency_pid_cli_v041_defaults_and_env_wiring(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AMORTIA_TARGET", "http://127.0.0.1:9999")
+    monkeypatch.setenv("AMORTIA_PRICING", "latency_pid")
+    monkeypatch.setenv("AMORTIA_TARGET_LATENCY_MS", "1000")
+    args, app = build_app_from_args([])
+    assert args.pid_kp == 0.14 and args.pid_ki == 0.0 and args.pid_kd == 0.28
+    assert args.pid_epoch_seconds == 1.0
+    assert args.pid_idle_decay == 0.15
+    assert args.pid_headroom == 0.75
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as http:
+        st = (await http.get("/econ/status")).json()
+        info = st["pid_info"]
+        assert info["target_latency_ms"] == 1000.0
+        assert info["control_target_ms"] == 750.0
+        assert info["ki"] == 0.0
+        assert info["epoch_seconds"] == 1.0
+        assert info["idle_decay_frac"] == 0.15
+
+
 @pytest.mark.asyncio
 async def test_latency_pid_end_to_end_escalates_on_slow_upstream() -> None:
     slow_app = FastAPI()

@@ -148,20 +148,38 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--pid-kp",
         type=float,
-        default=_env_float("AMORTIA_PID_KP", 0.25),
-        help="Proportional gain Kp for latency_pid controller (default: 0.25)",
+        default=_env_float("AMORTIA_PID_KP", 0.14),
+        help="Proportional gain Kp for velocity-form log-price PI (default: 0.14)",
     )
     parser.add_argument(
         "--pid-ki",
         type=float,
-        default=_env_float("AMORTIA_PID_KI", 0.05),
-        help="Integral gain Ki for latency_pid controller (default: 0.05)",
+        default=_env_float("AMORTIA_PID_KI", 0.0),
+        help="Optional outer integral gain Ki for latency_pid (default: 0.0; avoids double-integrator lag)",
     )
     parser.add_argument(
         "--pid-kd",
         type=float,
-        default=_env_float("AMORTIA_PID_KD", 0.08),
-        help="Derivative gain Kd for latency_pid controller (default: 0.08)",
+        default=_env_float("AMORTIA_PID_KD", 0.28),
+        help="Derivative damping gain Kd for velocity-form log-price PI (default: 0.28)",
+    )
+    parser.add_argument(
+        "--pid-epoch-seconds",
+        type=float,
+        default=_env_float("AMORTIA_PID_EPOCH_SECONDS", 1.0),
+        help="Fixed-cadence control epoch in seconds for latency_pid; 0 = per-call (default: 1.0)",
+    )
+    parser.add_argument(
+        "--pid-idle-decay",
+        type=float,
+        default=_env_float("AMORTIA_PID_IDLE_DECAY", 0.15),
+        help="Per-epoch fractional price decay during zero-traffic epochs (default: 0.15)",
+    )
+    parser.add_argument(
+        "--pid-headroom",
+        type=float,
+        default=_env_float("AMORTIA_PID_HEADROOM", 0.75),
+        help="Internal SLA control headroom ratio L_ctrl / L* for latency_pid (default: 0.75)",
     )
     parser.add_argument(
         "--tiers",
@@ -624,6 +642,9 @@ def build_app_from_args(argv: Sequence[str] | None = None) -> tuple[argparse.Nam
         pid_kp=args.pid_kp,
         pid_ki=args.pid_ki,
         pid_kd=args.pid_kd,
+        pid_epoch_seconds=args.pid_epoch_seconds,
+        pid_idle_decay=args.pid_idle_decay,
+        pid_headroom=args.pid_headroom,
         cost_plus_margin=args.cost_plus_margin,
         usd_to_wei_rate=args.usd_to_wei_rate,
         cost_plus_floor_wei=args.cost_plus_floor_wei,

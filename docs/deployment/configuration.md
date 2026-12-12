@@ -34,7 +34,10 @@ Explicit CLI Flag  >  Environment Variable (AMORTIA_*)  >  Network Preset (AMORT
 | `AMORTIA_DEFAULT_PRIORITY_LANE` | `--default-priority-lane` | `standard` | Default lane when `X-Amortia-Priority` is omitted |
 | `AMORTIA_MAX_CONCURRENT` | `--max-concurrent` | *(unlimited)* | Upstream concurrency limit for priority queue jumping |
 | `AMORTIA_TARGET_LATENCY_MS` | `--target-latency-ms` | `250.0` | Target p95 latency SLA in ms (`latency_pid`) |
-| `AMORTIA_PID_KP` / `KI` / `KD` | `--pid-kp` / `ki` / `kd` | `0.25` / `0.05` / `0.08` | PID feedback gains (`latency_pid`) |
+| `AMORTIA_PID_KP` / `KI` / `KD` | `--pid-kp` / `ki` / `kd` | `0.14` / `0.0` / `0.28` | Velocity-form log-price PI/PID gains (`ki=0` default) |
+| `AMORTIA_PID_EPOCH_SECONDS` | `--pid-epoch-seconds` | `1.0` | Fixed-cadence control epoch in seconds (`0` = per-call) |
+| `AMORTIA_PID_IDLE_DECAY` | `--pid-idle-decay` | `0.15` | Fractional price decay per empty epoch (prevents zero-traffic freeze) |
+| `AMORTIA_PID_HEADROOM` | `--pid-headroom` | `0.75` | Internal SLA headroom ratio $L_{\text{ctrl}} / L^*$ |
 | `AMORTIA_TIERS` | `--tiers` | *(default curve)* | Graduated tier brackets for `tiered` pricing (`100:0,1000:500,*:200` or JSON) |
 | `AMORTIA_TIER_SCOPE` | `--tier-scope` | `per_client` | Tier counter scope: `per_client` or `global` |
 | `AMORTIA_METERING` | `--metering` | `legacy_output` | Metering schedule: `legacy_output`, `per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, or `outcome` |

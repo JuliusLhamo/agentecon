@@ -154,10 +154,13 @@ class EconProxyState:
         cached_token_weight: float = 0.25,
         tokens_per_unit: int = 1000,
         target_latency_ms: float = 250.0,
-        pid_kp: float = 0.25,
-        pid_ki: float = 0.05,
-        pid_kd: float = 0.08,
+        pid_kp: float = 0.14,
+        pid_ki: float = 0.0,
+        pid_kd: float = 0.28,
         pid_window: int = 20,
+        pid_epoch_seconds: float = 0.0,
+        pid_idle_decay: float = 0.15,
+        pid_headroom: float = 1.0,
         cost_plus_margin: float = 0.20,
         usd_to_wei_rate: float = 1_000_000.0,
         cost_plus_floor_wei: int = 0,
@@ -228,6 +231,9 @@ class EconProxyState:
                 ki=pid_ki,
                 kd=pid_kd,
                 window_size=pid_window,
+                epoch_seconds=pid_epoch_seconds,
+                idle_decay_frac=pid_idle_decay,
+                headroom_ratio=pid_headroom,
             )
         elif pricing_mode == "priority_lanes":
             self.pricing_engine = PriorityLaneController(

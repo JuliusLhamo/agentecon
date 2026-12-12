@@ -57,21 +57,24 @@ $$
 
 As remaining capacity $R \to u$, marginal spot price $V / R$ climbs convexly toward infinity, acting as a continuous economic admission barrier. Completed slots replenish along the invariant via `replenish(units)`.
 
-### 5. Tail-Latency PID SLA Controller (`pricing="latency_pid"`)
-Call-count `eip1559` treats a 20 ms cache lookup and a 10-second reasoning prompt identically. `LatencyPIDController` instead maintains a sliding window of observed upstream latencies, computes the live **p95 tail latency** $\mathrm{p95}_t$, and regulates unit price to hold $\mathrm{p95}_t \le L^*$:
+### 5. Tail-Latency Velocity-Form PI Controller (`pricing="latency_pid"`)
+Call-count `eip1559` treats a 20 ms cache lookup and a 10-second reasoning prompt identically. `LatencyPIDController` instead maintains an epoch-sampled sliding window of observed upstream latencies, computes the live **p95 tail latency** $\mathrm{p95}_t$, and regulates unit price around $L_{\text{ctrl}} = h \cdot L^*$ (default headroom $h = 0.75$ on CLI) using **velocity-form log-price PI** ($K_i = 0$ by default, avoiding multiplicative double-integrator lag proved in [Technical Note #05](https://amortia.cloud/research/latency-pid-vs-eip1559.html)) plus **zero-traffic idle decay** ($15\%/\text{epoch}$):
 
 $$
 \begin{aligned}
-e_t &= \frac{\mathrm{p95}_t - L^*}{L^*} \\
-I_t &= \operatorname{clip}\!\left(I_{t-1} + e_t,\; -I_{\max},\; +I_{\max}\right) \\
-u_t &= \operatorname{clip}\!\left(K_p e_t + K_i I_t + K_d (e_t - e_{t-1}),\; -0.25,\; +0.25\right) \\
-p_{t+1} &= \operatorname{clip}\!\left(p_t (1 + u_t),\; p_{\min},\; p_{\max}\right)
+e_t &= \frac{\mathrm{p95}_t - L_{\text{ctrl}}}{L_{\text{ctrl}}}, \qquad L_{\text{ctrl}} = h \cdot L^* \\
+u_t &= \operatorname{clip}\!\left(K_p e_t + K_i I_t + K_d (e_t - e_{t-1}),\; -0.25,\; +0.25\right) \qquad (K_p = 0.14,\; K_i = 0,\; K_d = 0.28) \\
+p_{t+1} &= \begin{cases}
+\max\!\left(p_{\min},\; p_t (1 - \delta_{\text{idle}})\right) & \text{if } 0 \text{ completions in epoch (prevents zero-traffic freeze)} \\
+\operatorname{clip}\!\left(p_t (1 + u_t),\; p_{\min},\; p_{\max}\right) & \text{otherwise}
+\end{cases}
 \end{aligned}
 $$
 
 ```bash
 amortia-proxy --target http://127.0.0.1:8000 \
-  --pricing latency_pid --target-latency-ms 250 --metering token_asymmetric
+  --pricing latency_pid --target-latency-ms 1000 \
+  --pid-epoch-seconds 1.0 --pid-headroom 0.75 --metering token_asymmetric
 ```
 
 ### 6. Priority SLA Lanes (`pricing="priority_lanes"`)
