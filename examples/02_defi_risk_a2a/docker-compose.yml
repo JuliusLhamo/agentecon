@@ -33,13 +33,13 @@ services:
     networks:
       - a2a-internal
 
-  econ-fast:
+  amortia-fast:
     build:
       context: ../..
       dockerfile: Dockerfile
       target: runtime
     ports:
-      - "${ECON_FAST_PORT:-8080}:8080"
+      - "${AMORTIA_FAST_PORT:-8080}:8080"
     environment:
       AMORTIA_TARGET: "http://fast-auditor:8000"
       AMORTIA_NETWORK: "${AMORTIA_NETWORK:-base-sepolia}"
@@ -54,13 +54,13 @@ services:
     networks:
       - a2a-internal
 
-  econ-economy:
+  amortia-economy:
     build:
       context: ../..
       dockerfile: Dockerfile
       target: runtime
     ports:
-      - "${ECON_ECONOMY_PORT:-8081}:8080"
+      - "${AMORTIA_ECONOMY_PORT:-8081}:8080"
     environment:
       AMORTIA_TARGET: "http://economy-auditor:8001"
       AMORTIA_NETWORK: "${AMORTIA_NETWORK:-base-sepolia}"

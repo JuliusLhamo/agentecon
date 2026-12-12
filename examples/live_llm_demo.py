@@ -46,7 +46,7 @@ async def _decide_next_tool_query(
     if use_live_llm:
         api_key = os.getenv("OPENAI_API_KEY", "")
         base_url = os.getenv("OLLAMA_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-        model = os.getenv("ECON_DEMO_MODEL", "gpt-4o-mini" if api_key else "llama3.2")
+        model = os.getenv("AMORTIA_DEMO_MODEL", "gpt-4o-mini" if api_key else "llama3.2")
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(

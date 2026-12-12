@@ -17,7 +17,7 @@ AMORTIA_HOST_PORT=8090 docker compose -f examples/06_mlflow_observability/docker
 AMORTIA_PROXY_URL=http://127.0.0.1:8090 .venv/bin/python examples/06_mlflow_observability/client.py
 
 # Verify the client-side cryptographic audit ledger offline via CLI
-.venv/bin/amortia-audit verify /tmp/mlflow_econ_audit.jsonl
+.venv/bin/amortia-audit verify /tmp/mlflow_amortia_audit.jsonl
 
 # Inspect structured JSON logs from amortia-proxy
 docker compose -f examples/06_mlflow_observability/docker-compose.yml logs amortia-proxy --tail=20

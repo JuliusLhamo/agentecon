@@ -20,7 +20,7 @@ async def main() -> None:
     proxy_url = os.environ.get("AMORTIA_PROXY_URL", "http://127.0.0.1:8080")
     mlflow_ui = os.environ.get("MLFLOW_UI_URL", "http://127.0.0.1:5001")
     client_pk = os.environ.get("AMORTIA_CLIENT_KEY", DEMO_CLIENT_PK)
-    audit_path = Path(os.environ.get("ECON_AUDIT_LEDGER", "/tmp/mlflow_econ_audit.jsonl"))
+    audit_path = Path(os.environ.get("AMORTIA_AUDIT_LEDGER", "/tmp/mlflow_amortia_audit.jsonl"))
     if audit_path.exists():
         audit_path.unlink()
 

@@ -43,7 +43,7 @@ spec:
         - name: amortia-proxy
           image: ghcr.io/amortia/amortia/amortia-proxy:0.2.0
           ports:
-            - name: http-econ
+            - name: http-amortia
               containerPort: 8080
           env:
             - name: AMORTIA_TARGET
@@ -66,13 +66,13 @@ spec:
           livenessProbe:
             httpGet:
               path: /healthz
-              port: http-econ
+              port: http-amortia
             initialDelaySeconds: 5
             periodSeconds: 15
           readinessProbe:
             httpGet:
               path: /healthz
-              port: http-econ
+              port: http-amortia
             initialDelaySeconds: 3
             periodSeconds: 10
           securityContext:
@@ -101,4 +101,4 @@ spec:
   ports:
     - name: http
       port: 8080
-      targetPort: http-econ
+      targetPort: http-amortia

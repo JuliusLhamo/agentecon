@@ -18,7 +18,7 @@ services:
     networks:
       - corp-internal
 
-  econ-firewall:
+  amortia-firewall:
     build:
       context: ../..
       dockerfile: Dockerfile

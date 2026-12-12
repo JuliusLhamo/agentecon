@@ -16,7 +16,7 @@ async def main() -> None:
     fast_url = os.environ.get("FAST_PROXY_URL", "http://localhost:8080")
     econ_url = os.environ.get("ECONOMY_PROXY_URL", "http://localhost:8081")
     client_pk = os.environ.get("AMORTIA_CLIENT_KEY", DEMO_CLIENT_PK)
-    audit_path = Path(os.environ.get("ECON_AUDIT_LEDGER", "/tmp/defi_risk_a2a_audit.jsonl"))
+    audit_path = Path(os.environ.get("AMORTIA_AUDIT_LEDGER", "/tmp/defi_risk_a2a_audit.jsonl"))
     if audit_path.exists():
         audit_path.unlink()
 
