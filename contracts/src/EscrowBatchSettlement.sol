@@ -9,12 +9,19 @@ interface IERC20Minimal {
     function transferFrom(address from, address to, uint256 value) external returns (bool);
 }
 
+/// @notice Minimal ERC-1271 smart-contract wallet signature verification interface.
+interface IERC1271 {
+    function isValidSignature(bytes32 hash, bytes calldata signature) external view returns (bytes4);
+}
+
 /// @title EscrowBatchSettlement
 /// @notice Hybrid cumulative payment channels with multi-client EIP-712 batch settlement
-/// for both native ETH and ERC-20 stablecoins (e.g., Base USDC).
-/// @dev Hardened with Pull-Over-Push provider crediting (zero external calls inside settleBatch /
-/// settleBatchToken), strict Checks-Effects-Interactions (CEI), reentrancy guard, balance-delta
-/// token deposits, and explicit solvency conservation invariants.
+/// for both native ETH and ERC-20 stablecoins (e.g., Base USDC), supporting both EOA
+/// (`ecrecover`) and ERC-1271 smart-contract wallets (Safe, Coinbase Smart Wallet, session keys).
+/// @dev Hardened with Pull-Over-Push provider crediting, gas-bounded ERC-1271 `staticcall`
+/// (`ERC1271_GAS_STIPEND = 50_000`), fault-isolated `settleBatchSafe` / `settleBatchTokenSafe`,
+/// strict Checks-Effects-Interactions (CEI), reentrancy guard, balance-delta token deposits,
+/// and explicit solvency conservation invariants.
 contract EscrowBatchSettlement {
     struct CumulativeVoucher {
         address client;
@@ -58,6 +65,20 @@ contract EscrowBatchSettlement {
     uint256 private constant SECP256K1N_HALF =
         0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0;
 
+    /// @notice ERC-1271 magic value returned by valid smart-contract wallet signatures.
+    bytes4 public constant ERC1271_MAGICVALUE = 0x1626ba7e;
+
+    /// @notice Strict EVM gas cap on ERC-1271 `isValidSignature` staticcalls (prevents GasBomb DoS).
+    uint256 public constant ERC1271_GAS_STIPEND = 50_000;
+
+    // Reason codes emitted by VoucherSkipped in settleBatchSafe / settleBatchTokenSafe
+    uint8 public constant SKIP_INVALID_PARAMS = 1;
+    uint8 public constant SKIP_EXPIRED = 2;
+    uint8 public constant SKIP_EXCEEDS_AUTHORIZED = 3;
+    uint8 public constant SKIP_INVALID_SIGNATURE = 4;
+    uint8 public constant SKIP_STALE_CHANNEL = 5;
+    uint8 public constant SKIP_INSUFFICIENT_ESCROW = 6;
+
     uint256 private _reentrancyLock = 1;
 
     // Native ETH accounting
@@ -96,6 +117,11 @@ contract EscrowBatchSettlement {
         uint256 newSettledTotal,
         uint64 nonce
     );
+    event VoucherSkipped(
+        bytes32 indexed channelKey,
+        address indexed client,
+        uint8 reasonCode
+    );
 
     modifier nonReentrant() {
         require(_reentrancyLock == 1, "reentrant call");
@@ -126,6 +152,15 @@ contract EscrowBatchSettlement {
         escrowBalance[msg.sender] += msg.value;
         totalLiabilities += msg.value;
         emit Deposited(msg.sender, msg.value);
+    }
+
+    /// @notice Deposit native ETH into escrow on behalf of a smart-wallet / tenant `beneficiary`.
+    function depositFor(address beneficiary) external payable {
+        require(beneficiary != address(0), "zero beneficiary");
+        require(msg.value > 0, "zero deposit");
+        escrowBalance[beneficiary] += msg.value;
+        totalLiabilities += msg.value;
+        emit Deposited(beneficiary, msg.value);
     }
 
     function withdraw(uint256 amount) external nonReentrant {
@@ -189,7 +224,7 @@ contract EscrowBatchSettlement {
     }
 
     /// @notice Settle one or more native ETH cumulative channel vouchers in a single L2 tx.
-    /// @dev Credits `providerBalance` internally (Pull-Over-Push) with zero external calls in the loop.
+    /// @dev Credits `providerBalance` internally (Pull-Over-Push); supports EOA and ERC-1271 signers.
     function settleBatch(
         CumulativeVoucher[] calldata vouchers,
         uint256[] calldata actualTotals,
@@ -206,9 +241,7 @@ contract EscrowBatchSettlement {
             require(v.provider != address(0), "zero provider");
             require(block.timestamp <= v.expiry, "voucher expired");
             require(claimedTotal <= v.cumulativeAuthorized, "exceeds authorized");
-
-            address signer = _recoverSigner(voucherDigest(v), signatures[i]);
-            require(signer != address(0) && signer == v.client, "invalid signature");
+            require(_verifySignature(v.client, voucherDigest(v), signatures[i]), "invalid signature");
 
             bytes32 key = channelKey(v.client, v.provider, v.channelId);
             uint256 prevSettled = settledAmount[key];
@@ -226,6 +259,72 @@ contract EscrowBatchSettlement {
         }
     }
 
+    /// @notice Fault-isolated native ETH batch settlement for multi-tenant smart-wallet batches.
+    /// @dev Invalid, expired, stale, underfunded, or gas-bomb ERC-1271 vouchers emit `VoucherSkipped`
+    /// instead of reverting the batch, protecting honest co-tenants from settlement DoS.
+    function settleBatchSafe(
+        CumulativeVoucher[] calldata vouchers,
+        uint256[] calldata actualTotals,
+        bytes[] calldata signatures
+    )
+        external
+        nonReentrant
+        returns (uint256 totalSettledDelta, uint256 settledCount, uint256 skippedCount)
+    {
+        uint256 len = vouchers.length;
+        require(len > 0, "empty batch");
+        require(len == actualTotals.length && len == signatures.length, "length mismatch");
+
+        for (uint256 i = 0; i < len; ++i) {
+            CumulativeVoucher calldata v = vouchers[i];
+            uint256 claimedTotal = actualTotals[i];
+            bytes32 key = channelKey(v.client, v.provider, v.channelId);
+
+            if (v.client == address(0) || v.provider == address(0)) {
+                emit VoucherSkipped(key, v.client, SKIP_INVALID_PARAMS);
+                skippedCount += 1;
+                continue;
+            }
+            if (block.timestamp > v.expiry) {
+                emit VoucherSkipped(key, v.client, SKIP_EXPIRED);
+                skippedCount += 1;
+                continue;
+            }
+            if (claimedTotal > v.cumulativeAuthorized) {
+                emit VoucherSkipped(key, v.client, SKIP_EXCEEDS_AUTHORIZED);
+                skippedCount += 1;
+                continue;
+            }
+            if (!_verifySignature(v.client, voucherDigest(v), signatures[i])) {
+                emit VoucherSkipped(key, v.client, SKIP_INVALID_SIGNATURE);
+                skippedCount += 1;
+                continue;
+            }
+
+            uint256 prevSettled = settledAmount[key];
+            if (claimedTotal <= prevSettled) {
+                emit VoucherSkipped(key, v.client, SKIP_STALE_CHANNEL);
+                skippedCount += 1;
+                continue;
+            }
+
+            uint256 delta = claimedTotal - prevSettled;
+            if (escrowBalance[v.client] < delta) {
+                emit VoucherSkipped(key, v.client, SKIP_INSUFFICIENT_ESCROW);
+                skippedCount += 1;
+                continue;
+            }
+
+            escrowBalance[v.client] -= delta;
+            settledAmount[key] = claimedTotal;
+            providerBalance[v.provider] += delta;
+            totalSettledDelta += delta;
+            settledCount += 1;
+
+            emit ChannelSettled(key, v.client, v.provider, delta, claimedTotal, v.nonce);
+        }
+    }
+
     // =========================================================================
     // ERC-20 (USDC / STABLECOIN) CHANNELS
     // =========================================================================
@@ -234,6 +333,27 @@ contract EscrowBatchSettlement {
     /// @dev Measures exact balance delta so fee-on-transfer tokens cannot break solvency.
     // slither-disable-next-line reentrancy-balance,reentrancy-benign
     function depositToken(address token, uint256 amount) external nonReentrant returns (uint256 received) {
+        received = _depositTokenInternal(token, msg.sender, amount);
+    }
+
+    /// @notice Deposit ERC-20 tokens (e.g., Base USDC) into escrow on behalf of `beneficiary`
+    /// (for ERC-4337 Paymasters, corporate treasuries, or smart-wallet funding flows).
+    // slither-disable-next-line reentrancy-balance,reentrancy-benign
+    function depositTokenFor(
+        address token,
+        address beneficiary,
+        uint256 amount
+    ) external nonReentrant returns (uint256 received) {
+        require(beneficiary != address(0), "zero beneficiary");
+        received = _depositTokenInternal(token, beneficiary, amount);
+    }
+
+    // slither-disable-next-line reentrancy-balance,reentrancy-benign
+    function _depositTokenInternal(
+        address token,
+        address beneficiary,
+        uint256 amount
+    ) internal returns (uint256 received) {
         require(token != address(0), "zero token");
         require(amount > 0, "zero deposit");
 
@@ -243,9 +363,9 @@ contract EscrowBatchSettlement {
         require(balAfter > balBefore, "no tokens received");
 
         received = balAfter - balBefore;
-        tokenEscrowBalance[token][msg.sender] += received;
+        tokenEscrowBalance[token][beneficiary] += received;
         totalTokenLiabilities[token] += received;
-        emit TokenDeposited(token, msg.sender, received);
+        emit TokenDeposited(token, beneficiary, received);
     }
 
     /// @notice Withdraw unused ERC-20 client escrow balance.
@@ -315,7 +435,8 @@ contract EscrowBatchSettlement {
     }
 
     /// @notice Settle one or more ERC-20 (e.g., USDC) cumulative channel vouchers in a single L2 tx.
-    /// @dev Zero external calls inside the loop (Pull-Over-Push); each voucher is bound to `v.token`.
+    /// @dev Pull-Over-Push provider crediting; each voucher is bound to `v.token` and supports
+    /// both EOA (`ecrecover`) and ERC-1271 smart-contract wallet signers.
     function settleBatchToken(
         TokenCumulativeVoucher[] calldata vouchers,
         uint256[] calldata actualTotals,
@@ -333,9 +454,10 @@ contract EscrowBatchSettlement {
             require(v.provider != address(0), "zero provider");
             require(block.timestamp <= v.expiry, "voucher expired");
             require(claimedTotal <= v.cumulativeAuthorized, "exceeds authorized");
-
-            address signer = _recoverSigner(tokenVoucherDigest(v), signatures[i]);
-            require(signer != address(0) && signer == v.client, "invalid signature");
+            require(
+                _verifySignature(v.client, tokenVoucherDigest(v), signatures[i]),
+                "invalid signature"
+            );
 
             bytes32 key = tokenChannelKey(v.client, v.provider, v.token, v.channelId);
             uint256 prevSettled = tokenSettledAmount[key];
@@ -348,6 +470,82 @@ contract EscrowBatchSettlement {
             tokenSettledAmount[key] = claimedTotal;
             tokenProviderBalance[v.token][v.provider] += delta;
             totalSettledDelta += delta;
+
+            emit TokenChannelSettled(
+                key,
+                v.token,
+                v.client,
+                v.provider,
+                delta,
+                claimedTotal,
+                v.nonce
+            );
+        }
+    }
+
+    /// @notice Fault-isolated ERC-20 (e.g., Base Mainnet USDC) batch settlement for multi-tenant
+    /// EOA + ERC-1271 smart-wallet fleets.
+    /// @dev Any voucher failing expiry, cap, signature (including ERC-1271 GasBomb OOG beyond
+    /// `ERC1271_GAS_STIPEND`), monotonicity, or escrow checks emits `VoucherSkipped` and continues,
+    /// guaranteeing zero DoS against honest co-tenants in the same batch.
+    function settleBatchTokenSafe(
+        TokenCumulativeVoucher[] calldata vouchers,
+        uint256[] calldata actualTotals,
+        bytes[] calldata signatures
+    )
+        external
+        nonReentrant
+        returns (uint256 totalSettledDelta, uint256 settledCount, uint256 skippedCount)
+    {
+        uint256 len = vouchers.length;
+        require(len > 0, "empty batch");
+        require(len == actualTotals.length && len == signatures.length, "length mismatch");
+
+        for (uint256 i = 0; i < len; ++i) {
+            TokenCumulativeVoucher calldata v = vouchers[i];
+            uint256 claimedTotal = actualTotals[i];
+            bytes32 key = tokenChannelKey(v.client, v.provider, v.token, v.channelId);
+
+            if (v.token == address(0) || v.client == address(0) || v.provider == address(0)) {
+                emit VoucherSkipped(key, v.client, SKIP_INVALID_PARAMS);
+                skippedCount += 1;
+                continue;
+            }
+            if (block.timestamp > v.expiry) {
+                emit VoucherSkipped(key, v.client, SKIP_EXPIRED);
+                skippedCount += 1;
+                continue;
+            }
+            if (claimedTotal > v.cumulativeAuthorized) {
+                emit VoucherSkipped(key, v.client, SKIP_EXCEEDS_AUTHORIZED);
+                skippedCount += 1;
+                continue;
+            }
+            if (!_verifySignature(v.client, tokenVoucherDigest(v), signatures[i])) {
+                emit VoucherSkipped(key, v.client, SKIP_INVALID_SIGNATURE);
+                skippedCount += 1;
+                continue;
+            }
+
+            uint256 prevSettled = tokenSettledAmount[key];
+            if (claimedTotal <= prevSettled) {
+                emit VoucherSkipped(key, v.client, SKIP_STALE_CHANNEL);
+                skippedCount += 1;
+                continue;
+            }
+
+            uint256 delta = claimedTotal - prevSettled;
+            if (tokenEscrowBalance[v.token][v.client] < delta) {
+                emit VoucherSkipped(key, v.client, SKIP_INSUFFICIENT_ESCROW);
+                skippedCount += 1;
+                continue;
+            }
+
+            tokenEscrowBalance[v.token][v.client] -= delta;
+            tokenSettledAmount[key] = claimedTotal;
+            tokenProviderBalance[v.token][v.provider] += delta;
+            totalSettledDelta += delta;
+            settledCount += 1;
 
             emit TokenChannelSettled(
                 key,
@@ -379,6 +577,25 @@ contract EscrowBatchSettlement {
             abi.encodeWithSelector(IERC20Minimal.transferFrom.selector, from, to, value)
         );
         require(ok && (data.length == 0 || abi.decode(data, (bool))), "erc20 transferFrom failed");
+    }
+
+    /// @dev Verifies either a 65-byte EOA ECDSA signature or a gas-bounded ERC-1271 smart-wallet
+    /// `isValidSignature(digest, sig)` staticcall (capped at `ERC1271_GAS_STIPEND = 50_000` gas).
+    function _verifySignature(
+        address signer,
+        bytes32 digest,
+        bytes memory sig
+    ) internal view returns (bool) {
+        if (signer == address(0)) return false;
+        if (signer.code.length == 0) {
+            return _recoverSigner(digest, sig) == signer;
+        }
+        // slither-disable-next-line calls-loop
+        (bool ok, bytes memory ret) = signer.staticcall{gas: ERC1271_GAS_STIPEND}(
+            abi.encodeWithSelector(IERC1271.isValidSignature.selector, digest, sig)
+        );
+        if (!ok || ret.length < 32) return false;
+        return abi.decode(ret, (bytes4)) == ERC1271_MAGICVALUE;
     }
 
     function _recoverSigner(bytes32 digest, bytes memory sig) internal pure returns (address) {

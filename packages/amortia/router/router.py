@@ -240,8 +240,9 @@ class MultiProviderA2ARouter:
             async with httpx.AsyncClient(transport=self._transport_for(chosen.base_url)) as client:
                 resp = await client.post(f"{chosen.base_url}/a2a", json=payload, headers=headers)
 
-            if resp.status_code == 200:
-                receipt_hdr = resp.headers.get("X-PAYMENT-RESPONSE")
+            receipt_hdr = resp.headers.get("X-PAYMENT-RESPONSE")
+            is_outcome_response = bool(receipt_hdr and resp.headers.get("X-Amortia-Outcome"))
+            if resp.status_code == 200 or is_outcome_response:
                 if not receipt_hdr:
                     raise RuntimeError("Missing X-PAYMENT-RESPONSE header from amortia.proxy")
                 receipt = decode_receipt_header(receipt_hdr)
@@ -288,6 +289,39 @@ class MultiProviderA2ARouter:
                     staked_collateral=float(updated_quote.get("staked_collateral_wei", 0)),
                 )
                 continue
+
+            if receipt_hdr:
+                receipt = decode_receipt_header(receipt_hdr)
+                err_json: dict[str, Any] | None = None
+                try:
+                    parsed_err = resp.json()
+                    if isinstance(parsed_err, dict):
+                        err_json = parsed_err
+                except ValueError:
+                    err_json = None
+                if self.verify_receipts and err_json is not None:
+                    verify_metered_receipt(
+                        receipt,
+                        response_json=err_json,
+                        expected_provider=voucher.provider,
+                        expected_client=self.address,
+                        max_call_cost=voucher.max_call_cost,
+                    )
+                tracker = self._channels[chosen.base_url]
+                tracker.cumulative_metered_wei += receipt.actual_cost
+                self.total_spent_wei += receipt.actual_cost
+                if self.audit_ledger is not None and err_json is not None:
+                    self.audit_ledger.append(
+                        protocol="a2a",
+                        endpoint=f"{chosen.base_url}/a2a",
+                        agent_did=chosen.x_econ.get("agent_did"),
+                        chain_id=int(chosen.x_econ["chain_id"]),
+                        settlement_contract=str(chosen.x_econ["settlement_contract"]),
+                        request_payload=payload,
+                        response_payload=err_json,
+                        voucher=voucher,
+                        receipt=receipt,
+                    )
 
             resp.raise_for_status()
 

@@ -739,3 +739,61 @@ async def test_outcome_conditional_billing_charges_zero_on_errors_deadline_and_s
         st = (await http.get("/econ/status")).json()
         assert st["priority_lanes"]["lanes"]["urgent"]["tip_multiplier"] == 1.5
         assert st["outcome"]["required_keys"] == ["protocol", "risk_score"]
+
+
+@pytest.mark.asyncio
+async def test_per_call_http_503_syncs_channel_counter_without_402_desync(tmp_path: Path) -> None:
+    """TN-07 hardening: metered non-200 responses must sync channel spend before raising HTTPStatusError."""
+    flaky_app = FastAPI()
+
+    @flaky_app.post("/mcp")
+    async def handle_flaky(req: Request) -> JSONResponse:
+        body = await req.json()
+        tool = str((body.get("params") or {}).get("name", ""))
+        req_id = body.get("id", 1)
+        if tool == "transient_503":
+            return JSONResponse(
+                status_code=503,
+                content={"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": "overloaded"}},
+            )
+        return JSONResponse(
+            content={
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {"content": [{"type": "text", "text": "recovered"}]},
+            }
+        )
+
+    wrapped = wrap_asgi_app(
+        flaky_app,
+        provider_private_key=PROVIDER_PK,
+        pricing_mode="fixed",
+        metering_mode="per_call",
+        initial_unit_price_wei=2_000,
+    )
+    ledger = tmp_path / "sync_503.jsonl"
+    client = EconomicMCPClient(
+        CLIENT_A_PK,
+        budget_wei=50_000,
+        max_units_per_call=1,
+        transport=httpx.ASGITransport(app=wrapped),
+        audit_log_path=ledger,
+    )
+
+    # Call 1 succeeds (2,000 wei)
+    _, r1 = await client.call_tool("http://amortia.local", "ok_call", {}, request_id=1)
+    assert r1.actual_cost == 2_000
+
+    # Call 2 hits HTTP 503 under per_call: raises HTTPStatusError AND advances local channel counter to 4,000 wei
+    with pytest.raises(httpx.HTTPStatusError) as exc_info:
+        await client.call_tool("http://amortia.local", "transient_503", {}, request_id=2)
+    assert exc_info.value.response.status_code == 503
+    assert client.total_spent_wei == 4_000
+
+    # Call 3 immediately succeeds with zero HTTP 402 cumulative desync (6,000 wei total)
+    _, r3 = await client.call_tool("http://amortia.local", "ok_call", {}, request_id=3)
+    assert r3.actual_cost == 2_000
+    assert client.total_spent_wei == 6_000
+
+    rep = verify_audit_ledger(ledger)
+    assert rep.valid and rep.total_records == 3 and rep.total_metered_wei == 6_000

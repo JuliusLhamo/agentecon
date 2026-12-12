@@ -114,6 +114,7 @@ async def test_sla_commitment_slashing_and_refutation_on_anvil() -> None:
         challenge_window = 120
         slash_bps = 2000  # 20%
         rep_penalty = -100
+        challenger_bond = 0  # 0 = bondless mode (v0.5.0 also supports >0 anti-griefing bond)
         adapter_addr, adapter_abi = _deploy_contract(
             w3,
             ADAPTER_ARTIFACT,
@@ -123,6 +124,7 @@ async def test_sla_commitment_slashing_and_refutation_on_anvil() -> None:
             slash_bps,
             rep_penalty,
             reg_addr,
+            challenger_bond,
         )
         adapter = w3.eth.contract(address=adapter_addr, abi=adapter_abi)
 

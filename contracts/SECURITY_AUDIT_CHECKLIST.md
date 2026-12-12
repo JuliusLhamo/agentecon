@@ -21,17 +21,23 @@
 | 9 | **Reentrancy Lock + CEI** | Explicit `nonReentrant` mutex + Checks-Effects-Interactions on all ETH/ERC-20 withdrawals, claims, unstakes, and slashes | `EscrowBatchSettlement.sol`, `StakeSlashingAdapter.sol` |
 | 10 | **Anti-Collusion Slashing Split** | 50% burned to `0x...dEaD`, 50% to client (`burnAmt + clientComp == slashAmount`) | `testFuzz_SlashSplitConservation` |
 | 11 | **Active-Challenge Unstake Lock** | `activeChallenges[msg.sender] == 0` blocks stake withdrawal while any SLA challenge is open | `StakeSlashingAdapter.sol` |
+| 12 | **Gas-Bounded ERC-1271 Verification** | Smart-wallet `isValidSignature` called via `staticcall{gas: 50_000}`; adversarial `GasBombSmartWallet` fails cleanly without exhausting batch gas | `testSettleBatchTokenSafeIsolatesGasBombAndInvalidVouchers`, `testSettleBatchSafeETHIsolatesGasBomb` |
+| 13 | **Multi-Tenant Safe Batch Fault Isolation** | `settleBatchSafe` / `settleBatchTokenSafe` emit `VoucherSkipped(channelKey, client, reasonCode)` and continue on expired, stale, underfunded, or invalid/gas-bomb vouchers | `testSettleBatchTokenSafeIsolatesGasBombAndInvalidVouchers` |
+| 14 | **Anti-Griefing Challenger Bond Conservation** | Optional immutable `challengerBond` on `openSLAChallenge() payable` forfeits to honest provider on `refuteChallenge()` (`nonReentrant` + CEI) and refunds to client on `finalizeSlash()` | `testChallengerBondForfeitsToHonestProvider`, `testChallengerBondRefundsToClientOnSlash` |
 
 ---
 
-## 2. Internal Pre-Audit Hardening Fixes Applied (v0.1.2 → M1)
+## 2. Internal Pre-Audit Hardening Fixes Applied (v0.1.2 → v0.5.0 / M1)
 
-1. **`EscrowBatchSettlement.sol`:** Added `require(v.provider != address(0), "zero provider")` in both `settleBatch` and `settleBatchToken` to prevent accidental permanent lockup of settled funds to `address(0)`.
-2. **`EscrowBatchSettlement.sol`:** Added `require(token.code.length > 0, "token not contract")` in `_safeTransfer` and `_safeTransferFrom` (matching OpenZeppelin `SafeERC20` best practice).
-3. **`StakeSlashingAdapter.sol`:** Added explicit `nonReentrant` mutex to `unstake()` and `finalizeSlash()`, and added `require(amount > 0, "zero unstake")` to prevent zero-value withdrawal events.
+1. **`EscrowBatchSettlement.sol` (v0.1.2 → M1):** Added `require(v.provider != address(0), "zero provider")` in both `settleBatch` and `settleBatchToken` to prevent accidental permanent lockup of settled funds to `address(0)`.
+2. **`EscrowBatchSettlement.sol` (v0.1.2 → M1):** Added `require(token.code.length > 0, "token not contract")` in `_safeTransfer` and `_safeTransferFrom` (matching OpenZeppelin `SafeERC20` best practice).
+3. **`StakeSlashingAdapter.sol` (v0.1.2 → M1):** Added explicit `nonReentrant` mutex to `unstake()` and `finalizeSlash()`, and added `require(amount > 0, "zero unstake")` to prevent zero-value withdrawal events.
+4. **`EscrowBatchSettlement.sol` (v0.5.0 / TN-08):** Upgraded `_verifySignature()` to support both EOA (`ecrecover`) and ERC-1271 smart wallets (Coinbase Smart Wallet, Safe 2-of-3, session-key accounts) via gas-bounded `signer.staticcall{gas: 50_000}`. Added fault-isolated `settleBatchSafe()` and `settleBatchTokenSafe()` (emitting `VoucherSkipped`) plus `depositFor()` / `depositTokenFor()` for ERC-4337 Paymaster / corporate treasury funding.
+5. **`StakeSlashingAdapter.sol` (v0.5.0 / TN-07):** Added optional immutable refundable `challengerBond` (`openSLAChallenge() payable`), `nonReentrant` + strict CEI bond forfeiture to honest providers in `refuteChallenge()`, and combined single-transfer bond refund + 50% slash compensation to clients in `finalizeSlash()`.
 
 ### Accepted / Intentional Design Notes (Slither 0.11.6 Verified Clean)
-- **`reentrancy-balance` / `reentrancy-benign` on `depositToken` (Verified False Positive):** `depositToken` intentionally measures `balAfter - balBefore` across `_safeTransferFrom` to remain solvent with fee-on-transfer ERC-20s, and is strictly protected by the `nonReentrant` mutex.
+- **`reentrancy-balance` / `reentrancy-benign` on `depositToken` / `depositTokenFor` (Verified False Positive):** Intentionally measures `balAfter - balBefore` across `_safeTransferFrom` to remain solvent with fee-on-transfer ERC-20s, and is strictly protected by the `nonReentrant` mutex.
+- **`calls-loop` on `_verifySignature` ERC-1271 `staticcall` (Verified Bounded & Safe):** Only invoked when `signer.code.length > 0`, strictly read-only (`staticcall`), hard-capped at `ERC1271_GAS_STIPEND = 50_000` gas, and fault-isolated in `settleBatchSafe()` / `settleBatchTokenSafe()`.
 - **`incorrect-equality` on `openSLAChallenge` (Verified False Positive):** Compares enum `ChallengeStatus.None` (state-machine guard, not a balance or timestamp comparison).
 - **Inline `assembly` in `_recoverSigner`:** Minimal 3-line `mload` extraction of `(r, s, v)` from 65-byte ECDSA signatures, bounded by `sig.length == 65` and EIP-2 `SECP256K1N_HALF`.
 - **Low-level `.call` for ETH & ERC-20:** Standard post-Istanbul ETH forwarding (protected by `nonReentrant` + CEI) and SafeERC20 optional-bool decoding (compatible with both Circle Base USDC and non-returning tokens).
@@ -59,7 +65,7 @@ Every change under `contracts/` triggers [`.github/workflows/security.yml`](../.
 ### 1. Dry-Run Simulation Against Live Base Mainnet (Zero Gas)
 ```bash
 cd contracts
-forge script script/DeployBase.s.sol --rpc-url https://mainnet.base.org
+forge script script/DeployBaseMainnetUSDC.s.sol --rpc-url https://mainnet.base.org
 ```
 
 ### 2. Broadcast & Auto-Verify on Basescan (Base Mainnet)
@@ -67,9 +73,9 @@ forge script script/DeployBase.s.sol --rpc-url https://mainnet.base.org
 cd contracts
 DEPLOYER_PRIVATE_KEY="0x<HARDWARE_OR_DEDICATED_DEPLOYER_KEY>" \
 ERC8004_REGISTRY="0x<MAINNET_ERC8004_REGISTRY_OR_ZERO>" \
-DEPLOY_MOCK_REGISTRY="false" \
+SLA_CHALLENGER_BOND_WEI="200000000000000" \
 BASESCAN_API_KEY="<YOUR_BASESCAN_KEY>" \
-forge script script/DeployBase.s.sol \
+forge script script/DeployBaseMainnetUSDC.s.sol \
   --rpc-url https://mainnet.base.org \
   --broadcast \
   --verify \

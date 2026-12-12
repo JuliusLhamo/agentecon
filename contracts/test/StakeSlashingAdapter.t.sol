@@ -39,7 +39,8 @@ contract StakeSlashingAdapterTest {
             300, // challengeWindow (5 min)
             2000, // slashBps (20%)
             -100, // reputationPenalty
-            address(registry)
+            address(registry),
+            0 // challengerBond (0 = bondless mode)
         );
 
         vm.prank(provider);
@@ -229,5 +230,105 @@ contract StakeSlashingAdapterTest {
         uint256 burnGain = adapter.BURN_ADDRESS().balance - burnBefore;
         require(clientGain + burnGain == slashed, "slash split conservation violated");
         require(adapter.providerStake(provider) + slashed == initialStake, "stake conservation violated");
+    }
+
+    // =========================================================================
+    // v0.5.0 ANTI-GRIEFING REFUNDABLE CHALLENGER BOND TESTS (TN-07)
+    // =========================================================================
+
+    function testChallengerBondForfeitsToHonestProvider() public {
+        uint256 bond = 0.001 ether;
+        StakeSlashingAdapter bonded = new StakeSlashingAdapter(
+            1 ether,
+            300,
+            2000,
+            -100,
+            address(registry),
+            bond
+        );
+        vm.prank(provider);
+        bonded.stake{value: 5 ether}();
+
+        vm.warp(6000);
+        bytes32 reqRefute = keccak256("req-bonded-refute");
+        StakeSlashingAdapter.SLACommitment memory c1 = StakeSlashingAdapter.SLACommitment({
+            requestId: reqRefute,
+            client: client,
+            provider: provider,
+            agentId: agentId,
+            deadlineTs: 6010,
+            expectedSchemaHash: SCHEMA_HASH
+        });
+        (uint8 v1, bytes32 r1, bytes32 s1) = vm.sign(providerPk, bonded.slaCommitmentDigest(c1));
+        bytes memory sig1 = abi.encodePacked(r1, s1, v1);
+
+        // Missing bond reverts
+        vm.warp(6020);
+        vm.prank(client);
+        vm.expectRevert("incorrect challenger bond");
+        bonded.openSLAChallenge(c1, sig1, StakeSlashingAdapter.BreachType.Timeout);
+
+        // Posting exact bond opens challenge
+        uint256 clientStart = client.balance;
+        uint256 provStart = provider.balance;
+        vm.prank(client);
+        bonded.openSLAChallenge{value: bond}(c1, sig1, StakeSlashingAdapter.BreachType.Timeout);
+        require(client.balance == clientStart - bond, "bond not debited from client");
+
+        // Honest provider refutes -> receives the forfeited challenger bond
+        StakeSlashingAdapter.DeliveryProof memory p1 = StakeSlashingAdapter.DeliveryProof({
+            requestId: reqRefute,
+            client: client,
+            provider: provider,
+            deliveredAt: 6005,
+            actualSchemaHash: SCHEMA_HASH,
+            outputHash: keccak256("honest-output")
+        });
+        (uint8 v2, bytes32 r2, bytes32 s2) = vm.sign(clientPk, bonded.deliveryProofDigest(p1));
+        bytes memory clientSig1 = abi.encodePacked(r2, s2, v2);
+
+        vm.prank(provider);
+        bonded.refuteChallenge(p1, clientSig1);
+        require(provider.balance == provStart + bond, "honest provider did not receive forfeited bond");
+        require(address(bonded).balance == 5 ether, "contract balance mismatch after refutation");
+    }
+
+    function testChallengerBondRefundsToClientOnSlash() public {
+        uint256 bond = 0.001 ether;
+        StakeSlashingAdapter bonded = new StakeSlashingAdapter(
+            1 ether,
+            300,
+            2000,
+            -100,
+            address(registry),
+            bond
+        );
+        vm.prank(provider);
+        bonded.stake{value: 5 ether}();
+
+        vm.warp(7000);
+        bytes32 reqSlash = keccak256("req-bonded-slash");
+        StakeSlashingAdapter.SLACommitment memory c2 = StakeSlashingAdapter.SLACommitment({
+            requestId: reqSlash,
+            client: client,
+            provider: provider,
+            agentId: agentId,
+            deadlineTs: 7015,
+            expectedSchemaHash: SCHEMA_HASH
+        });
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(providerPk, bonded.slaCommitmentDigest(c2));
+        bytes memory sig2 = abi.encodePacked(r, s, v);
+
+        vm.warp(7020);
+        uint256 clientPreSlash = client.balance;
+        vm.prank(client);
+        bonded.openSLAChallenge{value: bond}(c2, sig2, StakeSlashingAdapter.BreachType.Timeout);
+        require(client.balance == clientPreSlash - bond, "bond not debited");
+
+        vm.warp(7020 + 301);
+        uint256 slashed = bonded.finalizeSlash(reqSlash);
+        require(slashed == 1 ether, "expected 20% slash of 5 ether");
+        require(client.balance == clientPreSlash + 0.5 ether, "client did not receive bond refund + 50% slash");
+        require(address(bonded).balance == 4 ether, "contract balance mismatch after bonded slash");
     }
 }

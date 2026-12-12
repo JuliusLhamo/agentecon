@@ -36,6 +36,7 @@ jobs:
         working-directory: contracts
         run: |
           forge script script/DeployBase.s.sol
+          ALLOW_NON_MAINNET_DRYRUN=true forge script script/DeployBaseMainnetUSDC.s.sol
 
       - name: Install Slither & run static analysis on production contracts
         working-directory: contracts

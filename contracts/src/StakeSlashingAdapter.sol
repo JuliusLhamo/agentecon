@@ -49,6 +49,7 @@ contract StakeSlashingAdapter {
         uint64 challengeDeadline;
         BreachType breachType;
         ChallengeStatus status;
+        uint256 bondAmount;
     }
 
     bytes32 public constant EIP712_DOMAIN_TYPEHASH =
@@ -80,6 +81,10 @@ contract StakeSlashingAdapter {
     uint256 public immutable slashBps; // e.g., 2000 = 20% (lambda = 0.2)
     int256 public immutable reputationPenalty; // e.g., -100
     IERC8004ReputationRegistry public immutable reputationRegistry;
+    /// @notice Optional refundable anti-griefing deposit required from challengers on openSLAChallenge().
+    /// Set to 0 for bondless operation; > 0 forfeits to the honest provider on refuteChallenge()
+    /// and refunds to the client on finalizeSlash().
+    uint256 public immutable challengerBond;
 
     uint256 private _reentrancyLock = 1;
 
@@ -102,9 +107,10 @@ contract StakeSlashingAdapter {
         address indexed provider,
         uint256 agentId,
         BreachType breachType,
-        uint64 challengeDeadline
+        uint64 challengeDeadline,
+        uint256 bondAmount
     );
-    event ChallengeRefuted(bytes32 indexed requestId, address indexed provider);
+    event ChallengeRefuted(bytes32 indexed requestId, address indexed provider, uint256 forfeitedBond);
     event ProviderSlashed(
         address indexed provider,
         bytes32 indexed requestId,
@@ -119,7 +125,8 @@ contract StakeSlashingAdapter {
         uint256 _challengeWindow,
         uint256 _slashBps,
         int256 _reputationPenalty,
-        address _reputationRegistry
+        address _reputationRegistry,
+        uint256 _challengerBond
     ) {
         require(_slashBps > 0 && _slashBps <= 10_000, "invalid slashBps");
         require(_reputationPenalty < 0, "penalty must be negative");
@@ -128,6 +135,7 @@ contract StakeSlashingAdapter {
         slashBps = _slashBps;
         reputationPenalty = _reputationPenalty;
         reputationRegistry = IERC8004ReputationRegistry(_reputationRegistry);
+        challengerBond = _challengerBond;
     }
 
     function DOMAIN_SEPARATOR() public view returns (bytes32) {
@@ -202,12 +210,14 @@ contract StakeSlashingAdapter {
     }
 
     /// @notice Client opens an optimistic SLA breach challenge using provider's signed SLACommitment.
+    /// @dev Must attach `msg.value == challengerBond` (0 when deployed in bondless mode).
     function openSLAChallenge(
         SLACommitment calldata commitment,
         bytes calldata providerSig,
         BreachType breachType
-    ) external {
+    ) external payable {
         require(msg.sender == commitment.client, "only client");
+        require(msg.value == challengerBond, "incorrect challenger bond");
         // slither-disable-next-line incorrect-equality
         require(challenges[commitment.requestId].status == ChallengeStatus.None, "challenge exists");
         require(providerStake[commitment.provider] > 0, "provider has no stake");
@@ -228,7 +238,8 @@ contract StakeSlashingAdapter {
             expectedSchemaHash: commitment.expectedSchemaHash,
             challengeDeadline: challengeDeadline,
             breachType: breachType,
-            status: ChallengeStatus.Open
+            status: ChallengeStatus.Open,
+            bondAmount: msg.value
         });
         activeChallenges[commitment.provider] += 1;
 
@@ -238,12 +249,14 @@ contract StakeSlashingAdapter {
             commitment.provider,
             commitment.agentId,
             breachType,
-            challengeDeadline
+            challengeDeadline,
+            msg.value
         );
     }
 
     /// @notice Provider refutes an open challenge with a client-signed DeliveryProof proving timely & schema-valid delivery.
-    function refuteChallenge(DeliveryProof calldata proof, bytes calldata clientSig) external {
+    /// @dev If a non-zero challenger bond was posted, it is forfeited to the honest provider (CEI + nonReentrant).
+    function refuteChallenge(DeliveryProof calldata proof, bytes calldata clientSig) external nonReentrant {
         Challenge storage ch = challenges[proof.requestId];
         require(ch.status == ChallengeStatus.Open, "challenge not open");
         require(block.timestamp <= ch.challengeDeadline, "challenge window elapsed");
@@ -254,19 +267,30 @@ contract StakeSlashingAdapter {
         address signer = _recoverSigner(deliveryProofDigest(proof), clientSig);
         require(signer != address(0) && signer == ch.client, "invalid client sig");
 
+        uint256 forfeitedBond = ch.bondAmount;
+        address provider = ch.provider;
         ch.status = ChallengeStatus.Refuted;
-        activeChallenges[ch.provider] -= 1;
+        ch.bondAmount = 0;
+        activeChallenges[provider] -= 1;
 
-        emit ChallengeRefuted(proof.requestId, ch.provider);
+        emit ChallengeRefuted(proof.requestId, provider, forfeitedBond);
+
+        if (forfeitedBond > 0) {
+            (bool okProv, ) = payable(provider).call{value: forfeitedBond}("");
+            require(okProv, "bond transfer failed");
+        }
     }
 
     /// @notice Finalize slashing after the optimistic challenge window expires unrefuted.
+    /// @dev Refunds any posted challenger bond to the client alongside the 50% slash compensation.
     function finalizeSlash(bytes32 requestId) external nonReentrant returns (uint256 slashAmount) {
         Challenge storage ch = challenges[requestId];
         require(ch.status == ChallengeStatus.Open, "challenge not open");
         require(block.timestamp > ch.challengeDeadline, "challenge window active");
 
         address provider = ch.provider;
+        address client = ch.client;
+        uint256 bondRefund = ch.bondAmount;
         uint256 currentStake = providerStake[provider];
         slashAmount = (currentStake * slashBps) / 10_000;
         if (slashAmount == 0 && currentStake > 0) {
@@ -278,6 +302,7 @@ contract StakeSlashingAdapter {
 
         // Effects & events before external interactions (CEI)
         ch.status = ChallengeStatus.Slashed;
+        ch.bondAmount = 0;
         activeChallenges[provider] -= 1;
         providerStake[provider] = currentStake - slashAmount;
 
@@ -289,8 +314,9 @@ contract StakeSlashingAdapter {
             reputationRegistry.submitFeedback(ch.agentId, reputationPenalty, tag);
         }
 
-        if (clientComp > 0) {
-            (bool okClient, ) = payable(ch.client).call{value: clientComp}("");
+        uint256 totalClientPayout = clientComp + bondRefund;
+        if (totalClientPayout > 0) {
+            (bool okClient, ) = payable(client).call{value: totalClientPayout}("");
             require(okClient, "client compensation failed");
         }
         if (burnAmt > 0) {

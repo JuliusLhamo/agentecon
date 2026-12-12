@@ -8,8 +8,8 @@ Amortia's settlement and SLA accountability contracts are written in **Solidity 
 
 | Contract | Purpose | Key Security Invariants |
 | :--- | :--- | :--- |
-| **`EscrowBatchSettlement.sol`** | Cumulative EIP-712 batch settlement for both **native ETH** and **ERC-20 tokens (Base USDC)** | Pull-Over-Push provider crediting (zero external transfers inside batch loops); strict CEI + `nonReentrant`; low-`s` `ecrecover` malleability guard (`SECP256K1N_HALF`); `v.provider != address(0)`; `token.code.length > 0`; balance-delta fee-on-transfer-safe `depositToken`; conservation invariant `balance >= totalLiabilities`. |
-| **`StakeSlashingAdapter.sol`** | Provider bonding, deterministic `SchemaMismatch` / `OutputMismatch` SLA challenges, and ERC-8004 reputation feedback | `nonReentrant` on `unstake` and `finalizeSlash`; `amount > 0` check on `unstake`; configurable `minStakeWei`, `challengeWindowSec`, and `slashBps`. |
+| **`EscrowBatchSettlement.sol`** (`v0.5.0`) | Cumulative EIP-712 batch settlement for **native ETH** and **ERC-20 tokens (Base USDC)** with **EOA + ERC-1271 smart-wallet** verification | Pull-Over-Push provider crediting; strict CEI + `nonReentrant`; low-`s` `ecrecover` malleability guard (`SECP256K1N_HALF`); gas-bounded ERC-1271 `staticcall{gas: 50_000}`; fault-isolated `settleBatchSafe` / `settleBatchTokenSafe` (`VoucherSkipped`); `depositFor` / `depositTokenFor` sponsored funding; `v.provider != address(0)`; `token.code.length > 0`; balance-delta fee-on-transfer-safe deposits; conservation invariant `balance >= totalLiabilities`. |
+| **`StakeSlashingAdapter.sol`** (`v0.5.0`) | Provider bonding, deterministic `Timeout` / `SchemaMismatch` SLA challenges, refundable anti-griefing `challengerBond`, and ERC-8004 reputation feedback | `nonReentrant` + CEI on `unstake`, `refuteChallenge`, and `finalizeSlash`; optional immutable `challengerBond` (`openSLAChallenge() payable`) forfeits to honest provider on refutation and refunds to client on valid slash; `amount > 0` check on `unstake`; configurable `minStakeWei`, `challengeWindowSec`, `slashBps`, and `challengerBond`. |
 | **`MockERC8004Registry.sol`** | Lightweight ERC-8004 agent identity & reputation registry for Base Sepolia and local Anvil testing | Maps `agentId -> (owner, agentCardUri, reputationScore, feedbackCount)`. |
 
 ---
@@ -33,15 +33,16 @@ Amortia's settlement and SLA accountability contracts are written in **Solidity 
 
 ---
 
-## 3. Deploying with Foundry (`DeployBase.s.sol`)
+## 3. Deploying with Foundry (`DeployBaseMainnetUSDC.s.sol` & `DeployBase.s.sol`)
 
-`contracts/script/DeployBase.s.sol` deploys `EscrowBatchSettlement`, optionally wires an existing `ERC8004_REGISTRY` (or deploys `MockERC8004Registry` on testnet/Anvil), and optionally deploys `StakeSlashingAdapter`.
+- **`contracts/script/DeployBaseMainnetUSDC.s.sol`** *(recommended for Base Mainnet)*: enforces `chainId == 8453`, verifies live Circle Base USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`) bytecode on-chain, never deploys mock registries, and deploys `EscrowBatchSettlement` v2 + `StakeSlashingAdapter` v2 with a default `0.0002 ETH` anti-griefing `challengerBond`.
+- **`contracts/script/DeployBase.s.sol`**: multi-network script for Base Sepolia (`84532`), local Anvil (`31337`), and Base Mainnet (`8453`).
 
 ### Dry-Run Simulation Against Base Mainnet (Zero Gas Spent)
 
 ```bash
 cd contracts
-forge script script/DeployBase.s.sol --rpc-url https://mainnet.base.org
+forge script script/DeployBaseMainnetUSDC.s.sol --rpc-url https://mainnet.base.org
 ```
 
 ### Live Broadcast & Basescan Verification
@@ -50,8 +51,9 @@ forge script script/DeployBase.s.sol --rpc-url https://mainnet.base.org
 cd contracts
 DEPLOYER_PRIVATE_KEY="0x<HARDWARE_OR_DEPLOYER_KEY>" \
 BASESCAN_API_KEY="<YOUR_BASESCAN_KEY>" \
-ERC8004_REGISTRY="0x<MAINNET_ERC8004_REGISTRY>" \
-forge script script/DeployBase.s.sol \
+ERC8004_REGISTRY="0x<MAINNET_ERC8004_REGISTRY_OR_ZERO>" \
+SLA_CHALLENGER_BOND_WEI="200000000000000" \
+forge script script/DeployBaseMainnetUSDC.s.sol \
   --rpc-url https://mainnet.base.org \
   --broadcast \
   --verify \
@@ -65,10 +67,11 @@ forge script script/DeployBase.s.sol \
 | `DEPLOYER_PRIVATE_KEY` | *(forge `--private-key` / Ledger)* | Broadcast signer key |
 | `ERC8004_REGISTRY` | `address(0)` | Existing ERC-8004 registry address to wire into `StakeSlashingAdapter` |
 | `DEPLOY_SLA_ADAPTER` | `true` | Whether to deploy `StakeSlashingAdapter` |
-| `DEPLOY_MOCK_REGISTRY` | `true` (except `chainId == 8453`) | Deploy `MockERC8004Registry` if `ERC8004_REGISTRY` is unset |
+| `DEPLOY_MOCK_REGISTRY` | `true` (except `chainId == 8453`) | Deploy `MockERC8004Registry` if `ERC8004_REGISTRY` is unset (`DeployBase.s.sol` only) |
 | `SLA_MIN_STAKE_WEI` | `0.05 ether` | Minimum provider stake bond |
 | `SLA_CHALLENGE_WINDOW_SEC` | `3600` | Dispute challenge window in seconds |
 | `SLA_SLASH_BPS` | `2000` (20%) | Slash percentage in basis points |
+| `SLA_CHALLENGER_BOND_WEI` | `0.0002 ether` on Base Mainnet (`0` on testnet) | Refundable anti-griefing deposit required on `openSLAChallenge()` |
 
 ---
 

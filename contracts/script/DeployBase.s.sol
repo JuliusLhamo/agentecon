@@ -63,6 +63,9 @@ contract DeployBase {
         uint256 minStakeWei = vm.envOr("SLA_MIN_STAKE_WEI", uint256(0.05 ether));
         uint256 challengeWindowSec = vm.envOr("SLA_CHALLENGE_WINDOW_SEC", uint256(3600));
         uint256 slashBps = vm.envOr("SLA_SLASH_BPS", uint256(2000)); // 20%
+        // Anti-griefing challenger bond: 0.0002 ETH (~$0.60) default on Base Mainnet (TN-07), 0 on testnet/local
+        uint256 defaultBondWei = block.chainid == 8453 ? uint256(0.0002 ether) : uint256(0);
+        uint256 challengerBondWei = vm.envOr("SLA_CHALLENGER_BOND_WEI", defaultBondWei);
 
         if (pk != 0) {
             vm.startBroadcast(pk);
@@ -70,7 +73,7 @@ contract DeployBase {
             vm.startBroadcast();
         }
 
-        // 1. Deploy core ETH + ERC-20 USDC cumulative batch settlement contract
+        // 1. Deploy core ETH + ERC-20 USDC cumulative batch settlement contract (v2 ERC-1271 + Safe batch)
         settlement = new EscrowBatchSettlement();
 
         // 2. Wire ERC-8004 registry (existing mainnet registry, or deploy mock on testnet/anvil)
@@ -80,14 +83,15 @@ contract DeployBase {
             erc8004Registry = address(mockReg);
         }
 
-        // 3. Optionally deploy SLA slashing adapter
+        // 3. Optionally deploy SLA slashing adapter (v2 refundable challengerBond)
         if (deploySla) {
             slaAdapter = new StakeSlashingAdapter(
                 minStakeWei,
                 challengeWindowSec,
                 slashBps,
                 -100,
-                erc8004Registry
+                erc8004Registry,
+                challengerBondWei
             );
         }
 

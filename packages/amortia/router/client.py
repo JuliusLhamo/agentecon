@@ -199,10 +199,9 @@ class EconomicMCPClient:
 
             for attempt in range(self.max_retries_per_call + 1):
                 resp = await client.post(endpoint, json=payload, headers=headers)
-                if resp.status_code == 200 or (
-                    resp.headers.get("X-PAYMENT-RESPONSE") and resp.headers.get("X-Amortia-Outcome")
-                ):
-                    receipt_hdr = resp.headers.get("X-PAYMENT-RESPONSE")
+                receipt_hdr = resp.headers.get("X-PAYMENT-RESPONSE")
+                is_outcome_response = bool(receipt_hdr and resp.headers.get("X-Amortia-Outcome"))
+                if resp.status_code == 200 or is_outcome_response:
                     if not receipt_hdr:
                         raise RuntimeError("Missing X-PAYMENT-RESPONSE header from amortia.proxy")
                     receipt = decode_receipt_header(receipt_hdr)
@@ -276,6 +275,56 @@ class EconomicMCPClient:
                     )
                     headers["X-PAYMENT"] = encode_payment_header(voucher)
                     continue
+
+                # Sync channel spend from X-PAYMENT-RESPONSE on metered non-200 errors (e.g. per_call HTTP 5xx)
+                # before raising HTTPStatusError so subsequent calls never suffer HTTP 402 cumulative desync.
+                if receipt_hdr:
+                    receipt = decode_receipt_header(receipt_hdr)
+                    err_json: dict[str, Any] | None = None
+                    try:
+                        parsed_err = resp.json()
+                        if isinstance(parsed_err, dict):
+                            err_json = parsed_err
+                    except ValueError:
+                        err_json = None
+                    if self.verify_receipts and err_json is not None:
+                        verify_metered_receipt(
+                            receipt,
+                            response_json=err_json,
+                            expected_provider=voucher.provider if voucher else None,
+                            expected_client=self.address,
+                            max_call_cost=voucher.max_call_cost if voucher else None,
+                        )
+                    tracker.cumulative_metered_wei += receipt.actual_cost
+                    self.total_spent_wei += receipt.actual_cost
+                    if (
+                        self.audit_ledger is not None
+                        and voucher is not None
+                        and tracker.last_quote is not None
+                        and err_json is not None
+                    ):
+                        self.audit_ledger.append(
+                            protocol="mcp",
+                            endpoint=endpoint,
+                            agent_did=tracker.last_quote.get("agent_did"),
+                            chain_id=int(tracker.last_quote["chain_id"]),
+                            settlement_contract=str(tracker.last_quote["settlement_contract"]),
+                            request_payload=payload,
+                            response_payload=err_json,
+                            voucher=voucher,
+                            receipt=receipt,
+                        )
+                    if self.cloud_client is not None and tracker.last_quote is not None:
+                        unit_p = max(1, int(tracker.last_quote["unit_price_wei"]))
+                        actual_usd = self.cloud_client.estimate_usd(
+                            metered_units=max(1.0, receipt.actual_cost / unit_p),
+                            raw_amount=receipt.actual_cost,
+                        )
+                        await self.cloud_client.ingest_receipt(
+                            provider_did=str(tracker.last_quote.get("agent_did", "")),
+                            receipt=receipt,
+                            actual_cost_usd=actual_usd,
+                        )
 
                 resp.raise_for_status()
 

@@ -19,14 +19,18 @@ Because each new voucher supersedes all earlier nonces on that channel, `amortia
 
 ---
 
-## Native ETH & ERC-20 USDC Support
+## Native ETH, ERC-20 USDC & ERC-1271 Smart Wallets (`v0.5.0`)
 
-`EscrowBatchSettlement.sol` supports two parallel settlement rails in a single audited contract:
+`EscrowBatchSettlement.sol` supports two parallel settlement rails in a single audited contract, accepting both EOA (`ecrecover`) and **ERC-1271 smart-contract wallet** signers (Coinbase Smart Wallet, Safe 2-of-3 multisigs, and session-key accounts):
 
-| Rail | Voucher Type | Escrow Functions | Batch Settlement | Provider Claim |
+| Rail | Voucher Type | Escrow Functions | Batch Settlement (Strict / Fault-Isolated) | Provider Claim |
 | :--- | :--- | :--- | :--- | :--- |
-| **Native ETH** | `CumulativeVoucher` | `deposit()`, `withdraw(amount)` | `settleBatch(vouchers, sigs)` | `claimAllRevenue()` |
-| **ERC-20 USDC** | `TokenCumulativeVoucher` | `depositToken(token, amount)`, `withdrawToken(token, amount)` | `settleBatchToken(vouchers, sigs)` | `claimAllTokenRevenue(token)` |
+| **Native ETH** | `CumulativeVoucher` | `deposit()`, `depositFor(beneficiary)`, `withdraw(amount)` | `settleBatch(...)` / `settleBatchSafe(...)` | `claimAllRevenue()` |
+| **ERC-20 USDC** | `TokenCumulativeVoucher` | `depositToken(token, amount)`, `depositTokenFor(token, beneficiary, amount)`, `withdrawToken(token, amount)` | `settleBatchToken(...)` / `settleBatchTokenSafe(...)` | `claimAllTokenRevenue(token)` |
+
+- **Gas-Bounded ERC-1271 Verification:** Smart-wallet `isValidSignature(digest, sig)` calls are strictly read-only (`staticcall`) and hard-capped at `ERC1271_GAS_STIPEND = 50_000` gas, preventing malicious `GasBombSmartWallet` signers from exhausting batch gas (see [TN-08](https://amortia.cloud/research/usdc-smart-wallets.html)).
+- **Fault-Isolated Multi-Tenant Batches:** `settleBatchSafe()` and `settleBatchTokenSafe()` emit `VoucherSkipped(channelKey, client, reasonCode)` and continue on expired, stale, underfunded, or invalid/gas-bomb vouchers—protecting honest co-tenants from settlement DoS.
+- **Sponsored / Paymaster Funding:** `depositTokenFor(token, beneficiary, amount)` and `depositFor(beneficiary)` let corporate treasuries or ERC-4337 Paymasters pre-fund agent smart-wallet escrow balances in a single transaction.
 
 Enable USDC settlement on `amortia-proxy` via `AMORTIA_SETTLEMENT_TOKEN` (or `--settlement-token`):
 

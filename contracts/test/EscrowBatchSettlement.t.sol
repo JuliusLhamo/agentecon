@@ -20,6 +20,62 @@ contract RevertingProvider {
     }
 }
 
+/// @dev Minimal 1-of-1 ERC-1271 smart wallet (e.g., Coinbase Smart Wallet / single-owner AA).
+contract MockERC1271SingleWallet {
+    address public immutable owner;
+
+    constructor(address _owner) {
+        owner = _owner;
+    }
+
+    function isValidSignature(bytes32 hash, bytes calldata sig) external view returns (bytes4) {
+        if (sig.length != 65) return 0xffffffff;
+        bytes32 r = bytes32(sig[0:32]);
+        bytes32 s = bytes32(sig[32:64]);
+        uint8 v = uint8(sig[64]);
+        if (v < 27) v += 27;
+        return ecrecover(hash, v, r, s) == owner ? bytes4(0x1626ba7e) : bytes4(0xffffffff);
+    }
+}
+
+/// @dev Minimal 2-of-3 Safe-style ERC-1271 multisig smart wallet (sorted unique signers).
+contract MockERC1271Safe2of3 {
+    mapping(address => bool) public isOwner;
+
+    constructor(address o1, address o2, address o3) {
+        isOwner[o1] = true;
+        isOwner[o2] = true;
+        isOwner[o3] = true;
+    }
+
+    function isValidSignature(bytes32 hash, bytes calldata sig) external view returns (bytes4) {
+        if (sig.length != 130) return 0xffffffff;
+        address s1 = _recover(hash, sig[0:65]);
+        address s2 = _recover(hash, sig[65:130]);
+        if (s1 == address(0) || s2 == address(0) || s1 == s2) return 0xffffffff;
+        return (isOwner[s1] && isOwner[s2]) ? bytes4(0x1626ba7e) : bytes4(0xffffffff);
+    }
+
+    function _recover(bytes32 hash, bytes calldata sig) internal pure returns (address) {
+        bytes32 r = bytes32(sig[0:32]);
+        bytes32 s = bytes32(sig[32:64]);
+        uint8 v = uint8(sig[64]);
+        if (v < 27) v += 27;
+        return ecrecover(hash, v, r, s);
+    }
+}
+
+/// @dev Adversarial ERC-1271 wallet that burns all forwarded gas in an infinite loop.
+contract GasBombSmartWallet {
+    function isValidSignature(bytes32, bytes calldata) external pure returns (bytes4) {
+        uint256 acc = 1;
+        while (true) {
+            acc = uint256(keccak256(abi.encode(acc)));
+        }
+        return acc == 0 ? bytes4(0x1626ba7e) : bytes4(0xffffffff);
+    }
+}
+
 contract EscrowBatchSettlementTest {
     Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
@@ -508,5 +564,214 @@ contract EscrowBatchSettlementTest {
                 escrow.tokenEscrowBalance(address(usdc), client2),
             "post-withdraw USDC solvency violated"
         );
+    }
+
+    // =========================================================================
+    // v0.5.0 ERC-1271 SMART WALLET & FAULT-ISOLATED SAFE BATCH TESTS
+    // =========================================================================
+
+    function testERC1271SmartWalletAndSafe2of3Settlement() public {
+        uint256 owner1Pk = 0x1111;
+        uint256 owner2Pk = 0x2222;
+        uint256 owner3Pk = 0x3333;
+        MockERC1271SingleWallet singleWallet = new MockERC1271SingleWallet(vm.addr(owner1Pk));
+        MockERC1271Safe2of3 safeWallet = new MockERC1271Safe2of3(
+            vm.addr(owner1Pk),
+            vm.addr(owner2Pk),
+            vm.addr(owner3Pk)
+        );
+
+        // Sponsored funding via depositTokenFor (Paymaster / treasury pattern)
+        usdc.mint(client1, 200_000_000);
+        vm.prank(client1);
+        escrow.depositTokenFor(address(usdc), address(singleWallet), 100_000_000);
+        vm.prank(client1);
+        escrow.depositTokenFor(address(usdc), address(safeWallet), 100_000_000);
+
+        EscrowBatchSettlement.TokenCumulativeVoucher[] memory vouchers =
+            new EscrowBatchSettlement.TokenCumulativeVoucher[](2);
+        uint256[] memory actuals = new uint256[](2);
+        bytes[] memory sigs = new bytes[](2);
+
+        vouchers[0] = EscrowBatchSettlement.TokenCumulativeVoucher({
+            client: address(singleWallet),
+            provider: provider,
+            token: address(usdc),
+            channelId: 1,
+            cumulativeAuthorized: 50_000_000,
+            maxCallCost: 5_000_000,
+            nonce: 1,
+            expiry: uint64(block.timestamp + 3600)
+        });
+        actuals[0] = 30_000_000;
+        sigs[0] = _signTokenVoucher(owner1Pk, vouchers[0]);
+
+        vouchers[1] = EscrowBatchSettlement.TokenCumulativeVoucher({
+            client: address(safeWallet),
+            provider: provider,
+            token: address(usdc),
+            channelId: 1,
+            cumulativeAuthorized: 80_000_000,
+            maxCallCost: 5_000_000,
+            nonce: 1,
+            expiry: uint64(block.timestamp + 3600)
+        });
+        actuals[1] = 45_000_000;
+        {
+            bytes32 dSafe = escrow.tokenVoucherDigest(vouchers[1]);
+            (uint8 vA, bytes32 rA, bytes32 sA) = vm.sign(owner1Pk, dSafe);
+            (uint8 vB, bytes32 rB, bytes32 sB) = vm.sign(owner3Pk, dSafe);
+            sigs[1] = abi.encodePacked(rA, sA, vA, rB, sB, vB);
+        }
+
+        uint256 settled = escrow.settleBatchToken(vouchers, actuals, sigs);
+        require(settled == 75_000_000, "ERC-1271 USDC batch total mismatch");
+        require(escrow.tokenProviderBalance(address(usdc), provider) == 75_000_000, "provider credit mismatch");
+        require(
+            usdc.balanceOf(address(escrow)) == escrow.totalTokenLiabilities(address(usdc)),
+            "ERC-1271 USDC solvency violated"
+        );
+    }
+
+    function testSettleBatchTokenSafeIsolatesGasBombAndInvalidVouchers() public {
+        vm.warp(10_000);
+        uint256 swOwnerPk = 0x5555;
+        MockERC1271SingleWallet sw = new MockERC1271SingleWallet(vm.addr(swOwnerPk));
+        GasBombSmartWallet bomb = new GasBombSmartWallet();
+
+        usdc.mint(client1, 100_000_000);
+        vm.prank(client1);
+        escrow.depositTokenFor(address(usdc), address(sw), 50_000_000);
+        vm.prank(client1);
+        escrow.depositTokenFor(address(usdc), address(bomb), 50_000_000);
+
+        EscrowBatchSettlement.TokenCumulativeVoucher[] memory vouchers =
+            new EscrowBatchSettlement.TokenCumulativeVoucher[](5);
+        uint256[] memory actuals = new uint256[](5);
+        bytes[] memory sigs = new bytes[](5);
+
+        // 0: Valid EOA
+        vouchers[0] = EscrowBatchSettlement.TokenCumulativeVoucher({
+            client: client1,
+            provider: provider,
+            token: address(usdc),
+            channelId: 10,
+            cumulativeAuthorized: 20_000_000,
+            maxCallCost: 2_000_000,
+            nonce: 1,
+            expiry: uint64(block.timestamp + 3600)
+        });
+        actuals[0] = 15_000_000;
+        sigs[0] = _signTokenVoucher(client1Pk, vouchers[0]);
+
+        // 1: Adversarial GasBombSmartWallet (must be bounded by 50k gas and skipped!)
+        vouchers[1] = EscrowBatchSettlement.TokenCumulativeVoucher({
+            client: address(bomb),
+            provider: provider,
+            token: address(usdc),
+            channelId: 10,
+            cumulativeAuthorized: 20_000_000,
+            maxCallCost: 2_000_000,
+            nonce: 1,
+            expiry: uint64(block.timestamp + 3600)
+        });
+        actuals[1] = 10_000_000;
+        sigs[1] = hex"1234";
+
+        // 2: Valid ERC-1271 1-of-1 Smart Wallet
+        vouchers[2] = EscrowBatchSettlement.TokenCumulativeVoucher({
+            client: address(sw),
+            provider: provider,
+            token: address(usdc),
+            channelId: 10,
+            cumulativeAuthorized: 30_000_000,
+            maxCallCost: 2_000_000,
+            nonce: 1,
+            expiry: uint64(block.timestamp + 3600)
+        });
+        actuals[2] = 25_000_000;
+        sigs[2] = _signTokenVoucher(swOwnerPk, vouchers[2]);
+
+        // 3: Expired voucher (skipped)
+        vouchers[3] = EscrowBatchSettlement.TokenCumulativeVoucher({
+            client: client2,
+            provider: provider,
+            token: address(usdc),
+            channelId: 10,
+            cumulativeAuthorized: 20_000_000,
+            maxCallCost: 2_000_000,
+            nonce: 1,
+            expiry: uint64(block.timestamp - 1)
+        });
+        actuals[3] = 5_000_000;
+        sigs[3] = _signTokenVoucher(client2Pk, vouchers[3]);
+
+        // 4: Underfunded voucher (exceeds client2 500 USDC balance -> skipped)
+        vouchers[4] = EscrowBatchSettlement.TokenCumulativeVoucher({
+            client: client2,
+            provider: provider,
+            token: address(usdc),
+            channelId: 11,
+            cumulativeAuthorized: 900_000_000,
+            maxCallCost: 900_000_000,
+            nonce: 1,
+            expiry: uint64(block.timestamp + 3600)
+        });
+        actuals[4] = 800_000_000;
+        sigs[4] = _signTokenVoucher(client2Pk, vouchers[4]);
+
+        (uint256 totalDelta, uint256 settledCount, uint256 skippedCount) =
+            escrow.settleBatchTokenSafe(vouchers, actuals, sigs);
+
+        require(totalDelta == 40_000_000, "wrong safe USDC delta");
+        require(settledCount == 2, "expected 2 settled vouchers");
+        require(skippedCount == 3, "expected 3 skipped vouchers");
+        require(escrow.tokenProviderBalance(address(usdc), provider) == 40_000_000, "wrong provider balance");
+        require(
+            usdc.balanceOf(address(escrow)) == escrow.totalTokenLiabilities(address(usdc)),
+            "safe batch broke USDC solvency"
+        );
+    }
+
+    function testSettleBatchSafeETHIsolatesGasBomb() public {
+        GasBombSmartWallet bomb = new GasBombSmartWallet();
+        vm.prank(client1);
+        escrow.depositFor{value: 1 ether}(address(bomb));
+
+        EscrowBatchSettlement.CumulativeVoucher[] memory vouchers =
+            new EscrowBatchSettlement.CumulativeVoucher[](2);
+        uint256[] memory actuals = new uint256[](2);
+        bytes[] memory sigs = new bytes[](2);
+
+        vouchers[0] = EscrowBatchSettlement.CumulativeVoucher({
+            client: address(bomb),
+            provider: provider,
+            channelId: 1,
+            cumulativeAuthorized: 0.5 ether,
+            maxCallCost: 0.1 ether,
+            nonce: 1,
+            expiry: uint64(block.timestamp + 3600)
+        });
+        actuals[0] = 0.2 ether;
+        sigs[0] = hex"deadbeef";
+
+        vouchers[1] = EscrowBatchSettlement.CumulativeVoucher({
+            client: client2,
+            provider: provider,
+            channelId: 1,
+            cumulativeAuthorized: 0.5 ether,
+            maxCallCost: 0.1 ether,
+            nonce: 1,
+            expiry: uint64(block.timestamp + 3600)
+        });
+        actuals[1] = 0.3 ether;
+        sigs[1] = _signVoucher(client2Pk, vouchers[1]);
+
+        (uint256 totalDelta, uint256 settledCount, uint256 skippedCount) =
+            escrow.settleBatchSafe(vouchers, actuals, sigs);
+
+        require(totalDelta == 0.3 ether, "wrong ETH safe delta");
+        require(settledCount == 1 && skippedCount == 1, "expected 1 settled + 1 skipped");
+        require(address(escrow).balance == escrow.totalLiabilities(), "ETH safe solvency broken");
     }
 }
