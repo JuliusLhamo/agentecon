@@ -8,7 +8,7 @@ Amortia publishes official multi-architecture container images (`linux/amd64` an
 
 ```bash
 # Pinned release (recommended for production)
-docker pull ghcr.io/amortia/amortia/econ-proxy:0.1.2
+docker pull ghcr.io/amortia/amortia/econ-proxy:0.1.3
 
 # Latest release tag
 docker pull ghcr.io/amortia/amortia/econ-proxy:latest
@@ -52,7 +52,7 @@ docker build --target runtime -t amortia-proxy:local .
       -e ECON_STORAGE_URL=sqlite:////data/vouchers.db \
       -e ECON_SETTLEMENT_TOKEN=0x036CbD53842c5426634e7929541eC2318f3dCF7e \
       -e ECON_PROVIDER_KEY="$ECON_PROVIDER_KEY" \
-      ghcr.io/amortia/amortia/econ-proxy:0.1.2
+      ghcr.io/amortia/amortia/econ-proxy:0.1.3
     ```
 
 === "Offline Enterprise Budget Firewall (Zero Crypto)"
@@ -66,7 +66,7 @@ docker build --target runtime -t amortia-proxy:local .
       -e ECON_NETWORK=anvil \
       -e ECON_PRICING=eip1559 \
       -e ECON_LOG_FORMAT=json \
-      ghcr.io/amortia/amortia/econ-proxy:0.1.2
+      ghcr.io/amortia/amortia/econ-proxy:0.1.3
     ```
 
 Verify the running container:
@@ -97,7 +97,7 @@ services:
     restart: unless-stopped
 
   econ-proxy:
-    image: ghcr.io/amortia/amortia/econ-proxy:0.1.2
+    image: ghcr.io/amortia/amortia/econ-proxy:0.1.3
     ports:
       - "8080:8080"
     environment:

@@ -17,7 +17,7 @@ from econ_proxy.middleware import wrap_asgi_app, wrap_fastmcp
 from econ_router.client import BudgetExceededError, EconomicMCPClient
 from econ_router.router import MultiProviderA2ARouter
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 __all__ = [
     "AuditLedger",

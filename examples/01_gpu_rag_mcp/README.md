@@ -1,6 +1,6 @@
 # Example 01 — Congestion-Priced Local GPU / vLLM RAG Server (MCP)
 
-Wraps an unmodified FastAPI RAG MCP server (`rag_query`) behind `econ-proxy` (`ghcr.io/amortia/amortia/econ-proxy:0.1.2`) with **EIP-1559 dynamic pricing**, W3C DID discovery (`/.well-known/did.json`), and `EconomicMCPClient`'s hard budget cap so scarce GPU slots surge automatically under load and malfunctioning LLM retry loops halt cleanly.
+Wraps an unmodified FastAPI RAG MCP server (`rag_query`) behind `econ-proxy` (`ghcr.io/amortia/amortia/econ-proxy:0.1.3`) with **EIP-1559 dynamic pricing**, W3C DID discovery (`/.well-known/did.json`), and `EconomicMCPClient`'s hard budget cap so scarce GPU slots surge automatically under load and malfunctioning LLM retry loops halt cleanly.
 
 ## Quickstart (Docker Compose)
 

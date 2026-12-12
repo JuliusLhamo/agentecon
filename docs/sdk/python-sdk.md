@@ -5,7 +5,7 @@ The top-level `amortia` module re-exports the core server, client, routing, iden
 ```python
 import amortia
 
-print(amortia.__version__)  # "0.1.2"
+print(amortia.__version__)  # "0.1.3"
 ```
 
 ---

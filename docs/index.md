@@ -21,7 +21,7 @@ Production multi-agent deployments hit four structural failure modes that neithe
 
 ## Core Components
 
-Amortia ships as a single Python package (`pip install amortia`), a multi-arch container image (`ghcr.io/amortia/amortia/econ-proxy:0.1.2`), a Helm v3 chart, and audited Solidity `0.8.26` contracts:
+Amortia ships as a single Python package (`pip install amortia`), a multi-arch container image (`ghcr.io/amortia/amortia/econ-proxy:0.1.3`), a Helm v3 chart, and audited Solidity `0.8.26` contracts:
 
 | Component | Package / Artifact | Role |
 | :--- | :--- | :--- |
@@ -51,7 +51,7 @@ Amortia ships as a single Python package (`pip install amortia`), a multi-arch c
 === "Docker (GHCR Multi-Arch)"
 
     ```bash
-    docker pull ghcr.io/amortia/amortia/econ-proxy:0.1.2
+    docker pull ghcr.io/amortia/amortia/econ-proxy:0.1.3
     ```
 
 === "Helm (OCI Registry)"
@@ -59,7 +59,7 @@ Amortia ships as a single Python package (`pip install amortia`), a multi-arch c
     ```bash
     helm upgrade --install my-mcp-econ \
       oci://ghcr.io/amortia/amortia/charts/econ-proxy \
-      --version 0.1.2 \
+      --version 0.1.3 \
       -f charts/econ-proxy/values-enterprise-firewall.yaml
     ```
 

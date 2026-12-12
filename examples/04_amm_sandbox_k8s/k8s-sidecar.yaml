@@ -41,7 +41,7 @@ spec:
               memory: "1Gi"
 
         - name: econ-proxy
-          image: ghcr.io/amortia/amortia/econ-proxy:0.1.2
+          image: ghcr.io/amortia/amortia/econ-proxy:0.1.3
           ports:
             - name: http-econ
               containerPort: 8080
