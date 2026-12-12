@@ -471,14 +471,14 @@
             Interested in reproducing a benchmark, co-authoring an evaluation, or testing your own MCP/A2A agent fleet? Reach out directly at <a href="mailto:julius.landes@amortia.cloud" style="color:var(--sky);">julius.landes@amortia.cloud</a>.
           </p>
         </div>
-        <pre class="tree-box"><span class="dir">amortia/amortia-research/</span>   <span class="dim"># Opening soon (Apache-2.0 / CC-BY-4.0)</span>
-├── <span class="dir">benchmarks/</span>              <span class="dim"># Reproducible pricing, L2 &amp; LLM harnesses</span>
-│   ├── l2_batch_scaling/    <span class="dim"># Base Sepolia &amp; Mainnet gas replay</span>
-│   ├── latency_pid_vs_1559/ <span class="dim"># Heavy-tailed LLM SLA benchmarks</span>
-│   └── priority_lanes_sim/  <span class="dim"># Multi-agent queue saturation suite</span>
-├── <span class="dir">papers/</span>                  <span class="dim"># LaTeX sources -&gt; downloadable PDFs</span>
-├── <span class="dir">articles/</span>                <span class="dim"># Interactive HTML + KaTeX technical notes</span>
-└── <span class="dir">datasets/</span>                <span class="dim"># Pinned feeHistory &amp; replay manifests</span></pre>
+        <pre class="tree-box"><span class="dir">amortia/amortia-research/</span>       <span class="dim"># Opening publicly soon (Apache-2.0 / CC-BY-4.0)</span>
+├── <span class="dir">benchmarks/</span>                  <span class="dim"># Reproducible Python &amp; Foundry harnesses</span>
+│   ├── tn05_latency_pid/        <span class="dim"># 10-seed G/G/8 velocity-form PI suite</span>
+│   ├── tn06_priority_lanes/     <span class="dim"># Overload isolation, Wardrop IC &amp; live asyncio</span>
+│   ├── tn07_outcome_slashing/   <span class="dim"># 800 ASGI fault calls + Foundry EVM gas</span>
+│   └── tn08_usdc_smart_wallets/ <span class="dim"># ERC-1271/4337 scaling &amp; GasBomb DoS suite</span>
+├── <span class="dir">papers/tn01..tn08/</span>           <span class="dim"># LaTeX sources &amp; vector PDF figures</span>
+└── <span class="dir">scripts/publish_note.py</span>      <span class="dim"># Tectonic PDF build + site asset sync</span></pre>
       </div>
     </div>
   </section>

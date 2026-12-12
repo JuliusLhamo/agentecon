@@ -35,7 +35,7 @@ kubectl create secret generic amortia-proxy-secret \
     ```bash
     helm upgrade --install my-mcp-econ \
       oci://ghcr.io/amortia/amortia/charts/amortia-proxy \
-      --version 0.4.0 \
+      --version 0.4.1 \
       -f charts/amortia-proxy/values-base-sepolia.yaml \
       --set upstreamSidecar.image.repository=ghcr.io/your-org/your-mcp-server \
       --set upstreamSidecar.image.tag=v1.0.0
@@ -46,7 +46,7 @@ kubectl create secret generic amortia-proxy-secret \
     ```bash
     helm upgrade --install my-mcp-econ \
       oci://ghcr.io/amortia/amortia/charts/amortia-proxy \
-      --version 0.4.0 \
+      --version 0.4.1 \
       --set econ.target=http://my-mcp-server.default.svc.cluster.local:8000 \
       --set econ.network=base-sepolia \
       --set econ.pricing=eip1559 \
@@ -60,7 +60,7 @@ kubectl create secret generic amortia-proxy-secret \
     ```bash
     helm upgrade --install corp-mcp-guard \
       oci://ghcr.io/amortia/amortia/charts/amortia-proxy \
-      --version 0.4.0 \
+      --version 0.4.1 \
       -f charts/amortia-proxy/values-enterprise-firewall.yaml \
       --set econ.target=http://warehouse-mcp.data.svc.cluster.local:8000
     ```

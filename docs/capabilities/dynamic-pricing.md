@@ -78,7 +78,7 @@ amortia-proxy --target http://127.0.0.1:8000 \
 ```
 
 ### 6. Priority SLA Lanes (`pricing="priority_lanes"`)
-Activates the `min_tip_wei` quote field into explicit priority lanes (`economy`, `standard`, `urgent`) backed by an EIP-1559 base fee plus additive priority tips. When `--max-concurrent` is configured, `AsyncPriorityGate` orders queued requests by $(\text{rank},\; -\text{tip},\; \text{seq})$ so `urgent` agents jump ahead of batch scrapers:
+Activates the `min_tip_wei` quote field into explicit priority lanes (`economy`, `standard`, `urgent`) backed by an EIP-1559 base fee plus additive priority tips. When `--max-concurrent` is configured, `AsyncPriorityGate` orders queued requests by $(\text{rank},\; -\text{tip},\; \text{seq})$ so `urgent` agents jump ahead of batch scrapers (benchmarked in [Technical Note #06](https://amortia.cloud/research/priority-lanes-isolation.html): 99.8% Urgent SLA at 135% overload, 9.50× faster live `asyncio` urgent p95 at 0.71 µs/op):
 
 $$
 p_{\ell} = p_{\text{base}} + \mathrm{tip}_{\ell} = p_{\text{base}} \cdot (1 + \tau_{\ell}), \qquad \tau_{\text{economy}} = 0,\quad \tau_{\text{standard}} = 0.25,\quad \tau_{\text{urgent}} = 1.0
@@ -119,6 +119,7 @@ C_{\text{raw}} = \max\!\left(C_{\text{floor}},\; \operatorname{round}\!\left(C_{
 $$
 
 ### Success-Only / SLA-Conditional Billing (`outcome`)
+Evaluated in [Technical Note #07](https://amortia.cloud/research/outcome-slashing.html) (0.34 µs inline check, 100% wasted fault spend eliminated across HTTP 503s, timeouts, and schema hallucinations; pairs with `StakeSlashingAdapter.sol`):
 
 $$
 C_{\text{actual}} =

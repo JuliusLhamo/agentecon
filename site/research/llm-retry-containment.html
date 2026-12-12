@@ -631,10 +631,10 @@
 
       <h2 id="caveats">6. Operational Caveats, Reproducibility &amp; Citation</h2>
       <div class="callout amber">
-        <div class="callout-title">Operational Scope &amp; Upcoming v0.4.0 Benchmarks</div>
+        <div class="callout-title">Operational Scope &amp; Follow-Up Heavy-Tail Studies</div>
         <ul>
           <li><strong>Local MLX vs. Ultra-Fast H100 Clusters:</strong> All 7 models ran 4-bit quantized on Apple Silicon via <code>vllm-metal</code>. On speculative-decoding GPU clusters returning sub-200&nbsp;ms responses, operators should keep cached 0-RTT voucher mode active (8.95&nbsp;ms p50) so overhead stays below ~4%.</li>
-          <li><strong>Heavy-Tailed Reasoning Workloads:</strong> Call-count EIP-1559 regulates request volume rather than tail latency. For mixed workloads combining 50&nbsp;ms lookups with 30-second chain-of-thought calls, Amortia v0.4.0 ships <code>LatencyPIDController</code> (<code>latency_pid</code>) and <code>PriorityLaneController</code> (<code>priority_lanes</code>); heavy-tail benchmarks are upcoming in <code>amortia-research</code>.</li>
+          <li><strong>Heavy-Tailed Reasoning Workloads:</strong> Call-count EIP-1559 regulates request volume rather than tail latency. For mixed workloads combining 50&nbsp;ms lookups with multi-second chain-of-thought calls, Amortia ships <code>LatencyPIDController</code> (<code>latency_pid</code>) and <code>PriorityLaneController</code> (<code>priority_lanes</code>)&mdash;benchmarked in <a href="latency-pid-vs-eip1559.html">Technical Note #05</a> and <a href="priority-lanes-isolation.html">Technical Note #06</a>.</li>
         </ul>
       </div>
 

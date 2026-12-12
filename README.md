@@ -15,7 +15,7 @@
 [![Solidity 0.8.26](https://img.shields.io/badge/solidity-0.8.26-363636.svg?logo=solidity)](contracts/src/EscrowBatchSettlement.sol)
 [![Base L2](https://img.shields.io/badge/Base-L2%20ETH%20%2B%20USDC-0052FF.svg)](contracts/src/EscrowBatchSettlement.sol)
 
-[**Website**](https://amortia.cloud/) · [**Docs**](https://amortia.cloud/docs/) · [**Interactive Demos**](https://amortia.cloud/docs/demos/) · [**Brand Kit**](https://amortia.cloud/brand/brand-kit.html) · [**6 Runnable Examples**](examples/README.md) · [**Security Audit Checklist**](contracts/SECURITY_AUDIT_CHECKLIST.md)
+[**Website**](https://amortia.cloud/) · [**Research (8 Papers)**](https://amortia.cloud/research.html) · [**Docs**](https://amortia.cloud/docs/) · [**Interactive Demos**](https://amortia.cloud/docs/demos/) · [**Brand Kit**](https://amortia.cloud/brand/brand-kit.html) · [**6 Runnable Examples**](examples/README.md) · [**Security Audit Checklist**](contracts/SECURITY_AUDIT_CHECKLIST.md)
 
 </div>
 
@@ -120,7 +120,7 @@ amortia-audit verify /tmp/defi_risk_a2a_audit.jsonl
 | [`packages/amortia/core/`](packages/amortia/core/) | EIP-712 voucher & receipt cryptography, W3C `did:erc8004`, composable `PricingEngine` (`fixed`, `tiered`, `eip1559`, `amm`, `latency_pid`, `priority_lanes`) & `MeteringSchedule` (`per_call`, `per_tool`, `token_asymmetric`, `cost_plus`, `outcome`), SQLite/PostgreSQL `VoucherStore`, `amortia-audit` CLI |
 | [`packages/amortia/proxy/`](packages/amortia/proxy/) | FastAPI reverse proxy sidecar, 1-line `wrap_asgi_app` / `wrap_fastmcp` middleware, SSE streaming token metering, `GET /metrics` Prometheus exporter, `amortia-settler` Guarded-DP daemon |
 | [`packages/amortia/router/`](packages/amortia/router/) | `EconomicMCPClient`, `EconomicA2ARouter` (urgency-aware routing + failover + budget circuit breaker), and `amortia-bridge` stdio CLI |
-| [`contracts/`](contracts/) | Solidity `0.8.26` Foundry suite: `EscrowBatchSettlement.sol` (ETH + ERC-20 USDC, $O(1)$ Pull-Over-Push), `MockERC8004Registry.sol`, `SLASlashingAdapter.sol`, `MockUSDC.sol` (15/15 unit + fuzz tests) |
+| [`contracts/`](contracts/) | Solidity `0.8.26` Foundry suite: `EscrowBatchSettlement.sol` (ETH + ERC-20 USDC, $O(1)$ Pull-Over-Push), `MockERC8004Registry.sol`, `StakeSlashingAdapter.sol`, `MockUSDC.sol` (15/15 unit + fuzz tests) |
 | [`charts/amortia-proxy/`](charts/amortia-proxy/) | Production Helm v3 chart (Gateway or Pod Sidecar, HPA, PDB, Ingress, `ServiceMonitor`, `CronJob` settler) |
 | [`deploy/`](deploy/) | Docker Compose sidecar, Kubernetes manifests, and auto-provisioned Prometheus + Grafana + Alertmanager stack |
 | [`examples/`](examples/) | 6 self-contained runnable blueprints (GPU/vLLM RAG MCP, DeFi Risk A2A marketplace, SQLite/ClickHouse pay-per-query MCP, AMM Kubernetes sandbox, zero-crypto budget firewall, MLflow 3 tracing) |
@@ -134,7 +134,7 @@ amortia-audit verify /tmp/defi_risk_a2a_audit.jsonl
 | :--- | :--- | :--- |
 | `EscrowBatchSettlement` | [`0x82120fFb9F3e073Cc34e7829E2a59295313D9417`](https://sepolia.basescan.org/address/0x82120fFb9F3e073Cc34e7829E2a59295313D9417) | Cumulative EIP-712 batch settlement (ETH & ERC-20 USDC) + $O(1)$ Pull-Over-Push claims |
 | `MockERC8004Registry` | [`0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca`](https://sepolia.basescan.org/address/0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca) | Decentralized `did:erc8004` identity & collateral registry |
-| `SLASlashingAdapter` | [`0x57b8217e491fE1F2d13d04fb7b56e3e08D5d1e15`](https://sepolia.basescan.org/address/0x57b8217e491fE1F2d13d04fb7b56e3e08D5d1e15) | Closed-loop schema & latency SLA dispute slashing |
+| `StakeSlashingAdapter` | [`0x57b8217e491fE1F2d13d04fb7b56e3e08D5d1e15`](https://sepolia.basescan.org/address/0x57b8217e491fE1F2d13d04fb7b56e3e08D5d1e15) | Closed-loop schema & latency SLA dispute slashing |
 
 ---
 
@@ -149,9 +149,20 @@ pytest -v
 cd contracts && forge test -vv
 ```
 
-## Research & Citation
+## Research & Technical Notes (TN-01 – TN-08)
 
-Amortia originated from M.Sc. thesis research in Artificial Intelligence at the **University of Zurich (BDLT Group)**, backed by empirical evaluation across 57,600 Base Mainnet blocks, 276,937 live DEX events, and 7 open-weights LLMs. For research inquiries or academic collaboration, reach out via [julius.landes@amortia.cloud](mailto:julius.landes@amortia.cloud).
+Amortia originated from M.Sc. thesis research in Artificial Intelligence at the **University of Zurich (BDLT Group)** and is backed by **8 published empirical technical notes (HTML + downloadable LaTeX PDFs)** on **[amortia.cloud/research.html](https://amortia.cloud/research.html)**:
+
+- **TN-01:** [1,130× Layer-2 Gas Amortization & O(1) Pull-Over-Push Solvency](https://amortia.cloud/research/l2-gas-amortization.html)
+- **TN-02:** [Strictly Causal Guarded-DP Optimal Stopping Under L2 Fee Surges](https://amortia.cloud/research/guarded-dp-stopping.html)
+- **TN-03:** [Runaway LLM Retry-Storm Containment & Sub-1% Proxy Overhead](https://amortia.cloud/research/llm-retry-containment.html)
+- **TN-04:** [Stablecoin Denomination & Solvency Under Currency Depeg Shocks](https://amortia.cloud/research/usdc-depeg-solvency.html)
+- **TN-05:** [Tail-Latency PID vs. Call-Count EIP-1559 on Heavy-Tailed Reasoning Workloads](https://amortia.cloud/research/latency-pid-vs-eip1559.html)
+- **TN-06:** [Priority SLA Lane Isolation & Tip-Spread Equilibrium Under Saturated Fleets](https://amortia.cloud/research/priority-lanes-isolation.html)
+- **TN-07:** [Outcome-Conditional Billing & Optimistic Schema Slashing Overhead](https://amortia.cloud/research/outcome-slashing.html)
+- **TN-08:** [Base Mainnet USDC Multi-Tenant Settlement & Smart-Wallet Signers](https://amortia.cloud/research/usdc-smart-wallets.html)
+
+For research inquiries or academic collaboration, reach out via [julius.landes@amortia.cloud](mailto:julius.landes@amortia.cloud).
 
 ## License & Copyright
 
