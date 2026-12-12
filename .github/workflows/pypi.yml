@@ -44,13 +44,11 @@ jobs:
           python -m venv /tmp/wheel-smoke
           /tmp/wheel-smoke/bin/pip install --upgrade pip
           /tmp/wheel-smoke/bin/pip install dist/*.whl
-          /tmp/wheel-smoke/bin/python -c "import amortia, econ_core, econ_proxy, econ_router; print('Imported amortia', amortia.__version__)"
+          /tmp/wheel-smoke/bin/python -c "import amortia, amortia.core, amortia.proxy, amortia.router; print('Imported amortia', amortia.__version__)"
           /tmp/wheel-smoke/bin/amortia-proxy --help >/dev/null
           /tmp/wheel-smoke/bin/amortia-settler --help >/dev/null
           /tmp/wheel-smoke/bin/amortia-audit --help >/dev/null
           /tmp/wheel-smoke/bin/amortia-bridge --help >/dev/null
-          /tmp/wheel-smoke/bin/econ-proxy --help >/dev/null
-          /tmp/wheel-smoke/bin/mcp-econ-bridge --help >/dev/null
           echo "All Amortia CLIs and top-level imports verified!"
 
       - name: Upload built distributions

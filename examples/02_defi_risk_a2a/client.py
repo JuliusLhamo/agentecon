@@ -6,8 +6,8 @@ import asyncio
 import os
 from pathlib import Path
 
-from econ_core.audit import verify_audit_ledger
-from econ_router.router import MultiProviderA2ARouter
+from amortia.core.audit import verify_audit_ledger
+from amortia.router.router import MultiProviderA2ARouter
 
 DEMO_CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
 
@@ -15,7 +15,7 @@ DEMO_CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78
 async def main() -> None:
     fast_url = os.environ.get("FAST_PROXY_URL", "http://localhost:8080")
     econ_url = os.environ.get("ECONOMY_PROXY_URL", "http://localhost:8081")
-    client_pk = os.environ.get("ECON_CLIENT_KEY", DEMO_CLIENT_PK)
+    client_pk = os.environ.get("AMORTIA_CLIENT_KEY", DEMO_CLIENT_PK)
     audit_path = Path(os.environ.get("ECON_AUDIT_LEDGER", "/tmp/defi_risk_a2a_audit.jsonl"))
     if audit_path.exists():
         audit_path.unlink()
@@ -62,7 +62,7 @@ async def main() -> None:
 
     report = verify_audit_ledger(audit_path)
     print(
-        f"\n[econ-audit] PASS={report.valid} | records={report.total_records} "
+        f"\n[amortia-audit] PASS={report.valid} | records={report.total_records} "
         f"| receipts_verified={report.verified_receipts} "
         f"| total_metered_wei={report.total_metered_wei} | ledger={audit_path}"
     )

@@ -1,0 +1,193 @@
+# Default values for amortia-proxy.
+# Supports two deployment topologies:
+#   1. Standalone Gateway (default): routes to an existing K8s Service via `econ.target`.
+#   2. Co-located Pod Sidecar (`upstreamSidecar.enabled=true`): runs your unmodified MCP/A2A
+#      container in the same Pod on localhost, automatically setting `AMORTIA_TARGET=http://127.0.0.1:<port>`.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/amortia/amortia/amortia-proxy
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion ("0.2.0").
+  tag: ""
+
+# Required only if using a private registry mirror:
+#   kubectl create secret docker-registry ghcr-pull \
+#     --docker-server=ghcr.io --docker-username=<USER> --docker-password=<PAT>
+imagePullSecrets: []
+# - name: ghcr-pull
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/path: "/metrics"
+  prometheus.io/port: "8080"
+podLabels: {}
+
+# ============================================================================
+# Core `amortia-proxy` 12-Factor Economic Configuration (`AMORTIA_*`)
+# ============================================================================
+econ:
+  # Upstream MCP/A2A URL (ignored when upstreamSidecar.enabled=true, which uses 127.0.0.1)
+  target: "http://my-mcp-server:8000"
+  # Network preset: "base-sepolia" (chainId 84532 + verified contracts) or "anvil" (offline/dev)
+  network: "base-sepolia"
+  # Dynamic pricing controller: "eip1559" (recommended) or "amm" (convex Virtual-AMM barrier)
+  pricing: "eip1559"
+  port: 8080
+  baseFeeWei: "100000000000000"
+  maxCapacity: "8.0"
+  epochCalls: "4"
+  agentId: "1"
+  # Optional explicit overrides (leave empty to inherit from `econ.network` preset)
+  erc8004Registry: ""
+  chainId: ""
+  settlementContract: ""
+  slaContract: ""
+  rpcUrl: ""
+
+# ============================================================================
+# Observability: Structured Logging & OpenTelemetry -> MLflow 3 OTLP Tracing
+# ============================================================================
+observability:
+  # Audit log format: "text" or "json"
+  logFormat: "json"
+  # Set to your MLflow 3.6+ server (e.g., "http://mlflow.monitoring.svc.cluster.local:5000")
+  mlflowTrackingUri: ""
+  mlflowExperiment: "amortia-proxy"
+  # Optional explicit OTLP/HTTP traces URL (overrides <mlflowTrackingUri>/v1/traces)
+  otlpEndpoint: ""
+  # Optional Prometheus Operator ServiceMonitor CRD (requires kube-prometheus-stack)
+  serviceMonitor:
+    enabled: false
+    interval: "15s"
+    scrapeTimeout: "10s"
+    labels: {}
+
+# Provider EVM signing key (for signing receipts, X-SLA-COMMITMENT, and /admin/settle)
+secret:
+  # Recommended for production: reference a pre-created Kubernetes Secret
+  #   kubectl create secret generic amortia-proxy-secret --from-literal=provider-key="0x..."
+  existingSecret: ""
+  existingSecretKey: "provider-key"
+  # Dev convenience ONLY: let Helm create a Secret from this value (never commit real keys!)
+  providerKey: ""
+
+# ============================================================================
+# Optional Co-Located Upstream MCP / A2A Sidecar Container
+# ============================================================================
+upstreamSidecar:
+  enabled: false
+  name: "upstream-agent"
+  image:
+    repository: ghcr.io/your-org/your-mcp-or-a2a-server
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 8000
+  command: []
+  args: []
+  env: []
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+# ============================================================================
+# Networking & Service Exposure
+# ============================================================================
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # Note: in production, block external access to /admin/settle at your Ingress controller!
+    # nginx.ingress.kubernetes.io/configuration-snippet: |
+    #   location = /admin/settle { return 403; }
+  hosts:
+    - host: amortia-proxy.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# ============================================================================
+# Scheduled On-Chain Batch Settlement (`POST /admin/settle`)
+# ============================================================================
+settlementCronJob:
+  enabled: false
+  schedule: "*/15 * * * *"
+  image:
+    repository: curlimages/curl
+    tag: "8.10.1"
+    pullPolicy: IfNotPresent
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+
+# ============================================================================
+# Scaling, Availability & Security Hardening
+# ============================================================================
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+podSecurityContext:
+  fsGroup: 10001
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: "50m"
+    memory: "128Mi"
+  limits:
+    cpu: "250m"
+    memory: "256Mi"
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http-econ
+  initialDelaySeconds: 5
+  periodSeconds: 15
+  timeoutSeconds: 3
+
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: http-econ
+  initialDelaySeconds: 3
+  periodSeconds: 10
+  timeoutSeconds: 2
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -22,6 +22,6 @@ CLICKHOUSE_USER="<USER>" \
 CLICKHOUSE_PASSWORD="<PASS>" \
 uvicorn examples.03_pay_per_query_data_mcp.server:app --port 8000
 
-# Wrap with econ-proxy:
-econ-proxy --target http://127.0.0.1:8000 --network base-sepolia --base-fee-wei 10000000000000 --port 8080
+# Wrap with amortia-proxy:
+amortia-proxy --target http://127.0.0.1:8000 --network base-sepolia --base-fee-wei 10000000000000 --port 8080
 ```

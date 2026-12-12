@@ -1,4 +1,4 @@
-# Contributing to Amortia (`a2a-mcp-econ`)
+# Contributing to Amortia
 
 Thank you for your interest in contributing to **Amortia**! We welcome bug reports, documentation improvements, adapter blueprints, smart-contract hardening, and core middleware enhancements.
 
@@ -10,7 +10,7 @@ Thank you for your interest in contributing to **Amortia**! We welcome bug repor
 
 ```bash
 git clone https://github.com/amortia/amortia.git
-cd a2a-mcp-econ
+cd amortia
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev,observability,analysis]"
 ```
@@ -27,9 +27,9 @@ cd contracts && forge test -vv
 
 | Directory | Responsibility |
 | :--- | :--- |
-| `packages/econ_core/` | Shared primitives: EIP-1559 & Virtual-AMM controllers (`pricing.py`), W3C `did:erc8004` resolver (`identity.py`), EIP-712 cumulative vouchers & receipt verification (`vouchers.py`), hash-chained audit ledger + `econ-audit` CLI (`audit.py`). |
-| `packages/econ_proxy/` | Non-invasive FastAPI HTTP reverse proxy wrapping unmodified MCP/A2A servers (`/.well-known/did.json`, `/.well-known/agent.json`, HTTP `402` quotes, OpenTelemetry tracing, `POST /admin/settle`). |
-| `packages/econ_router/` | Client SDK (`EconomicMCPClient`, `MultiProviderA2ARouter`, urgency-weighted routing, hard-budget circuit breaker, receipt verifier). |
+| `packages/amortia/core/` | Shared primitives: EIP-1559 & Virtual-AMM controllers (`pricing.py`), W3C `did:erc8004` resolver (`identity.py`), EIP-712 cumulative vouchers & receipt verification (`vouchers.py`), hash-chained audit ledger + `amortia-audit` CLI (`audit.py`). |
+| `packages/amortia/proxy/` | Non-invasive FastAPI HTTP reverse proxy wrapping unmodified MCP/A2A servers (`/.well-known/did.json`, `/.well-known/agent.json`, HTTP `402` quotes, OpenTelemetry tracing, `POST /admin/settle`). |
+| `packages/amortia/router/` | Client SDK (`EconomicMCPClient`, `MultiProviderA2ARouter`, urgency-weighted routing, hard-budget circuit breaker, receipt verifier). |
 | `contracts/` | Solidity `0.8.26` L2 contracts (`MockERC8004Registry.sol`, `EscrowBatchSettlement.sol`, `StakeSlashingAdapter.sol`) and Foundry unit + 256-run fuzz tests. |
 | `examples/` | Seven runnable end-to-end application blueprints (`01`..`07`). |
 | `charts/` & `deploy/` | Helm v3 chart, Kubernetes sidecar YAML, and Docker Compose manifests. |
@@ -57,4 +57,4 @@ Please ensure every pull request:
 
 ## Licensing
 
-By contributing to `a2a-mcp-econ`, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE).
+By contributing to `amortia`, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE).

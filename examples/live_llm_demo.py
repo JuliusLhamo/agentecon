@@ -1,8 +1,8 @@
 """Mode 1B Live LLM Case Study: Retry-Storm Circuit Breaker & Budget Protection Demo.
 
-Demonstrates an autonomous LLM agent encountering a congested/flaky MCP tool behind `econ_proxy`:
+Demonstrates an autonomous LLM agent encountering a congested/flaky MCP tool behind `amortia.proxy`:
   - Run 1 (Unprotected Agent): naive reasoning loop retries indefinitely -> unbounded spend.
-  - Run 2 (econ_router Protected Agent): budget cap + circuit breaker halts the retry storm cleanly.
+  - Run 2 (amortia.router Protected Agent): budget cap + circuit breaker halts the retry storm cleanly.
 
 Supports both a real OpenAI-compatible / Ollama endpoint (via `OPENAI_API_KEY` or `OLLAMA_BASE_URL`)
 and a zero-cost deterministic simulated-LLM fallback (`--mode simulated`, default).
@@ -18,8 +18,8 @@ from dataclasses import dataclass
 import httpx
 from eth_account import Account
 
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_router.client import BudgetExceededError, CircuitBreakerTrippedError, EconomicMCPClient
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.router.client import BudgetExceededError, CircuitBreakerTrippedError, EconomicMCPClient
 from examples.mcp_tool_server.server import create_mcp_server
 
 PROVIDER_PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
@@ -77,7 +77,7 @@ async def run_retry_storm_demo(
     protected_budget_wei: int = 6 * 10**14,
     use_live_llm: bool = False,
 ) -> RetryStormDemoResult:
-    """Compare an unprotected runaway LLM loop against an econ_router-protected agent."""
+    """Compare an unprotected runaway LLM loop against an amortia.router-protected agent."""
     mcp_transport = httpx.ASGITransport(app=create_mcp_server())
 
     def _make_proxy() -> httpx.ASGITransport:
@@ -160,7 +160,7 @@ def main() -> None:
         f"Spend = {res.unprotected_spend_wei:,} wei (unbounded escalation)"
     )
     print(
-        f"econ_router Agent : {res.protected_calls} calls | "
+        f"amortia.router Agent : {res.protected_calls} calls | "
         f"Spend = {res.protected_spend_wei:,} wei <= Budget {res.protected_budget_wei:,} wei "
         f"| Halted cleanly via {res.halted_by}"
     )

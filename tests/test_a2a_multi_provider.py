@@ -22,8 +22,8 @@ from test_walking_skeleton import (
 )
 from web3 import Web3
 
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_router.router import MultiProviderA2ARouter
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.router.router import MultiProviderA2ARouter
 from examples.a2a_specialist_agent.server import create_a2a_agent
 
 # Anvil account 3 for second competing A2A specialist provider

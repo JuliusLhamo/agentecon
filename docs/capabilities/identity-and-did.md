@@ -16,7 +16,7 @@ Example on Base Sepolia (`chainId 84532`):
 did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:1
 ```
 
-Every component is strictly validated by `parse_agent_did()` in `econ_core.identity`:
+Every component is strictly validated by `parse_agent_did()` in `amortia.core.identity`:
 - `chain_id`: positive integer EVM chain ID (`8453` Base Mainnet, `84532` Base Sepolia, `31337` Anvil).
 - `registry_checksum_address`: EIP-55 checksummed ERC-8004 registry contract address.
 - `agent_id`: positive integer registration ID owned by the provider's EVM signing key.
@@ -79,8 +79,8 @@ For A2A specialist agents exposing `GET /.well-known/agent.json`, `amortia-proxy
 `ERC8004IdentityResolver` queries the registry contract's `agents(uint256)` view function (`owner`, `agentCardUri`, `reputationScore`, `feedbackCount`) via JSON-RPC and verifies that the on-chain `owner` matches the provider address quoted in HTTP `402` responses and signing `X-PAYMENT-RESPONSE` receipts.
 
 ```python
-from econ_core.identity import ERC8004IdentityResolver
-from econ_router.router import MultiProviderA2ARouter
+from amortia.core.identity import ERC8004IdentityResolver
+from amortia.router.router import MultiProviderA2ARouter
 
 resolver = ERC8004IdentityResolver(rpc_url="https://sepolia.base.org")
 

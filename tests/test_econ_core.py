@@ -1,11 +1,11 @@
-"""Unit smoke tests for econ_core pricing engines and econ_router scoring."""
+"""Unit smoke tests for amortia.core pricing engines and amortia.router scoring."""
 
 from __future__ import annotations
 
 import unittest
 
-from econ_core.pricing import EIP1559Controller, VirtualAMMPool
-from econ_router import ProviderCandidate, score_provider
+from amortia.core.pricing import EIP1559Controller, VirtualAMMPool
+from amortia.router import ProviderCandidate, score_provider
 
 
 class TestEconCoreAndRouter(unittest.TestCase):
@@ -44,7 +44,7 @@ class TestEconCoreAndRouter(unittest.TestCase):
     def test_top_level_amortia_facade(self) -> None:
         import amortia
 
-        self.assertEqual(amortia.__version__, "0.1.3")
+        self.assertEqual(amortia.__version__, "0.2.0")
         self.assertTrue(callable(amortia.wrap_asgi_app))
         self.assertTrue(callable(amortia.verify_audit_ledger))
 

@@ -10,7 +10,7 @@ The **Amortia Prism ("A-Bridge")** combines three exact protocol metaphors into 
 
 1. **Interlocking A-Frame:** Two architectural chevrons representing **autonomous caller & specialist agents** (MCP clients and A2A specialists) meeting at a clean, neutral protocol boundary.
 2. **V-Chevron Settlement Bridge:** The woven horizontal/V ribbon bridging both legs symbolizes **dynamic EIP-1559 / Virtual-AMM pricing** and **batched Layer-2 USDC settlement** (`settleBatch`).
-3. **Verified Emerald Diamond (`#10B981`):** Nestled in the inner apex, representing **verifiable W3C `did:erc8004` identity** and **cryptographic SHA-256 receipt attestation** (`econ-audit`).
+3. **Verified Emerald Diamond (`#10B981`):** Nestled in the inner apex, representing **verifiable W3C `did:erc8004` identity** and **cryptographic SHA-256 receipt attestation** (`amortia-audit`).
 
 ---
 
@@ -49,7 +49,7 @@ The **Amortia Prism ("A-Bridge")** combines three exact protocol metaphors into 
 | **Primary Brand** | Base Electric | `#0052FF` | `0, 82, 255` | Primary CTA buttons, active states, bridge accent, Base L2 anchor |
 | **Secondary Gradient** | Ledger Cyan | `#06B6D4` | `6, 182, 212` | Hero gradients, data highlights, streaming/metering indicators |
 | **Highlight Sky** | Signal Sky | `#38BDF8` | `56, 189, 248` | Dark-mode wordmark accent (`Econ`), links, metric callouts |
-| **Verification / Trust** | Verified Emerald | `#10B981` | `16, 185, 129` | Verification diamond, `econ-audit PASS`, SLA verified badges |
+| **Verification / Trust** | Verified Emerald | `#10B981` | `16, 185, 129` | Verification diamond, `amortia-audit PASS`, SLA verified badges |
 | **Dark Canvas** | Obsidian Navy | `#0B1120` | `11, 17, 32` | Primary dark background, GitHub Org avatar canvas, light-mode wordmark |
 | **Dark Surface** | Slate Surface | `#0F172A` | `15, 23, 42` | Cards, panels, code blocks, dashboard widgets |
 | **Dark Border** | Graphite Line | `#1E293B` | `30, 41, 59` | Hairline strokes and card borders |
@@ -63,13 +63,13 @@ The **Amortia Prism ("A-Bridge")** combines three exact protocol metaphors into 
 
 - **Display & Wordmark:** `Space Grotesk` (Bold `700` / ExtraBold `800`, tight tracking `-0.025em`) — geometric Swiss-tech feel matching the angular A-prism mark. Fallback: `Inter`, `-apple-system`, `sans-serif`.
 - **UI & Body Copy:** `Inter` (`400` / `500` / `600`) — maximum readability in technical documentation, dashboards, and grant proposals.
-- **Code, DIDs, Hashes & CLI:** `JetBrains Mono` (`500` / `600`) — for `did:erc8004:...`, `0x...` addresses, `econ-proxy`, and metric labels.
+- **Code, DIDs, Hashes & CLI:** `JetBrains Mono` (`500` / `600`) — for `did:erc8004:...`, `0x...` addresses, `amortia-proxy`, and metric labels.
 
 ---
 
 ## 5. Usage Rules (Do's & Don'ts)
 
-- **Naming:** Always write **`Amortia`** (one word, capital `A`; lowercase `amortia` for PyPI/CLI/repo). For CLI/repo identifiers use lowercase `amortia` / `econ-proxy` / `econ-audit`.
+- **Naming:** Always write **`Amortia`** (one word, capital `A`; lowercase `amortia` for PyPI/CLI/repo). For CLI/repo identifiers use lowercase `amortia` / `amortia-proxy` / `amortia-audit`.
 - **Clear Space:** Maintain at least `20%` padding around the outer triangle of the monogram on all four sides (already built into `amortia-avatar-*.png` so circular crops on X/LinkedIn and rounded-square crops on GitHub Org never clip any tip!).
 - **Minimum Sizes:** Monogram mark ≥ `16px` (`favicon-32.png`); full wordmark ≥ `140px` wide.
 - **Do Not:** Stretch or distort the aspect ratio, recolor the emerald verification diamond to red/orange, place the dark gradient mark directly on a mid-blue background without contrast, or add drop shadows/3D bevels to the flat vector mark.

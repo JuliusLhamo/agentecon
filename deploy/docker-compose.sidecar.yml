@@ -1,17 +1,17 @@
-# Drop-in Docker Compose Sidecar Template for `econ-proxy`
+# Drop-in Docker Compose Sidecar Template for `amortia-proxy`
 #
 # Wrap ANY existing, unmodified MCP server or A2A agent behind dynamic EIP-1559 /
 # Virtual-AMM x402 pricing and EIP-712 cumulative payment channels.
 #
 # Usage:
-#   export ECON_PROVIDER_KEY="0x<YOUR_FUNDED_PROVIDER_PRIVATE_KEY>"
+#   export AMORTIA_PROVIDER_KEY="0x<YOUR_FUNDED_PROVIDER_PRIVATE_KEY>"
 #   docker compose -f deploy/docker-compose.sidecar.yml up -d
 #   curl http://localhost:8080/healthz
 #   curl http://localhost:8080/econ/status
 
 services:
   # 1. Your existing unmodified MCP server or A2A specialist agent.
-  #    Notice: NO public `ports:` binding — only `econ-proxy` can reach it on
+  #    Notice: NO public `ports:` binding — only `amortia-proxy` can reach it on
   #    the internal Docker network, preventing payment bypass.
   your-agent:
     image: ghcr.io/your-org/your-mcp-or-a2a-server:latest
@@ -23,32 +23,32 @@ services:
       - econ-internal
     restart: unless-stopped
 
-  # 2. The `econ-proxy` non-invasive economic sidecar (publicly exposed on :8080).
-  econ-proxy:
-    image: ghcr.io/amortia/amortia/econ-proxy:latest
+  # 2. The `amortia-proxy` non-invasive economic sidecar (publicly exposed on :8080).
+  amortia-proxy:
+    image: ghcr.io/amortia/amortia/amortia-proxy:latest
     ports:
       - "8080:8080"
     environment:
       # Upstream URL inside the private Docker network
-      ECON_TARGET: "http://your-agent:8000"
+      AMORTIA_TARGET: "http://your-agent:8000"
       # Built-in Base Sepolia preset wires chainId 84532 + verified Basescan contracts
-      ECON_NETWORK: "base-sepolia"
+      AMORTIA_NETWORK: "base-sepolia"
       # Dynamic pricing controller: "eip1559" (recommended) or "amm"
-      ECON_PRICING: "eip1559"
-      ECON_BASE_FEE_WEI: "100000000000000"
-      ECON_MAX_CAPACITY: "8.0"
-      ECON_EPOCH_CALLS: "4"
-      ECON_AGENT_ID: "1"
+      AMORTIA_PRICING: "eip1559"
+      AMORTIA_BASE_FEE_WEI: "100000000000000"
+      AMORTIA_MAX_CAPACITY: "8.0"
+      AMORTIA_EPOCH_CALLS: "4"
+      AMORTIA_AGENT_ID: "1"
       # Durable SQLite WAL store (survives container restarts) or postgresql://...
-      ECON_STORAGE_URL: "sqlite:////data/vouchers.db"
+      AMORTIA_STORAGE_URL: "sqlite:////data/vouchers.db"
       # Settlement asset: "native" (ETH) or ERC-20 USDC (e.g. Base Sepolia 0x036CbD53842c5426634e7929541eC2318f3dCF7e)
-      ECON_SETTLEMENT_TOKEN: "${ECON_SETTLEMENT_TOKEN:-native}"
+      AMORTIA_SETTLEMENT_TOKEN: "${AMORTIA_SETTLEMENT_TOKEN:-native}"
       # Inject your provider signing key via env/secret manager (never hardcode in git!)
-      ECON_PROVIDER_KEY: "${ECON_PROVIDER_KEY:?Set ECON_PROVIDER_KEY before starting}"
+      AMORTIA_PROVIDER_KEY: "${AMORTIA_PROVIDER_KEY:?Set AMORTIA_PROVIDER_KEY before starting}"
       # Optional: override RPC URL with your own Alchemy/QuickNode/Infura Base Sepolia endpoint
-      # ECON_RPC_URL: "${ECON_RPC_URL:-https://sepolia.base.org}"
+      # AMORTIA_RPC_URL: "${AMORTIA_RPC_URL:-https://sepolia.base.org}"
     volumes:
-      - econ-proxy-data:/data
+      - amortia-proxy-data:/data
     depends_on:
       - your-agent
     networks:
@@ -59,7 +59,7 @@ services:
       - no-new-privileges:true
 
 volumes:
-  econ-proxy-data:
+  amortia-proxy-data:
 
 networks:
   econ-internal:

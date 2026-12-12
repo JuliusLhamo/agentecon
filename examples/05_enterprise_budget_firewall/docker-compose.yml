@@ -1,6 +1,6 @@
 # Example 05: Internal Enterprise Agent Budget Firewall (Zero-Crypto Mode)
 #
-# Runs 100% offline with `ECON_NETWORK=anvil` (no wallet funding or external RPC).
+# Runs 100% offline with `AMORTIA_NETWORK=anvil` (no wallet funding or external RPC).
 #
 # Run:
 #   docker compose -f examples/05_enterprise_budget_firewall/docker-compose.yml up --build
@@ -24,15 +24,15 @@ services:
       dockerfile: Dockerfile
       target: runtime
     ports:
-      - "${ECON_HOST_PORT:-8080}:8080"
+      - "${AMORTIA_HOST_PORT:-8080}:8080"
     environment:
-      ECON_TARGET: "http://warehouse-mcp:8000"
+      AMORTIA_TARGET: "http://warehouse-mcp:8000"
       # Pure off-chain accounting — never submits on-chain transactions
-      ECON_NETWORK: "anvil"
-      ECON_PRICING: "eip1559"
-      ECON_BASE_FEE_WEI: "100000000000000"
-      ECON_MAX_CAPACITY: "4.0"
-      ECON_EPOCH_CALLS: "2"
+      AMORTIA_NETWORK: "anvil"
+      AMORTIA_PRICING: "eip1559"
+      AMORTIA_BASE_FEE_WEI: "100000000000000"
+      AMORTIA_MAX_CAPACITY: "4.0"
+      AMORTIA_EPOCH_CALLS: "2"
     depends_on:
       - warehouse-mcp
     networks:

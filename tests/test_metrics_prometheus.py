@@ -12,9 +12,9 @@ import pytest
 from eth_account import Account
 from fastapi import FastAPI
 
-from econ_core.schemas import CumulativeVoucher
-from econ_core.vouchers import encode_payment_header, sign_cumulative_voucher
-from econ_proxy.app import EconProxyState, create_proxy_app
+from amortia.core.schemas import CumulativeVoucher
+from amortia.core.vouchers import encode_payment_header, sign_cumulative_voucher
+from amortia.proxy.app import EconProxyState, create_proxy_app
 
 PROVIDER_PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
@@ -84,16 +84,16 @@ async def test_prometheus_metrics_endpoint_tracks_402_paid_and_histograms() -> N
         assert "text/plain" in m.headers["content-type"]
         body = m.text
 
-    assert 'agentecon_proxy_requests_total{path="/mcp",method="tools/call",status_code="402",result="402_rejected"} 1' in body
-    assert 'agentecon_proxy_requests_total{path="/mcp",method="tools/call",status_code="200",result="ok"} 1' in body
-    assert 'agentecon_proxy_output_tokens_total{path="/mcp"} 25' in body
-    assert 'agentecon_proxy_overhead_ms_bucket{le="+Inf"} 1' in body
-    assert "agentecon_proxy_active_channels 1" in body
-    assert "agentecon_proxy_unsettled_wei 200000" in body
+    assert 'amortia_proxy_requests_total{path="/mcp",method="tools/call",status_code="402",result="402_rejected"} 1' in body
+    assert 'amortia_proxy_requests_total{path="/mcp",method="tools/call",status_code="200",result="ok"} 1' in body
+    assert 'amortia_proxy_output_tokens_total{path="/mcp"} 25' in body
+    assert 'amortia_proxy_overhead_ms_bucket{le="+Inf"} 1' in body
+    assert "amortia_proxy_active_channels 1" in body
+    assert "amortia_proxy_unsettled_wei 200000" in body
 
 
 def test_grafana_dashboard_json_is_valid() -> None:
     dash_path = Path("deploy/observability/grafana-dashboard.json")
     data = json.loads(dash_path.read_text(encoding="utf-8"))
-    assert data["uid"] == "agentecon-proxy-overview"
+    assert data["uid"] == "amortia-proxy-overview"
     assert len(data["panels"]) >= 8

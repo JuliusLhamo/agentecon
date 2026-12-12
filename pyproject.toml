@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amortia"
-version = "0.1.3"
+version = "0.2.0"
 description = "Amortia: Open-source W3C DID identity (did:erc8004), EIP-1559/Virtual-AMM dynamic pricing, cryptographic receipt auditing, and amortized Layer-2 USDC/ETH batch settlement for unmodified MCP servers and A2A agents"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -50,14 +50,10 @@ dev = [
 ]
 
 [project.scripts]
-amortia-proxy = "econ_proxy.cli:main"
-amortia-settler = "econ_proxy.settler:main"
-amortia-audit = "econ_core.audit:main"
-amortia-bridge = "econ_router.mcp_bridge:main"
-econ-proxy = "econ_proxy.cli:main"
-econ-settler = "econ_proxy.settler:main"
-econ-audit = "econ_core.audit:main"
-mcp-econ-bridge = "econ_router.mcp_bridge:main"
+amortia-proxy = "amortia.proxy.cli:main"
+amortia-settler = "amortia.proxy.settler:main"
+amortia-audit = "amortia.core.audit:main"
+amortia-bridge = "amortia.router.mcp_bridge:main"
 
 [project.urls]
 Homepage = "https://amortia.cloud"
@@ -68,7 +64,7 @@ Issues = "https://github.com/amortia/amortia/issues"
 
 [tool.setuptools.packages.find]
 where = ["packages"]
-include = ["amortia*", "econ_core*", "econ_proxy*", "econ_router*"]
+include = ["amortia*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -81,7 +77,7 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint.isort]
-known-first-party = ["amortia", "econ_core", "econ_proxy", "econ_router", "examples"]
+known-first-party = ["amortia", "examples"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["ASYNC220", "ASYNC251"]

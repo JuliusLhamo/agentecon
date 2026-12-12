@@ -1,6 +1,6 @@
 # Amortia Cloud — Enterprise Control Plane
 
-The open-source **Apache-2.0** runtime (`amortia-proxy`, `econ_router`, `amortia-audit`, `amortia-settler`) gives you full single-agent and sidecar protection with zero lock-in.
+The open-source **Apache-2.0** runtime (`amortia-proxy`, `amortia.router`, `amortia-audit`, `amortia-settler`) gives you full single-agent and sidecar protection with zero lock-in.
 
 **Amortia Cloud** is the managed multi-tenant **Spend Firewall, Emergency Kill-Switch, and Cryptographic WORM Audit Vault** built for teams operating fleets of autonomous MCP and A2A agents in regulated or production environments.
 
@@ -41,10 +41,10 @@ Connect any running `amortia-proxy`, `wrap_fastmcp()` server, or `EconomicMCPCli
 === "Amortia Sidecar (`amortia-proxy`)"
 
     ```bash
-    export ECON_CLOUD_URL="https://app.amortia.cloud"
-    export ECON_CLOUD_API_KEY="amk_live_YOUR_SCOPED_KEY"
-    export ECON_CLOUD_AGENT_ID="defi-risk-orchestrator"
-    export ECON_CLOUD_FAIL_MODE="closed"   # "closed" (block on outage) or "open"
+    export AMORTIA_CLOUD_URL="https://app.amortia.cloud"
+    export AMORTIA_CLOUD_API_KEY="amk_live_YOUR_SCOPED_KEY"
+    export AMORTIA_CLOUD_AGENT_ID="defi-risk-orchestrator"
+    export AMORTIA_CLOUD_FAIL_MODE="closed"   # "closed" (block on outage) or "open"
 
     amortia-proxy --target http://127.0.0.1:8000 --network base-sepolia --port 8080
     ```

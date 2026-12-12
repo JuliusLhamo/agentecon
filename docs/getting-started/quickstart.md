@@ -10,14 +10,14 @@ Choose the integration path that fits your stack. Every path leaves your upstrea
 pip install amortia
 ```
 
-This installs the `amortia` facade (`import amortia`), the internal packages (`econ_core`, `econ_proxy`, `econ_router`), and four CLI commands (alongside backwards-compatible `econ-*` aliases):
+This installs the `amortia` facade (`import amortia`), the internal packages (`amortia.core`, `amortia.proxy`, `amortia.router`), and four CLI commands (alongside backwards-compatible `econ-*` aliases):
 
 | Command | Alias | Purpose |
 | :--- | :--- | :--- |
-| `amortia-proxy` | `econ-proxy` | Run the economic reverse-proxy sidecar or scaffold configs via `amortia-proxy init` |
-| `amortia-settler` | `econ-settler` | Autonomous Guarded-DP Base L2 batch settlement daemon |
-| `amortia-audit` | `econ-audit` | Offline & on-chain cryptographic ledger verification (`verify`) |
-| `amortia-bridge` | `mcp-econ-bridge` | Local stdio-to-HTTP bridge for Claude Desktop, Cursor, Windsurf, and Cline |
+| `amortia-proxy` | `amortia-proxy` | Run the economic reverse-proxy sidecar or scaffold configs via `amortia-proxy init` |
+| `amortia-settler` | `amortia-settler` | Autonomous Guarded-DP Base L2 batch settlement daemon |
+| `amortia-audit` | `amortia-audit` | Offline & on-chain cryptographic ledger verification (`verify`) |
+| `amortia-bridge` | `amortia-bridge` | Local stdio-to-HTTP bridge for Claude Desktop, Cursor, Windsurf, and Cline |
 
 ---
 
@@ -70,7 +70,7 @@ This installs the `amortia` facade (`import amortia`), the internal packages (`e
 
 === "Option C: Scaffold a Docker Sidecar Bundle"
 
-    Generate a ready-to-run `.env.econ`, `docker-compose.econ.yml`, and executable `verify_sidecar.sh` in one command:
+    Generate a ready-to-run `.env.amortia`, `docker-compose.amortia.yml`, and executable `verify_sidecar.sh` in one command:
 
     ```bash
     amortia-proxy init \
@@ -81,7 +81,7 @@ This installs the `amortia` facade (`import amortia`), the internal packages (`e
       --out-dir ./my-sidecar
 
     cd my-sidecar
-    docker compose -f docker-compose.econ.yml up -d
+    docker compose -f docker-compose.amortia.yml up -d
     ./verify_sidecar.sh
     ```
 

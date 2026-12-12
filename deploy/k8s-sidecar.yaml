@@ -1,10 +1,10 @@
-# Kubernetes Sidecar Deployment Pattern for `econ-proxy`
+# Kubernetes Sidecar Deployment Pattern for `amortia-proxy`
 #
 # Both containers share Pod localhost networking:
-#   External Traffic -> Service (:8080) -> econ-proxy (:8080) -> localhost:8000 (your MCP/A2A app)
+#   External Traffic -> Service (:8080) -> amortia-proxy (:8080) -> localhost:8000 (your MCP/A2A app)
 #
 # Create the provider signing key secret first:
-#   kubectl create secret generic econ-proxy-secret \
+#   kubectl create secret generic amortia-proxy-secret \
 #     --from-literal=provider-key="0x<YOUR_PROVIDER_PRIVATE_KEY>"
 #
 # Then apply this manifest:
@@ -13,7 +13,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: mcp-agent-with-econ-proxy
+  name: mcp-agent-with-amortia-proxy
   labels:
     app: mcp-agent
 spec:
@@ -41,32 +41,32 @@ spec:
               cpu: "1000m"
               memory: "1Gi"
 
-        # 2. Non-invasive `econ-proxy` sidecar (sole container exposed by Service)
-        - name: econ-proxy
-          image: ghcr.io/amortia/amortia/econ-proxy:latest
+        # 2. Non-invasive `amortia-proxy` sidecar (sole container exposed by Service)
+        - name: amortia-proxy
+          image: ghcr.io/amortia/amortia/amortia-proxy:latest
           imagePullPolicy: Always
           ports:
             - name: http-econ
               containerPort: 8080
           env:
-            - name: ECON_TARGET
+            - name: AMORTIA_TARGET
               value: "http://127.0.0.1:8000"
-            - name: ECON_NETWORK
+            - name: AMORTIA_NETWORK
               value: "base-sepolia"
-            - name: ECON_PRICING
+            - name: AMORTIA_PRICING
               value: "eip1559"
-            - name: ECON_BASE_FEE_WEI
+            - name: AMORTIA_BASE_FEE_WEI
               value: "100000000000000"
-            - name: ECON_MAX_CAPACITY
+            - name: AMORTIA_MAX_CAPACITY
               value: "8.0"
-            - name: ECON_EPOCH_CALLS
+            - name: AMORTIA_EPOCH_CALLS
               value: "4"
-            - name: ECON_AGENT_ID
+            - name: AMORTIA_AGENT_ID
               value: "1"
-            - name: ECON_PROVIDER_KEY
+            - name: AMORTIA_PROVIDER_KEY
               valueFrom:
                 secretKeyRef:
-                  name: econ-proxy-secret
+                  name: amortia-proxy-secret
                   key: provider-key
           livenessProbe:
             httpGet:

@@ -11,9 +11,9 @@ from eth_account import Account
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from econ_core.audit import main as audit_cli_main
-from econ_core.audit import verify_audit_ledger
-from econ_core.identity import (
+from amortia.core.audit import main as audit_cli_main
+from amortia.core.audit import verify_audit_ledger
+from amortia.core.identity import (
     BASE_SEPOLIA_ERC8004_REGISTRY,
     ERC8004IdentityResolver,
     IdentityVerificationError,
@@ -21,16 +21,16 @@ from econ_core.identity import (
     format_agent_did,
     parse_agent_did,
 )
-from econ_core.schemas import MeteredReceipt
-from econ_core.vouchers import (
+from amortia.core.schemas import MeteredReceipt
+from amortia.core.vouchers import (
     ReceiptVerificationError,
     compute_canonical_json_hash,
     sign_metered_receipt,
     verify_metered_receipt,
 )
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_router.client import EconomicMCPClient
-from econ_router.router import MultiProviderA2ARouter
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.router.client import EconomicMCPClient
+from amortia.router.router import MultiProviderA2ARouter
 
 CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
 PROVIDER_A_PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"

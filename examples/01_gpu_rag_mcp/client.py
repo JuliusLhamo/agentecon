@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 
-from econ_router.client import (
+from amortia.router.client import (
     BudgetExceededError,
     CircuitBreakerTrippedError,
     EconomicMCPClient,
@@ -15,8 +15,8 @@ DEMO_CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78
 
 
 async def main() -> None:
-    proxy_url = os.environ.get("ECON_PROXY_URL", "http://localhost:8080")
-    client_pk = os.environ.get("ECON_CLIENT_KEY", DEMO_CLIENT_PK)
+    proxy_url = os.environ.get("AMORTIA_PROXY_URL", "http://localhost:8080")
+    client_pk = os.environ.get("AMORTIA_CLIENT_KEY", DEMO_CLIENT_PK)
 
     # 1. Normal interactive agent call with a comfortable task budget
     client = EconomicMCPClient(private_key=client_pk, budget_wei=5 * 10**15, max_units_per_call=10)

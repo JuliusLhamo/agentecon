@@ -7,16 +7,16 @@ import os
 
 import httpx
 
-from econ_router.client import EconomicMCPClient
+from amortia.router.client import EconomicMCPClient
 
 DEMO_CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
 
 
 async def main() -> None:
-    proxy_url = os.environ.get("ECON_PROXY_URL", "http://localhost:8080")
-    client_pk = os.environ.get("ECON_CLIENT_KEY", DEMO_CLIENT_PK)
+    proxy_url = os.environ.get("AMORTIA_PROXY_URL", "http://localhost:8080")
+    client_pk = os.environ.get("AMORTIA_CLIENT_KEY", DEMO_CLIENT_PK)
 
-    # 1. Free discovery passes straight through econ-proxy with zero payment
+    # 1. Free discovery passes straight through amortia-proxy with zero payment
     async with httpx.AsyncClient() as http:
         disc = await http.post(
             f"{proxy_url}/mcp",

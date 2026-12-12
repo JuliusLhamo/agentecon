@@ -21,21 +21,21 @@ services:
     networks:
       - rag-internal
 
-  econ-proxy:
+  amortia-proxy:
     build:
       context: ../..
       dockerfile: Dockerfile
       target: runtime
     ports:
-      - "${ECON_HOST_PORT:-8080}:8080"
+      - "${AMORTIA_HOST_PORT:-8080}:8080"
     environment:
-      ECON_TARGET: "http://rag-mcp:8000"
-      ECON_NETWORK: "${ECON_NETWORK:-base-sepolia}"
-      ECON_PRICING: "eip1559"
-      ECON_BASE_FEE_WEI: "100000000000000"
-      ECON_MAX_CAPACITY: "4.0"
-      ECON_EPOCH_CALLS: "4"
-      ECON_PROVIDER_KEY: "${ECON_PROVIDER_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
+      AMORTIA_TARGET: "http://rag-mcp:8000"
+      AMORTIA_NETWORK: "${AMORTIA_NETWORK:-base-sepolia}"
+      AMORTIA_PRICING: "eip1559"
+      AMORTIA_BASE_FEE_WEI: "100000000000000"
+      AMORTIA_MAX_CAPACITY: "4.0"
+      AMORTIA_EPOCH_CALLS: "4"
+      AMORTIA_PROVIDER_KEY: "${AMORTIA_PROVIDER_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
     depends_on:
       - rag-mcp
     networks:

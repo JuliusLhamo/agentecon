@@ -1,6 +1,6 @@
 """Example 05: Internal Enterprise Tool Server behind a Zero-Crypto Budget Firewall.
 
-Demonstrates using `econ-proxy` in pure off-chain mode (`ECON_NETWORK=anvil`, never calling
+Demonstrates using `amortia-proxy` in pure off-chain mode (`AMORTIA_NETWORK=anvil`, never calling
 `/admin/settle`) to enforce cryptographic per-team task budgets and retry-storm circuit
 breakers over expensive internal tools (e.g., BigQuery, CI runners, paid third-party APIs).
 """

@@ -78,6 +78,6 @@ forge script script/DeployBase.s.sol \
 
 ### 3. Post-Deployment Smoke Checks
 1. Verify contract source matches on `https://basescan.org/address/<SETTLEMENT_ADDRESS>#code`.
-2. Update `NETWORK_PRESETS["base-mainnet"]["settlement_contract"]` in `packages/econ_proxy/cli.py`.
+2. Update `NETWORK_PRESETS["base-mainnet"]["settlement_contract"]` in `packages/amortia/proxy/cli.py`.
 3. Execute a `1.00 USDC` live cycle (`approve` → `depositToken` → `settleBatchToken` → `claimAllTokenRevenue` → `withdrawToken`) and verify `totalTokenLiabilities(USDC) == IERC20(USDC).balanceOf(settlement)`.
 4. Register the verified Base Mainnet deployer address on **Optimism OP Atlas** (`https://atlas.optimism.io/missions`).

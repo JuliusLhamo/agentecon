@@ -8,9 +8,9 @@ import httpx
 import pytest
 import yaml
 
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_router.client import BudgetExceededError, EconomicMCPClient
-from econ_router.router import MultiProviderA2ARouter
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.router.client import BudgetExceededError, EconomicMCPClient
+from amortia.router.router import MultiProviderA2ARouter
 from examples import (  # noqa: F401
     __name__ as _examples_pkg,
 )
@@ -79,7 +79,7 @@ async def test_example02_defi_risk_a2a_routing_and_agent_card_injection() -> Non
         base_fee_wei=25 * 10**13,
         estimated_latency_s=0.02,
     )
-    econ_proxy = _wrap_in_proxy(
+    economy_proxy = _wrap_in_proxy(
         mod.create_app(tier="economy", latency_ms=0),
         provider_pk=PROVIDER_PK_2,
         pricing_mode="amm",
@@ -89,7 +89,7 @@ async def test_example02_defi_risk_a2a_routing_and_agent_card_injection() -> Non
 
     transports = {
         "http://fast.local": httpx.ASGITransport(app=fast_proxy),
-        "http://econ.local": httpx.ASGITransport(app=econ_proxy),
+        "http://econ.local": httpx.ASGITransport(app=economy_proxy),
     }
     router = MultiProviderA2ARouter(
         private_key=CLIENT_PK,

@@ -1,13 +1,13 @@
-# Multi-stage Dockerfile for `econ-proxy` (non-invasive MCP/A2A dynamic-pricing sidecar)
+# Multi-stage Dockerfile for `amortia-proxy` (non-invasive MCP/A2A dynamic-pricing sidecar)
 # Uses `uv` (Astral) for fast parallel wheel resolution & installation.
 #
 # Targets:
-#   - runtime  : slim non-root sidecar for `ghcr.io/amortia/amortia/econ-proxy`
+#   - runtime  : slim non-root sidecar for `ghcr.io/amortia/amortia/amortia-proxy`
 #   - examples : ultra-slim unmodified example MCP/A2A servers (`fastapi`, `uvicorn`, `httpx` only)
 #   - dev      : full development & test stack (examples + tests + dev tools)
 
 # ============================================================================
-# Stage 1: Slim Production Sidecar (`econ-proxy`)
+# Stage 1: Slim Production Sidecar (`amortia-proxy`)
 # ============================================================================
 FROM python:3.12-slim AS runtime
 
@@ -23,8 +23,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app \
     UV_NO_CACHE=1 \
     UV_SYSTEM_PYTHON=1 \
-    ECON_HOST=0.0.0.0 \
-    ECON_PORT=8080
+    AMORTIA_HOST=0.0.0.0 \
+    AMORTIA_PORT=8080
 
 WORKDIR /app
 
@@ -43,23 +43,20 @@ RUN uv pip install --system --no-cache \
 
 COPY pyproject.toml README.md LICENSE ./
 COPY packages/amortia ./packages/amortia
-COPY packages/econ_core ./packages/econ_core
-COPY packages/econ_proxy ./packages/econ_proxy
-COPY packages/econ_router ./packages/econ_router
 
 RUN uv pip install --system --no-cache --no-deps .
 
 # Run as unprivileged user
-RUN useradd --create-home --uid 10001 econproxy \
-    && chown -R econproxy:econproxy /app
-USER econproxy
+RUN useradd --create-home --uid 10001 amortia \
+    && chown -R amortia:amortia /app
+USER amortia
 
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
-    CMD python -c "import os, urllib.request; port=os.environ.get('ECON_PORT','8080'); urllib.request.urlopen(f'http://127.0.0.1:{port}/healthz', timeout=2)" || exit 1
+    CMD python -c "import os, urllib.request; port=os.environ.get('AMORTIA_PORT') or os.environ.get('ECON_PORT') or '8080'; urllib.request.urlopen(f'http://127.0.0.1:{port}/healthz', timeout=2)" || exit 1
 
-ENTRYPOINT ["econ-proxy"]
+ENTRYPOINT ["amortia-proxy"]
 
 # ============================================================================
 # Stage 2: Ultra-Slim Unmodified Example MCP & A2A Servers
@@ -107,4 +104,4 @@ RUN uv pip install --system --no-cache -e ".[dev]"
 EXPOSE 8000 8001 8080 8081
 
 ENTRYPOINT []
-CMD ["econ-proxy", "--help"]
+CMD ["amortia-proxy", "--help"]

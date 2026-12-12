@@ -1,7 +1,7 @@
 # Kubernetes Sidecar Deployment for Virtual-AMM Surge-Priced Sandbox Pool
 #
 # Create the provider key secret first:
-#   kubectl create secret generic econ-proxy-secret \
+#   kubectl create secret generic amortia-proxy-secret \
 #     --from-literal=provider-key="0x<YOUR_PROVIDER_PRIVATE_KEY>"
 #
 # Apply manifest:
@@ -40,28 +40,28 @@ spec:
               cpu: "1000m"
               memory: "1Gi"
 
-        - name: econ-proxy
-          image: ghcr.io/amortia/amortia/econ-proxy:0.1.3
+        - name: amortia-proxy
+          image: ghcr.io/amortia/amortia/amortia-proxy:0.2.0
           ports:
             - name: http-econ
               containerPort: 8080
           env:
-            - name: ECON_TARGET
+            - name: AMORTIA_TARGET
               value: "http://127.0.0.1:8000"
-            - name: ECON_NETWORK
+            - name: AMORTIA_NETWORK
               value: "base-sepolia"
-            - name: ECON_PRICING
+            - name: AMORTIA_PRICING
               value: "amm"
-            - name: ECON_BASE_FEE_WEI
+            - name: AMORTIA_BASE_FEE_WEI
               value: "100000000000000"
-            - name: ECON_MAX_CAPACITY
+            - name: AMORTIA_MAX_CAPACITY
               value: "2.0"
-            - name: ECON_EPOCH_CALLS
+            - name: AMORTIA_EPOCH_CALLS
               value: "2"
-            - name: ECON_PROVIDER_KEY
+            - name: AMORTIA_PROVIDER_KEY
               valueFrom:
                 secretKeyRef:
-                  name: econ-proxy-secret
+                  name: amortia-proxy-secret
                   key: provider-key
           livenessProbe:
             httpGet:

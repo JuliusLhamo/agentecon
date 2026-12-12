@@ -1,0 +1,17 @@
+`amortia-proxy` has been deployed!
+
+  Release   : {{ .Release.Name }}
+  Namespace : {{ .Release.Namespace }}
+  Mode      : {{ if .Values.upstreamSidecar.enabled }}Co-Located Pod Sidecar (-> {{ include "amortia-proxy.targetUrl" . }}){{ else }}Standalone Gateway (-> {{ include "amortia-proxy.targetUrl" . }}){{ end }}
+  Network   : {{ .Values.econ.network }} | Pricing: {{ .Values.econ.pricing }}
+  Settler   : {{ if .Values.settlementCronJob.enabled }}Enabled ({{ .Values.settlementCronJob.schedule }}){{ else }}Disabled{{ end }}
+  Tracing   : {{ if .Values.observability.mlflowTrackingUri }}MLflow OTLP -> {{ .Values.observability.mlflowTrackingUri }} (exp={{ .Values.observability.mlflowExperiment }}){{ else if .Values.observability.otlpEndpoint }}OTLP -> {{ .Values.observability.otlpEndpoint }}{{ else }}Structured logs only ({{ .Values.observability.logFormat }}){{ end }}
+
+1. Port-forward locally to verify health and live dynamic quotes:
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "amortia-proxy.fullname" . }} 8080:{{ .Values.service.port }}
+   curl -s http://127.0.0.1:8080/healthz
+   curl -s http://127.0.0.1:8080/econ/status
+
+2. Security reminder:
+   - Keep `POST /admin/settle` internal-only (block it on any public Ingress).
+   - Use `secret.existingSecret` rather than passing private keys via `--set`.

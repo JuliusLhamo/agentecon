@@ -9,10 +9,6 @@ copyright: Copyright &copy; 2026 Julius Lhamo Landes (Amortia) — Apache-2.0
 docs_dir: docs
 site_dir: build/docs
 
-exclude_docs: |
-  DEPLOYMENT.md
-  WHAT_IS_AMORTIA.md
-
 theme:
   name: material
   language: en

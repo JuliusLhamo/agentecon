@@ -8,9 +8,9 @@ import httpx
 import pytest
 from fastapi import FastAPI, Header, HTTPException
 
-from econ_core.cloud import CloudControlPlaneClient, CloudPolicyBlockedError
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_router.client import EconomicMCPClient
+from amortia.core.cloud import CloudControlPlaneClient, CloudPolicyBlockedError
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.router.client import EconomicMCPClient
 
 PROVIDER_PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"

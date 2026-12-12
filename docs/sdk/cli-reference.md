@@ -4,10 +4,10 @@ Installing `amortia` (`pip install amortia`) registers four branded CLI entrypoi
 
 | Branded CLI | Alias | Module |
 | :--- | :--- | :--- |
-| `amortia-proxy` | `econ-proxy` | `econ_proxy.cli:main` |
-| `amortia-settler` | `econ-settler` | `econ_proxy.settler:main` |
-| `amortia-audit` | `econ-audit` | `econ_core.audit:main` |
-| `amortia-bridge` | `mcp-econ-bridge` | `econ_router.mcp_bridge:main` |
+| `amortia-proxy` | `amortia-proxy` | `amortia.proxy.cli:main` |
+| `amortia-settler` | `amortia-settler` | `amortia.proxy.settler:main` |
+| `amortia-audit` | `amortia-audit` | `amortia.core.audit:main` |
+| `amortia-bridge` | `amortia-bridge` | `amortia.router.mcp_bridge:main` |
 
 ---
 
@@ -21,38 +21,38 @@ amortia-proxy --target http://127.0.0.1:8000 [OPTIONS]
 
 | Flag | Env Var | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--target` | `ECON_TARGET` | *(required)* | Upstream MCP/A2A base URL |
-| `--network` | `ECON_NETWORK` | `anvil` | Network preset: `anvil`, `base-sepolia`, `base-mainnet` |
-| `--host` | `ECON_HOST` | `127.0.0.1` (`0.0.0.0` in Docker) | Bind host interface |
-| `--port` | `ECON_PORT` | `8080` | Bind TCP port |
-| `--pricing` | `ECON_PRICING` | `eip1559` | Pricing engine: `eip1559` or `amm` |
-| `--base-fee-wei` | `ECON_BASE_FEE_WEI` | `100000000000000` (`1e14`) | Initial unit price in wei or token micro-units |
-| `--max-capacity` | `ECON_MAX_CAPACITY` | `4.0` | Capacity per epoch window |
-| `--epoch-calls` | `ECON_EPOCH_CALLS` | `4` | Paid calls per EIP-1559 adjustment epoch |
-| `--settlement-token` | `ECON_SETTLEMENT_TOKEN` | `native` | `native` (ETH) or ERC-20 token address (e.g., Base USDC) |
-| `--storage-url` | `ECON_STORAGE_URL` | `memory://` | `memory://`, `sqlite:///...`, or `postgresql://...` |
-| `--provider-key` | `ECON_PROVIDER_KEY` | *(Anvil dev key)* | Provider EVM signing key (prefer env/Secret in prod) |
-| `--agent-id` | `ECON_AGENT_ID` | `1` | ERC-8004 registered agent ID |
-| `--erc8004-registry` | `ECON_ERC8004_REGISTRY` | *(from preset)* | Override ERC-8004 Identity Registry address |
-| `--chain-id` | `ECON_CHAIN_ID` | *(from preset)* | Override EVM chain ID |
-| `--settlement-contract` | `ECON_SETTLEMENT_CONTRACT` | *(from preset)* | Override `EscrowBatchSettlement` address |
-| `--sla-contract` | `ECON_SLA_CONTRACT` | *(from preset)* | Override `StakeSlashingAdapter` address |
-| `--rpc-url` | `ECON_RPC_URL` | *(from preset)* | Override EVM JSON-RPC endpoint for `/admin/settle` |
-| `--mlflow-tracking-uri` | `ECON_MLFLOW_TRACKING_URI` | *(disabled)* | MLflow 3.6+ server URI for OTLP trace export |
-| `--mlflow-experiment` | `ECON_MLFLOW_EXPERIMENT` | `econ-proxy` | MLflow experiment name |
-| `--otlp-endpoint` | `ECON_OTLP_ENDPOINT` | *(derived)* | Explicit OTLP/HTTP traces URL |
-| `--log-format` | `ECON_LOG_FORMAT` | `text` | Structured audit log format (`text` or `json`) |
-| `--cloud-url` | `ECON_CLOUD_URL` | *(disabled)* | Optional Amortia Cloud control-plane URL |
-| `--cloud-api-key` | `ECON_CLOUD_API_KEY` | *(disabled)* | Scoped `amk_live_...` organization API key |
-| `--cloud-agent-id` | `ECON_CLOUD_AGENT_ID` | `default-agent` | Agent policy ID in Amortia Cloud |
-| `--cloud-fail-mode` | `ECON_CLOUD_FAIL_MODE` | `closed` | Unreachable behavior: `closed` (block) or `open` |
-| `--cloud-usd-per-unit` | `ECON_CLOUD_USD_PER_UNIT` | `0.05` | USD per metered unit for cloud spend reporting |
+| `--target` | `AMORTIA_TARGET` | *(required)* | Upstream MCP/A2A base URL |
+| `--network` | `AMORTIA_NETWORK` | `anvil` | Network preset: `anvil`, `base-sepolia`, `base-mainnet` |
+| `--host` | `AMORTIA_HOST` | `127.0.0.1` (`0.0.0.0` in Docker) | Bind host interface |
+| `--port` | `AMORTIA_PORT` | `8080` | Bind TCP port |
+| `--pricing` | `AMORTIA_PRICING` | `eip1559` | Pricing engine: `eip1559` or `amm` |
+| `--base-fee-wei` | `AMORTIA_BASE_FEE_WEI` | `100000000000000` (`1e14`) | Initial unit price in wei or token micro-units |
+| `--max-capacity` | `AMORTIA_MAX_CAPACITY` | `4.0` | Capacity per epoch window |
+| `--epoch-calls` | `AMORTIA_EPOCH_CALLS` | `4` | Paid calls per EIP-1559 adjustment epoch |
+| `--settlement-token` | `AMORTIA_SETTLEMENT_TOKEN` | `native` | `native` (ETH) or ERC-20 token address (e.g., Base USDC) |
+| `--storage-url` | `AMORTIA_STORAGE_URL` | `memory://` | `memory://`, `sqlite:///...`, or `postgresql://...` |
+| `--provider-key` | `AMORTIA_PROVIDER_KEY` | *(Anvil dev key)* | Provider EVM signing key (prefer env/Secret in prod) |
+| `--agent-id` | `AMORTIA_AGENT_ID` | `1` | ERC-8004 registered agent ID |
+| `--erc8004-registry` | `AMORTIA_ERC8004_REGISTRY` | *(from preset)* | Override ERC-8004 Identity Registry address |
+| `--chain-id` | `AMORTIA_CHAIN_ID` | *(from preset)* | Override EVM chain ID |
+| `--settlement-contract` | `AMORTIA_SETTLEMENT_CONTRACT` | *(from preset)* | Override `EscrowBatchSettlement` address |
+| `--sla-contract` | `AMORTIA_SLA_CONTRACT` | *(from preset)* | Override `StakeSlashingAdapter` address |
+| `--rpc-url` | `AMORTIA_RPC_URL` | *(from preset)* | Override EVM JSON-RPC endpoint for `/admin/settle` |
+| `--mlflow-tracking-uri` | `AMORTIA_MLFLOW_TRACKING_URI` | *(disabled)* | MLflow 3.6+ server URI for OTLP trace export |
+| `--mlflow-experiment` | `AMORTIA_MLFLOW_EXPERIMENT` | `amortia-proxy` | MLflow experiment name |
+| `--otlp-endpoint` | `AMORTIA_OTLP_ENDPOINT` | *(derived)* | Explicit OTLP/HTTP traces URL |
+| `--log-format` | `AMORTIA_LOG_FORMAT` | `text` | Structured audit log format (`text` or `json`) |
+| `--cloud-url` | `AMORTIA_CLOUD_URL` | *(disabled)* | Optional Amortia Cloud control-plane URL |
+| `--cloud-api-key` | `AMORTIA_CLOUD_API_KEY` | *(disabled)* | Scoped `amk_live_...` organization API key |
+| `--cloud-agent-id` | `AMORTIA_CLOUD_AGENT_ID` | `default-agent` | Agent policy ID in Amortia Cloud |
+| `--cloud-fail-mode` | `AMORTIA_CLOUD_FAIL_MODE` | `closed` | Unreachable behavior: `closed` (block) or `open` |
+| `--cloud-usd-per-unit` | `AMORTIA_CLOUD_USD_PER_UNIT` | `0.05` | USD per metered unit for cloud spend reporting |
 
 ---
 
 ## `amortia-proxy init`
 
-Scaffolds a ready-to-run Docker sidecar bundle (`.env.econ`, `docker-compose.econ.yml`, executable `verify_sidecar.sh`, `README_SIDECAR.md`, and `./data` directory):
+Scaffolds a ready-to-run Docker sidecar bundle (`.env.amortia`, `docker-compose.amortia.yml`, executable `verify_sidecar.sh`, `README_SIDECAR.md`, and `./data` directory):
 
 ```bash
 amortia-proxy init \
@@ -73,9 +73,9 @@ amortia-proxy init \
 | `--pricing` | `eip1559`, `amm` (`eip1559`) | Pricing engine |
 | `--asset` | `eth`, `usdc` (`eth`) | Settlement denomination (`usdc` sets canonical Base USDC + `1000` micro-unit base fee) |
 | `--storage` | `sqlite`, `postgres`, `memory` (`sqlite`) | Persistence backend (`postgres` also generates a `postgres:16-alpine` service) |
-| `--port` | `8080` | Host port exposed for `econ-proxy` |
+| `--port` | `8080` | Host port exposed for `amortia-proxy` |
 | `--agent-id` | `1` | ERC-8004 agent ID |
-| `--out-dir` | `agentecon-sidecar` | Target output directory |
+| `--out-dir` | `amortia-sidecar` | Target output directory |
 | `--force` | `false` | Overwrite existing files in `--out-dir` |
 
 ---
@@ -90,11 +90,11 @@ amortia-settler --proxy-url http://127.0.0.1:8080 --rpc-url https://sepolia.base
 
 | Flag | Env Var | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--proxy-url` | `ECON_PROXY_URL` | `http://127.0.0.1:8080` | Running `amortia-proxy` base URL |
-| `--rpc-url` | `ECON_RPC_URL` | `https://sepolia.base.org` | Base L2 JSON-RPC endpoint |
-| `--min-unsettled-wei` | `ECON_MIN_UNSETTLED_WEI` | `100000000000000` (`1e14`) | Minimum unsettled balance before evaluating settlement |
-| `--max-defer-epochs` | `ECON_MAX_DEFER_EPOCHS` | `12` | Hard deferral deadline during L2 gas spikes |
-| `--interval-s` | `ECON_SETTLER_INTERVAL_S` | `120` | Polling interval in seconds |
+| `--proxy-url` | `AMORTIA_PROXY_URL` | `http://127.0.0.1:8080` | Running `amortia-proxy` base URL |
+| `--rpc-url` | `AMORTIA_RPC_URL` | `https://sepolia.base.org` | Base L2 JSON-RPC endpoint |
+| `--min-unsettled-wei` | `AMORTIA_MIN_UNSETTLED_WEI` | `100000000000000` (`1e14`) | Minimum unsettled balance before evaluating settlement |
+| `--max-defer-epochs` | `AMORTIA_MAX_DEFER_EPOCHS` | `12` | Hard deferral deadline during L2 gas spikes |
+| `--interval-s` | `AMORTIA_SETTLER_INTERVAL_S` | `120` | Polling interval in seconds |
 | `--once` | — | `false` | Run one poll/settle cycle and exit (for K8s CronJobs) |
 | `--dry-run` | — | `false` | Print Guarded-DP decision JSON without calling `/admin/settle` |
 
@@ -126,12 +126,12 @@ amortia-bridge --url http://127.0.0.1:8080 --budget-wei 10000000000000000 [OPTIO
 
 | Flag | Env Var | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--url` | `ECON_REMOTE_MCP_URL` | `http://127.0.0.1:8080` | Remote `amortia-proxy` base URL |
-| `--client-key` | `ECON_CLIENT_KEY` | *(Anvil dev key)* | Client EVM signing key for EIP-712 vouchers |
-| `--budget-wei` | `ECON_BUDGET_WEI` | `10000000000000000` (`1e16`) | Hard per-session budget ceiling |
-| `--max-units-per-call` | `ECON_MAX_UNITS_PER_CALL` | `5` | Max pre-authorized units per single call |
-| `--audit-log` | `ECON_AUDIT_LOG` | `~/.agentecon/stdio_audit.jsonl` | Path to append-only JSONL audit ledger |
+| `--url` | `AMORTIA_REMOTE_MCP_URL` | `http://127.0.0.1:8080` | Remote `amortia-proxy` base URL |
+| `--client-key` | `AMORTIA_CLIENT_KEY` | *(Anvil dev key)* | Client EVM signing key for EIP-712 vouchers |
+| `--budget-wei` | `AMORTIA_BUDGET_WEI` | `10000000000000000` (`1e16`) | Hard per-session budget ceiling |
+| `--max-units-per-call` | `AMORTIA_MAX_UNITS_PER_CALL` | `5` | Max pre-authorized units per single call |
+| `--audit-log` | `AMORTIA_AUDIT_LOG` | `~/.amortia/stdio_audit.jsonl` | Path to append-only JSONL audit ledger |
 | `--require-did` | — | `false` | Fail closed if provider lacks verified `did:erc8004` |
-| `--rpc-url` | `ECON_RPC_URL` | *(optional)* | Base L2 RPC URL for live ERC-8004 owner lookup |
+| `--rpc-url` | `AMORTIA_RPC_URL` | *(optional)* | Base L2 RPC URL for live ERC-8004 owner lookup |
 | `--print-claude-config` | — | `false` | Print ready-to-paste `mcpServers` JSON and exit |
-| `--server-name` | — | `agentecon-remote` | Server key name used with `--print-claude-config` |
+| `--server-name` | — | `amortia-remote` | Server key name used with `--print-claude-config` |

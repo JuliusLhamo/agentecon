@@ -6,10 +6,10 @@ rule_files:
   - /etc/prometheus/prometheus-alerts.yml
 
 scrape_configs:
-  - job_name: econ-proxy
+  - job_name: amortia-proxy
     metrics_path: /metrics
     static_configs:
       - targets: ["host.docker.internal:8080"]
         labels:
-          service: econ-proxy
+          service: amortia-proxy
           network: base-sepolia

@@ -19,15 +19,15 @@ from test_walking_skeleton import (
 )
 from web3 import Web3
 
-from econ_core.schemas import CumulativeVoucher, DeliveryProof, SLACommitment
-from econ_core.vouchers import (
+from amortia.core.schemas import CumulativeVoucher, DeliveryProof, SLACommitment
+from amortia.core.vouchers import (
     decode_sla_header,
     encode_payment_header,
     sign_cumulative_voucher,
     sign_delivery_proof,
     sign_sla_commitment,
 )
-from econ_proxy.app import EconProxyState, create_proxy_app
+from amortia.proxy.app import EconProxyState, create_proxy_app
 from examples.a2a_specialist_agent.server import create_a2a_agent
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,7 +132,7 @@ async def test_sla_commitment_slashing_and_refutation_on_anvil() -> None:
         _send_tx(w3, adapter.functions.stake(), PROVIDER_PK, value=5 * 10**18)
         assert adapter.functions.isBonded(provider_addr).call() is True
 
-        # 1. Obtain a live EIP-712 X-SLA-COMMITMENT header straight from econ_proxy
+        # 1. Obtain a live EIP-712 X-SLA-COMMITMENT header straight from amortia.proxy
         proxy_state = EconProxyState(
             upstream_url="http://a2a-up.local",
             provider_private_key=PROVIDER_PK,

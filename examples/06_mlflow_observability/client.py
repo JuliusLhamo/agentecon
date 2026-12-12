@@ -6,8 +6,8 @@ import asyncio
 import os
 from pathlib import Path
 
-from econ_core.audit import verify_audit_ledger
-from econ_router.client import (
+from amortia.core.audit import verify_audit_ledger
+from amortia.router.client import (
     BudgetExceededError,
     CircuitBreakerTrippedError,
     EconomicMCPClient,
@@ -17,9 +17,9 @@ DEMO_CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78
 
 
 async def main() -> None:
-    proxy_url = os.environ.get("ECON_PROXY_URL", "http://127.0.0.1:8080")
+    proxy_url = os.environ.get("AMORTIA_PROXY_URL", "http://127.0.0.1:8080")
     mlflow_ui = os.environ.get("MLFLOW_UI_URL", "http://127.0.0.1:5001")
-    client_pk = os.environ.get("ECON_CLIENT_KEY", DEMO_CLIENT_PK)
+    client_pk = os.environ.get("AMORTIA_CLIENT_KEY", DEMO_CLIENT_PK)
     audit_path = Path(os.environ.get("ECON_AUDIT_LEDGER", "/tmp/mlflow_econ_audit.jsonl"))
     if audit_path.exists():
         audit_path.unlink()
@@ -60,12 +60,12 @@ async def main() -> None:
 
     report = verify_audit_ledger(audit_path)
     print(
-        f"\n[econ-audit] PASS={report.valid} | records={report.total_records} "
+        f"\n[amortia-audit] PASS={report.valid} | records={report.total_records} "
         f"| receipts_verified={report.verified_receipts} "
         f"| total_metered_wei={report.total_metered_wei} | ledger={audit_path}"
     )
     print(f"Open the MLflow GenAI Traces UI at: {mlflow_ui}")
-    print("Look for experiment 'econ-proxy-demo' -> Traces tab to inspect spans & econ.* tags.")
+    print("Look for experiment 'amortia-proxy-demo' -> Traces tab to inspect spans & econ.* tags.")
 
 
 if __name__ == "__main__":

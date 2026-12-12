@@ -176,7 +176,7 @@
         <g id="node-client" class="node-box">
           <rect x="20" y="22" width="205" height="116" rx="10" fill="var(--node-bg)" stroke="var(--border)" stroke-width="2" />
           <text x="122" y="45" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--primary)">LAYER 1 · CLIENT &amp; AUDIT</text>
-          <text x="122" y="67" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">AI Agent + econ_router</text>
+          <text x="122" y="67" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">AI Agent + amortia.router</text>
           <text x="122" y="88" text-anchor="middle" font-size="12" fill="var(--muted)">W3C DID owner verifier</text>
           <text x="122" y="106" text-anchor="middle" font-size="12" fill="var(--muted)">EIP-712 signer &amp; budget cap</text>
           <text x="122" y="124" text-anchor="middle" font-size="12" fill="var(--muted)">SHA-256 receipt + amortia-audit</text>
@@ -254,7 +254,7 @@
           {
             short: "1. Free Discovery",
             title: "Free MCP Schema Discovery (tools/list)",
-            role: "Client → econ-proxy → MCP Server",
+            role: "Client → amortia-proxy → MCP Server",
             activeNodes: ["client", "proxy", "upstream"],
             activeEdges: [
               { id: "edge-c-p", color: "ok", marker: "arrowOk" },
@@ -262,10 +262,10 @@
             ],
             pill: { x: 282, y: 46, text: "tools/list ($0)", tone: "ok" },
             metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "0", onchain: "0", metered: "0 wei", guard: "OK (Free)" },
-            desc: "An autonomous LLM client discovers what tools the server offers by sending a standard JSON-RPC tools/list request. econ-proxy recognizes read-only discovery and forwards it directly to the unmodified MCP server with zero payment required.",
+            desc: "An autonomous LLM client discovers what tools the server offers by sending a standard JSON-RPC tools/list request. amortia-proxy recognizes read-only discovery and forwards it directly to the unmodified MCP server with zero payment required.",
             why: "Preserves 100% backward compatibility with standard MCP hosts—agents never have to pay just to inspect tool schemas.",
             wireMethod: "POST /mcp  →  HTTP 200 OK (Pass-through)",
-            payload: `// Request (Client → econ-proxy:8090/mcp)
+            payload: `// Request (Client → amortia-proxy:8090/mcp)
 {
   "jsonrpc": "2.0",
   "id": 1,
@@ -286,7 +286,7 @@
           {
             short: "2. HTTP 402 Quote",
             title: "Unpaid tools/call Triggers Dynamic HTTP 402 Quote",
-            role: "Client ↔ econ-proxy (Intercepted)",
+            role: "Client ↔ amortia-proxy (Intercepted)",
             activeNodes: ["client", "proxy"],
             activeEdges: [
               { id: "edge-c-p", color: "warn", marker: "arrowWarn" },
@@ -294,7 +294,7 @@
             ],
             pill: { x: 282, y: 112, text: "402 Dynamic Quote", tone: "warn" },
             metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "0", onchain: "0", metered: "0 wei", guard: "402 Quote" },
-            desc: "When the agent invokes tools/call without an X-PAYMENT header, econ-proxy intercepts the request before it touches the GPU server and replies with HTTP 402 Payment Required containing its W3C agent_did (did:erc8004), live EIP-1559 unit price, epoch, and Base Sepolia L2 settlement contract.",
+            desc: "When the agent invokes tools/call without an X-PAYMENT header, amortia-proxy intercepts the request before it touches the GPU server and replies with HTTP 402 Payment Required containing its W3C agent_did (did:erc8004), live EIP-1559 unit price, epoch, and Base Sepolia L2 settlement contract.",
             why: "Just like blockchain microgrids (Power Ledger in Australia) meter distributed solar supply with cryptographic meter identity, binding every 402 quote to a verifiable DID protects upstream GPU capacity before execution.",
             wireMethod: "HTTP/1.1 402 Payment Required",
             payload: `{
@@ -316,7 +316,7 @@
           {
             short: "3. EIP-712 Sign",
             title: "Client Router Verifies DID, Checks Budget & Signs Cumulative Voucher",
-            role: "Local inside econ_router (0 On-Chain Gas)",
+            role: "Local inside amortia.router (0 On-Chain Gas)",
             activeNodes: ["client"],
             activeEdges: [],
             pill: { x: 122, y: 158, text: "Local EIP-712 Sign", tone: "blue" },
@@ -324,7 +324,7 @@
             desc: "EconomicMCPClient verifies that the provider's agent_did resolves to its ERC-8004 owner, confirms max_call_cost fits within the hard budget ceiling, increments the off-chain channel nonce, and signs a typed EIP-712 CumulativeVoucher bound to Base Sepolia (chainId 84532).",
             why: "Zero blockchain latency and zero L2 gas per call—subsequent calls reuse the cached quote in 0-RTT (8.95 ms median overhead; 0.47% at 14.8B vLLM scale).",
             wireMethod: "Header: X-PAYMENT (base64 EIP-712 Voucher)",
-            payload: `// Signed locally by econ_router (no RPC call, ~1 ms)
+            payload: `// Signed locally by amortia.router (no RPC call, ~1 ms)
 {
   "domain": {
     "name": "A2AMCPEcon",
@@ -346,7 +346,7 @@
           {
             short: "4. Verify & Forward",
             title: "Sidecar Verifies Signature & Forwards Plain JSON-RPC",
-            role: "Client → econ-proxy → Unmodified MCP Server",
+            role: "Client → amortia-proxy → Unmodified MCP Server",
             activeNodes: ["client", "proxy", "upstream"],
             activeEdges: [
               { id: "edge-c-p", color: "blue", marker: "arrowBlue" },
@@ -354,7 +354,7 @@
             ],
             pill: { x: 632, y: 46, text: "Plain JSON-RPC", tone: "ok" },
             metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "1", onchain: "0", metered: "100.0T wei", guard: "Verified" },
-            desc: "econ-proxy recovers the ECDSA signer off-chain, checks that maxCallCost >= current dynamic price and cumulativeAuthorized covers prior metered spend, then forwards plain JSON-RPC to the unmodified MCP server on the private internal network.",
+            desc: "amortia-proxy recovers the ECDSA signer off-chain, checks that maxCallCost >= current dynamic price and cumulativeAuthorized covers prior metered spend, then forwards plain JSON-RPC to the unmodified MCP server on the private internal network.",
             why: "Upstream tool developers never touch Web3, wallets, or billing code—and the upstream port is never exposed publicly, preventing payment bypass.",
             wireMethod: "POST http://rag-mcp:8000/mcp (Internal Network)",
             payload: `// Upstream MCP server receives a completely standard request:
@@ -379,7 +379,7 @@
           {
             short: "5. Audit & Receipt",
             title: "Post-Call Metering, Client-Verified Receipt & Hash-Chained Audit Log",
-            role: "MCP Server → econ-proxy → Client (verify_metered_receipt)",
+            role: "MCP Server → amortia-proxy → Client (verify_metered_receipt)",
             activeNodes: ["upstream", "proxy", "client"],
             activeEdges: [
               { id: "edge-u-p", color: "ok", marker: "arrowOk" },
@@ -387,9 +387,9 @@
             ],
             pill: { x: 282, y: 112, text: "200 + Verified Receipt", tone: "blue" },
             metrics: { pricing: "EIP-1559", price: "100.0T wei", offchain: "1", onchain: "0", metered: "1100.0T wei", guard: "SHA-256 ✓" },
-            desc: "econ-proxy meters output tokens, clamps actual_cost <= maxCallCost, signs X-PAYMENT-RESPONSE (with SHA-256 output_hash), and emits an OTel/MLflow 3 span. On receipt, econ_router cryptographically verifies the EIP-191 signature + canonical JSON output_hash and appends a hash-chained record to the JSONL audit ledger.",
-            why: "Closes the auditability loop: single-wei overcharges or tampered responses fail client verification immediately, and the entire trail (agent_did → task_hash → voucher → output_hash) is auditable offline via econ-audit verify.",
-            wireMethod: "HTTP/1.1 200 OK  +  X-PAYMENT-RESPONSE  +  econ-audit JSONL",
+            desc: "amortia-proxy meters output tokens, clamps actual_cost <= maxCallCost, signs X-PAYMENT-RESPONSE (with SHA-256 output_hash), and emits an OTel/MLflow 3 span. On receipt, amortia.router cryptographically verifies the EIP-191 signature + canonical JSON output_hash and appends a hash-chained record to the JSONL audit ledger.",
+            why: "Closes the auditability loop: single-wei overcharges or tampered responses fail client verification immediately, and the entire trail (agent_did → task_hash → voucher → output_hash) is auditable offline via amortia-audit verify.",
+            wireMethod: "HTTP/1.1 200 OK  +  X-PAYMENT-RESPONSE  +  amortia-audit JSONL",
             payload: `// X-PAYMENT-RESPONSE (verified client-side by verify_metered_receipt)
 {
   "request_id": "2",
@@ -399,8 +399,8 @@
 }
 
 // Offline tamper-evident audit check:
-$ econ-audit verify /tmp/mlflow_econ_audit.jsonl
-[econ-audit] PASS | records=4 | vouchers=4 | receipts=4 | identities=4
+$ amortia-audit verify /tmp/mlflow_econ_audit.jsonl
+[amortia-audit] PASS | records=4 | vouchers=4 | receipts=4 | identities=4
   DIDs: did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:1`
           },
           {
@@ -428,14 +428,14 @@ $ econ-audit verify /tmp/mlflow_econ_audit.jsonl
           {
             short: "7. L2 Batch Settle",
             title: "Amortized Multi-Channel L2 Batch Settlement (Pure L2 Gas)",
-            role: "econ-proxy → Base Sepolia L2 Escrow (L2-Only)",
+            role: "amortia-proxy → Base Sepolia L2 Escrow (L2-Only)",
             activeNodes: ["proxy", "l2"],
             activeEdges: [
               { id: "edge-p-l2", color: "blue", marker: "arrowBlue" },
             ],
             pill: { x: 545, y: 162, text: "settleBatch() [78.8 gas/call]", tone: "blue" },
             metrics: { pricing: "EIP-1559", price: "126.6T wei", offchain: "7,500", onchain: "1 L2 Tx", metered: "0.493 nETH/call", guard: "O(1) Claim" },
-            desc: "Triggered by channel depth K or strictly causal volatility-gated expanding-window OOD + Page-CUSUM guarded L2 optimal stopping (+6.1% Burst / +8.1% Surge / +13.4% Shift on 57,600 real Base Mainnet blocks), econ-proxy submits ONLY the latest cumulative EIP-712 voucher per channel in one EscrowBatchSettlement.settleBatch() tx on Base Sepolia.",
+            desc: "Triggered by channel depth K or strictly causal volatility-gated expanding-window OOD + Page-CUSUM guarded L2 optimal stopping (+6.1% Burst / +8.1% Surge / +13.4% Shift on 57,600 real Base Mainnet blocks), amortia-proxy submits ONLY the latest cumulative EIP-712 voucher per channel in one EscrowBatchSettlement.settleBatch() tx on Base Sepolia.",
             why: "Running strictly on low-fee L2 (zero L1 settlement), C=15, K=500 batching compresses execution gas by 1,130× (89,132 → 78.8 L2 gas/call, 0.493 nETH/call) while Pull-Over-Push claimAllRevenue() withdraws in constant O(1) gas (37,478 gas across 33 channels).",
             wireMethod: "POST /admin/settle  →  Base Sepolia EscrowBatchSettlement.settleBatch()",
             payload: `// Verified Live Base Sepolia L2 Batch Receipt (chainId 84532)
@@ -461,7 +461,7 @@ $ econ-audit verify /tmp/mlflow_econ_audit.jsonl
           {
             short: "1. DID & Card",
             title: "W3C DID Document (/.well-known/did.json) & A2A Agent Card",
-            role: "Client → econ-proxy (Fast & Economy) → A2A Agents",
+            role: "Client → amortia-proxy (Fast & Economy) → A2A Agents",
             activeNodes: ["client", "proxy", "upstream"],
             activeEdges: [
               { id: "edge-c-p", color: "blue", marker: "arrowBlue" },
@@ -470,7 +470,7 @@ $ econ-audit verify /tmp/mlflow_econ_audit.jsonl
             ],
             pill: { x: 282, y: 46, text: "GET did.json + agent.json", tone: "blue" },
             metrics: { pricing: "EIP-1559 / AMM", price: "250T vs 80T", offchain: "0", onchain: "0", metered: "0 wei", guard: "2 DIDs ✓" },
-            desc: "MultiProviderA2ARouter discovers competing DeFi risk-audit specialists via /.well-known/did.json (W3C DID Core v1.0) and /.well-known/agent.json. Each econ-proxy sidecar injects its canonical did:erc8004 URI, live unit price, latency EWMA, and collateral stake without modifying the upstream A2A agent.",
+            desc: "MultiProviderA2ARouter discovers competing DeFi risk-audit specialists via /.well-known/did.json (W3C DID Core v1.0) and /.well-known/agent.json. Each amortia-proxy sidecar injects its canonical did:erc8004 URI, live unit price, latency EWMA, and collateral stake without modifying the upstream A2A agent.",
             why: "Decentralized identity makes heterogeneous AI agents tradable commodities across organizational boundaries—clients can verify exactly who owns an endpoint before routing a task.",
             wireMethod: "GET /.well-known/did.json & /.well-known/agent.json",
             payload: `// GET /.well-known/did.json (W3C DID Core v1.0)
@@ -519,7 +519,7 @@ $ econ-audit verify /tmp/mlflow_econ_audit.jsonl
           {
             short: "3. High-Urgency",
             title: "High-Urgency Task Dispatched to Fast (EIP-1559)",
-            role: "Client → Fast econ-proxy → Fast Auditor",
+            role: "Client → Fast amortia-proxy → Fast Auditor",
             activeNodes: ["client", "proxy", "upstream"],
             activeEdges: [
               { id: "edge-c-p", color: "blue", marker: "arrowBlue" },
@@ -544,7 +544,7 @@ $ econ-audit verify /tmp/mlflow_econ_audit.jsonl
           {
             short: "4. Economy AMM",
             title: "Low-Urgency Tasks Route to Economy (Virtual AMM Curve)",
-            role: "Client → Economy econ-proxy → Economy Auditor",
+            role: "Client → Economy amortia-proxy → Economy Auditor",
             activeNodes: ["client", "proxy", "upstream"],
             activeEdges: [
               { id: "edge-c-p", color: "ok", marker: "arrowOk" },
@@ -552,7 +552,7 @@ $ econ-audit verify /tmp/mlflow_econ_audit.jsonl
             ],
             pill: { x: 282, y: 46, text: "tasks/send → Economy", tone: "ok" },
             metrics: { pricing: "Virtual AMM", price: "400T→711T", offchain: "5", onchain: "0", metered: "2.69P wei", guard: "SHA-256 ✓" },
-            desc: "Low-urgency waves route to the Economy specialist behind ECON_PRICING=amm. Each 5-unit task smoothly moves along the convex constant-product capacity curve (400T → 455T → 522T → 606T → 711T wei) while every response receipt is cryptographically verified.",
+            desc: "Low-urgency waves route to the Economy specialist behind AMORTIA_PRICING=amm. Each 5-unit task smoothly moves along the convex constant-product capacity curve (400T → 455T → 522T → 606T → 711T wei) while every response receipt is cryptographically verified.",
             why: "Virtual AMMs provide an automatic convex pricing barrier (Lemma 4.1) that protects finite worker slots from saturation with zero epoch lag.",
             wireMethod: "POST :8081/a2a (Virtual AMM Live Waves)",
             payload: `Wave 2 (LOW-URGENCY) -> Economy | paid=455.1T wei | output_hash=0xc18db7edecee...
@@ -581,19 +581,19 @@ Wave 8 (LOW-URGENCY) -> Economy | paid=711.1T wei | output_hash=0xe2d58061e56f..
           },
           {
             short: "6. Audit & SLA",
-            title: "Cryptographic Audit Ledger (econ-audit) & Optional L2 SLA Slashing",
-            role: "Client → econ-audit CLI + Base Sepolia StakeSlashingAdapter",
+            title: "Cryptographic Audit Ledger (amortia-audit) & Optional L2 SLA Slashing",
+            role: "Client → amortia-audit CLI + Base Sepolia StakeSlashingAdapter",
             activeNodes: ["client", "l2"],
             activeEdges: [
               { id: "edge-c-l2", color: "err", marker: "arrowErr" },
             ],
-            pill: { x: 185, y: 185, text: "econ-audit + SLA Slash", tone: "ok" },
-            metrics: { pricing: "EIP-1559", price: "281.3T wei", offchain: "8", onchain: "Audited ✓", metered: "8/8 DIDs ✓", guard: "econ-audit PASS" },
-            desc: "Every verified call is hash-chained into a tamper-evident JSONL ledger verifiable via econ-audit verify. If a faulty specialist violates its signed X-SLA-COMMITMENT schema hash, the client escalates optimistically to StakeSlashingAdapter on Base Sepolia (20% slash, 50/50 burn, ERC-8004 −100).",
-            why: "Zero on-chain overhead on the happy path—complete cryptographic auditability offline via econ-audit, backed by enforceable L2 economic slashing when objective JSON schemas fail.",
-            wireMethod: "econ-audit verify  |  StakeSlashingAdapter.openSLAChallenge()",
-            payload: `$ .venv/bin/econ-audit verify /tmp/defi_risk_a2a_audit.jsonl
-[econ-audit] PASS | records=8 | vouchers=8 | receipts=8 | identities=8 | total_metered_wei=6600838361577370
+            pill: { x: 185, y: 185, text: "amortia-audit + SLA Slash", tone: "ok" },
+            metrics: { pricing: "EIP-1559", price: "281.3T wei", offchain: "8", onchain: "Audited ✓", metered: "8/8 DIDs ✓", guard: "amortia-audit PASS" },
+            desc: "Every verified call is hash-chained into a tamper-evident JSONL ledger verifiable via amortia-audit verify. If a faulty specialist violates its signed X-SLA-COMMITMENT schema hash, the client escalates optimistically to StakeSlashingAdapter on Base Sepolia (20% slash, 50/50 burn, ERC-8004 −100).",
+            why: "Zero on-chain overhead on the happy path—complete cryptographic auditability offline via amortia-audit, backed by enforceable L2 economic slashing when objective JSON schemas fail.",
+            wireMethod: "amortia-audit verify  |  StakeSlashingAdapter.openSLAChallenge()",
+            payload: `$ .venv/bin/amortia-audit verify /tmp/defi_risk_a2a_audit.jsonl
+[amortia-audit] PASS | records=8 | vouchers=8 | receipts=8 | identities=8 | total_metered_wei=6600838361577370
   DIDs: did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:1,
         did:erc8004:84532:0x502D6EAB5820B347c5421e032b9E4bf62fD51Cca:2
 

@@ -1,10 +1,10 @@
-"""Tests for econ-proxy CLI, network presets, /healthz, and LLM retry-storm cutoff demo."""
+"""Tests for amortia-proxy CLI, network presets, /healthz, and LLM retry-storm cutoff demo."""
 
 from __future__ import annotations
 
 import pytest
 
-from econ_proxy.cli import build_app_from_args
+from amortia.proxy.cli import build_app_from_args
 from examples.live_llm_demo import run_retry_storm_demo
 
 
@@ -36,10 +36,10 @@ async def test_econ_proxy_env_vars_base_sepolia_preset_and_healthz(
 ) -> None:
     import httpx
 
-    monkeypatch.setenv("ECON_TARGET", "http://upstream-mcp:8000")
-    monkeypatch.setenv("ECON_NETWORK", "base-sepolia")
-    monkeypatch.setenv("ECON_PRICING", "eip1559")
-    monkeypatch.setenv("ECON_PORT", "8085")
+    monkeypatch.setenv("AMORTIA_TARGET", "http://upstream-mcp:8000")
+    monkeypatch.setenv("AMORTIA_NETWORK", "base-sepolia")
+    monkeypatch.setenv("AMORTIA_PRICING", "eip1559")
+    monkeypatch.setenv("AMORTIA_PORT", "8085")
     args, app = build_app_from_args([])
     assert args.target == "http://upstream-mcp:8000"
     assert args.chain_id == 84532

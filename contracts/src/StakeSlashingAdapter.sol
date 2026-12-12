@@ -7,7 +7,7 @@ interface IERC8004ReputationRegistry {
 }
 
 /// @title StakeSlashingAdapter
-/// @notice [NEW +3] Provider stake bonding, EIP-712 SLACommitment verification,
+/// @notice Provider stake bonding, EIP-712 SLACommitment verification,
 /// optimistic timeout/schema-mismatch challenge slashing, and ERC-8004 penalty logging.
 contract StakeSlashingAdapter {
     enum BreachType {

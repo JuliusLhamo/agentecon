@@ -7,7 +7,7 @@ import os
 
 import httpx
 
-from econ_router.client import (
+from amortia.router.client import (
     BudgetExceededError,
     CircuitBreakerTrippedError,
     EconomicMCPClient,
@@ -18,8 +18,8 @@ INTERNAL_TEAM_KEY = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6
 
 
 async def main() -> None:
-    proxy_url = os.environ.get("ECON_PROXY_URL", "http://localhost:8080")
-    team_key = os.environ.get("ECON_CLIENT_KEY", INTERNAL_TEAM_KEY)
+    proxy_url = os.environ.get("AMORTIA_PROXY_URL", "http://localhost:8080")
+    team_key = os.environ.get("AMORTIA_CLIENT_KEY", INTERNAL_TEAM_KEY)
 
     # Hard task budget = 15 units at initial base fee -> guarantees runaway loops stop fast
     guard = EconomicMCPClient(

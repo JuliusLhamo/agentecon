@@ -1,4 +1,4 @@
-"""Tests for v0.3.1 runtime polish: SSE streaming token metering and Guarded-DP econ-settler."""
+"""Tests for v0.3.1 runtime polish: SSE streaming token metering and Guarded-DP amortia-settler."""
 
 from __future__ import annotations
 
@@ -15,15 +15,15 @@ from eth_account import Account
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 
-from econ_core.schemas import CumulativeVoucher, MeteredReceipt
-from econ_core.vouchers import (
+from amortia.core.schemas import CumulativeVoucher, MeteredReceipt
+from amortia.core.vouchers import (
     decode_receipt_header,
     encode_payment_header,
     sign_cumulative_voucher,
     verify_metered_receipt,
 )
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_proxy.settler import EconSettlerDaemon, GuardedL2StoppingPolicy
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.proxy.settler import EconSettlerDaemon, GuardedL2StoppingPolicy
 
 PROVIDER_PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"

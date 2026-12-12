@@ -1,5 +1,5 @@
 """End-to-end Walking Skeleton test:
-Unmodified MCP server -> econ_proxy (live 402 + EIP-1559) -> econ_router (EIP-712)
+Unmodified MCP server -> amortia.proxy (live 402 + EIP-1559) -> amortia.router (EIP-712)
 -> EscrowBatchSettlement.sol::settleBatch on local Anvil EVM.
 """
 
@@ -18,8 +18,8 @@ import pytest
 from eth_account import Account
 from web3 import Web3
 
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_router.client import BudgetExceededError, EconomicMCPClient
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.router.client import BudgetExceededError, EconomicMCPClient
 from examples.mcp_tool_server.server import create_mcp_server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -121,7 +121,7 @@ async def test_walking_skeleton_end_to_end_on_anvil() -> None:
         _deposit_escrow(w3, contract_addr, abi, CLIENT1_PK, deposit_wei)
         _deposit_escrow(w3, contract_addr, abi, CLIENT2_PK, deposit_wei)
 
-        # Wire unmodified MCP server -> econ_proxy -> econ_router
+        # Wire unmodified MCP server -> amortia.proxy -> amortia.router
         mcp_app = create_mcp_server()
         initial_price_wei = 10**14  # 0.0001 ETH per unit
         proxy_state = EconProxyState(
@@ -152,7 +152,7 @@ async def test_walking_skeleton_end_to_end_on_anvil() -> None:
             tool_names = [t["name"] for t in disc.json()["result"]["tools"]]
             assert "compute_digest" in tool_names
 
-        # 2. Client 1 and Client 2 execute multiple metered MCP calls behind econ_proxy
+        # 2. Client 1 and Client 2 execute multiple metered MCP calls behind amortia.proxy
         client1 = EconomicMCPClient(
             private_key=CLIENT1_PK,
             budget_wei=10**16,

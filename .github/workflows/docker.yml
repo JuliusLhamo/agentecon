@@ -1,4 +1,4 @@
-name: Docker Publish (econ-proxy)
+name: Docker Publish (amortia-proxy)
 
 on:
   push:
@@ -10,7 +10,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}/econ-proxy
+  IMAGE_NAME: ${{ github.repository }}/amortia-proxy
 
 jobs:
   smoke-test:
@@ -20,16 +20,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build slim runtime target
-        run: docker build --target runtime -t econ-proxy:smoke .
+        run: docker build --target runtime -t amortia-proxy:smoke .
 
       - name: Verify non-root user, Base Sepolia preset, and /healthz
         run: |
-          docker image ls econ-proxy:smoke
+          docker image ls amortia-proxy:smoke
           CID=$(docker run -d -p 18080:8080 \
-            -e ECON_TARGET=http://127.0.0.1:9999 \
-            -e ECON_NETWORK=base-sepolia \
-            -e ECON_PRICING=eip1559 \
-            econ-proxy:smoke)
+            -e AMORTIA_TARGET=http://127.0.0.1:9999 \
+            -e AMORTIA_NETWORK=base-sepolia \
+            -e AMORTIA_PRICING=eip1559 \
+            amortia-proxy:smoke)
           trap 'docker logs "$CID" || true; docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
 
           for i in $(seq 1 20); do

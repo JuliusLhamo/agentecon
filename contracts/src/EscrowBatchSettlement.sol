@@ -10,7 +10,7 @@ interface IERC20Minimal {
 }
 
 /// @title EscrowBatchSettlement
-/// @notice [NEW +3] Hybrid cumulative payment channels with multi-client EIP-712 batch settlement
+/// @notice Hybrid cumulative payment channels with multi-client EIP-712 batch settlement
 /// for both native ETH and ERC-20 stablecoins (e.g., Base USDC).
 /// @dev Hardened with Pull-Over-Push provider crediting (zero external calls inside settleBatch /
 /// settleBatchToken), strict Checks-Effects-Interactions (CEI), reentrancy guard, balance-delta

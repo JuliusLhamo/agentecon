@@ -33,8 +33,8 @@ The **Model Context Protocol (MCP)** standardizes how AI agents call tools, and 
 
 1. **Verifiable Decentralized Identity (`did:erc8004`):** Serves W3C DID Documents (`/.well-known/did.json`) and verifies on-chain ERC-8004 ownership and staked collateral before a single request is sent.
 2. **Dynamic Congestion Pricing & Spend Firewall (`x402`):** Enforces EIP-1559 utilization-adaptive base fees or convex Virtual-AMM capacity barriers with hard client-side EIP-712 budget caps that halt runaway LLM retry storms (`24×–31×` spend reduction).
-3. **Cryptographic Auditability (`econ-audit`):** Every response returns a provider-signed SHA-256 `output_hash` receipt verified client-side and appended to a tamper-evident hash-chained JSONL ledger (`econ-audit verify`), alongside native **Prometheus `/metrics`**, **Grafana dashboards**, and **OpenTelemetry / MLflow 3** spans.
-4. **Layer-2 ETH & ERC-20 USDC Batch Settlement (`EscrowBatchSettlement.sol`):** Off-chain cumulative EIP-712 payment vouchers settle asynchronously on Base L2 with `settleBatch()` / `settleBatchToken()` (`1,130×` L2 gas compression — `78.8` L2 gas/call), **$O(1)$ Pull-Over-Push** payouts, and an autonomous **Guarded-DP `econ-settler`** daemon.
+3. **Cryptographic Auditability (`amortia-audit`):** Every response returns a provider-signed SHA-256 `output_hash` receipt verified client-side and appended to a tamper-evident hash-chained JSONL ledger (`amortia-audit verify`), alongside native **Prometheus `/metrics`**, **Grafana dashboards**, and **OpenTelemetry / MLflow 3** spans.
+4. **Layer-2 ETH & ERC-20 USDC Batch Settlement (`EscrowBatchSettlement.sol`):** Off-chain cumulative EIP-712 payment vouchers settle asynchronously on Base L2 with `settleBatch()` / `settleBatchToken()` (`1,130×` L2 gas compression — `78.8` L2 gas/call), **$O(1)$ Pull-Over-Push** payouts, and an autonomous **Guarded-DP `amortia-settler`** daemon.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/amortia/amortia/main/docs/assets/demo_walkthrough.gif" alt="Amortia Live Demo Walkthrough" width="92%" />
@@ -53,17 +53,17 @@ pip install "amortia[observability,postgres]"
 ```
 
 This installs four production CLIs:
-- `econ-proxy` — Non-invasive HTTP/SSE dynamic pricing, W3C DID & receipt-signing sidecar (+ `econ-proxy init`)
-- `econ-settler` — Autonomous Guarded-DP Layer-2 batch settlement daemon
-- `econ-audit` — Cryptographic offline/on-chain audit ledger verifier
-- `mcp-econ-bridge` — Local stdio ↔ paid HTTP MCP bridge for **Claude Desktop, Cursor, Windsurf & Cline**
+- `amortia-proxy` — Non-invasive HTTP/SSE dynamic pricing, W3C DID & receipt-signing sidecar (+ `amortia-proxy init`)
+- `amortia-settler` — Autonomous Guarded-DP Layer-2 batch settlement daemon
+- `amortia-audit` — Cryptographic offline/on-chain audit ledger verifier
+- `amortia-bridge` — Local stdio ↔ paid HTTP MCP bridge for **Claude Desktop, Cursor, Windsurf & Cline**
 
 ### 2. Drop-In 1-Line Python Middleware (FastMCP / FastAPI / Starlette)
 
 Zero Docker containers required — wrap any existing ASGI MCP or A2A app in one line:
 
 ```python
-from econ_proxy.middleware import wrap_asgi_app
+from amortia.proxy.middleware import wrap_asgi_app
 
 # Wrap your existing FastMCP / FastAPI app directly in-process:
 app = wrap_asgi_app(
@@ -78,7 +78,7 @@ Every call automatically gains `/.well-known/did.json`, `GET /metrics` (Promethe
 
 ### 3. Connect Claude Desktop / Cursor to Paid Remote MCP Servers
 
-Add `mcp-econ-bridge` to your `claude_desktop_config.json` or `.cursor/mcp.json` to cap spend per session and persist verifiable `econ-audit` receipts locally:
+Add `amortia-bridge` to your `claude_desktop_config.json` or `.cursor/mcp.json` to cap spend per session and persist verifiable `amortia-audit` receipts locally:
 
 ```json
 {
@@ -87,9 +87,9 @@ Add `mcp-econ-bridge` to your `claude_desktop_config.json` or `.cursor/mcp.json`
       "command": "uvx",
       "args": [
         "--from", "amortia",
-        "mcp-econ-bridge",
+        "amortia-bridge",
         "--url", "https://mcp.example.com",
-        "--private-key", "${ECON_CLIENT_KEY}",
+        "--private-key", "${AMORTIA_CLIENT_KEY}",
         "--budget-wei", "5000000000000000",
         "--audit-log", "~/.amortia/audit.jsonl"
       ]
@@ -102,13 +102,13 @@ Add `mcp-econ-bridge` to your `claude_desktop_config.json` or `.cursor/mcp.json`
 
 ```bash
 # Scaffold a production docker-compose + .env in the current folder
-econ-proxy init --target http://host.docker.internal:8000 --network base-sepolia --storage sqlite
+amortia-proxy init --target http://host.docker.internal:8000 --network base-sepolia --storage sqlite
 
 # Or launch the live dual-provider A2A marketplace + Prometheus & Grafana (:3000)
 docker compose -f examples/02_defi_risk_a2a/docker-compose.yml up -d --build --wait
 docker compose -f deploy/observability/docker-compose.observability.yml up -d
 python examples/02_defi_risk_a2a/client.py
-econ-audit verify /tmp/defi_risk_a2a_audit.jsonl
+amortia-audit verify /tmp/defi_risk_a2a_audit.jsonl
 ```
 
 ---
@@ -117,11 +117,11 @@ econ-audit verify /tmp/defi_risk_a2a_audit.jsonl
 
 | Path | Description |
 | :--- | :--- |
-| [`packages/econ_core/`](packages/econ_core/) | EIP-712 voucher & receipt cryptography, W3C `did:erc8004`, EIP-1559/Virtual-AMM pricing engines, SQLite/PostgreSQL `VoucherStore`, `econ-audit` CLI, OpenTelemetry helpers |
-| [`packages/econ_proxy/`](packages/econ_proxy/) | FastAPI reverse proxy sidecar, 1-line `wrap_asgi_app` / `wrap_fastmcp` middleware, SSE streaming token metering, `GET /metrics` Prometheus exporter, `econ-settler` Guarded-DP daemon |
-| [`packages/econ_router/`](packages/econ_router/) | `EconomicMCPClient`, `EconomicA2ARouter` (urgency-aware routing + failover + budget circuit breaker), and `mcp-econ-bridge` stdio CLI |
+| [`packages/amortia/core/`](packages/amortia/core/) | EIP-712 voucher & receipt cryptography, W3C `did:erc8004`, EIP-1559/Virtual-AMM pricing engines, SQLite/PostgreSQL `VoucherStore`, `amortia-audit` CLI, OpenTelemetry helpers |
+| [`packages/amortia/proxy/`](packages/amortia/proxy/) | FastAPI reverse proxy sidecar, 1-line `wrap_asgi_app` / `wrap_fastmcp` middleware, SSE streaming token metering, `GET /metrics` Prometheus exporter, `amortia-settler` Guarded-DP daemon |
+| [`packages/amortia/router/`](packages/amortia/router/) | `EconomicMCPClient`, `EconomicA2ARouter` (urgency-aware routing + failover + budget circuit breaker), and `amortia-bridge` stdio CLI |
 | [`contracts/`](contracts/) | Solidity `0.8.26` Foundry suite: `EscrowBatchSettlement.sol` (ETH + ERC-20 USDC, $O(1)$ Pull-Over-Push), `MockERC8004Registry.sol`, `SLASlashingAdapter.sol`, `MockUSDC.sol` (15/15 unit + fuzz tests) |
-| [`charts/econ-proxy/`](charts/econ-proxy/) | Production Helm v3 chart (Gateway or Pod Sidecar, HPA, PDB, Ingress, `ServiceMonitor`, `CronJob` settler) |
+| [`charts/amortia-proxy/`](charts/amortia-proxy/) | Production Helm v3 chart (Gateway or Pod Sidecar, HPA, PDB, Ingress, `ServiceMonitor`, `CronJob` settler) |
 | [`deploy/`](deploy/) | Docker Compose sidecar, Kubernetes manifests, and auto-provisioned Prometheus + Grafana + Alertmanager stack |
 | [`examples/`](examples/) | 6 self-contained runnable blueprints (GPU/vLLM RAG MCP, DeFi Risk A2A marketplace, SQLite/ClickHouse pay-per-query MCP, AMM Kubernetes sandbox, zero-crypto budget firewall, MLflow 3 tracing) |
 | [`tests/`](tests/) | Unit, plugin, storage, streaming, Prometheus, and live Foundry Anvil on-chain settlement integration tests |

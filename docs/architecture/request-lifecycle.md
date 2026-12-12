@@ -1,6 +1,6 @@
 # 8-Step Request & Settlement Lifecycle
 
-This page traces the exact wire protocol between an `econ_router` client, an `amortia-proxy` sidecar, an unmodified upstream MCP/A2A server, and the Base Layer-2 settlement contract.
+This page traces the exact wire protocol between an `amortia.router` client, an `amortia-proxy` sidecar, an unmodified upstream MCP/A2A server, and the Base Layer-2 settlement contract.
 
 ---
 
@@ -39,7 +39,7 @@ score(provider) = quoted_cost + alpha_urgency_wei_per_s * estimated_latency_s + 
 
 ### 5. Sidecar Verification & Upstream Execution
 - `amortia-proxy` verifies the EIP-712 signer recovery, checks strict `nonce` monotonicity and `expiry`, confirms `cumulativeAuthorized - cumulativeMetered >= quoted_call_ceiling`, and forwards the unmodified request body to the upstream server over `127.0.0.1` or the internal Docker bridge.
-- If the quote became stale because an EIP-1559 epoch rolled over, `amortia-proxy` returns a fresh `402` quote and `econ_router` automatically re-quotes and retries once.
+- If the quote became stale because an EIP-1559 epoch rolled over, `amortia-proxy` returns a fresh `402` quote and `amortia.router` automatically re-quotes and retries once.
 
 ### 6. Metering, Pricing Update & Durable Persistence
 - For standard JSON responses, `amortia-proxy` computes metered units from output payload/token count.
@@ -49,7 +49,7 @@ score(provider) = quoted_cost + alpha_urgency_wei_per_s * estimated_latency_s + 
 
 ### 7. Signed Receipt (`X-PAYMENT-RESPONSE`) & Audit Append
 - `amortia-proxy` computes `output_hash = sha256(canonical_response_bytes)` and signs an EIP-191 metered receipt attached in the `X-PAYMENT-RESPONSE` header (plus `X-SLA-COMMITMENT` when `sla_contract` is configured).
-- `econ_router` verifies the provider's signature and recomputes `SHA-256` over the received body. Any tamper or mismatch raises `ReceiptVerificationError`.
+- `amortia.router` verifies the provider's signature and recomputes `SHA-256` over the received body. Any tamper or mismatch raises `ReceiptVerificationError`.
 - The verified record is appended to the hash-chained JSONL audit ledger (`prev_record_hash` → `record_hash`).
 
 ### 8. Asynchronous L2 Batch Settlement

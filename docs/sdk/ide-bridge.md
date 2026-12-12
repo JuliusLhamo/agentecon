@@ -1,6 +1,6 @@
 # IDE & Desktop Bridge (`amortia-bridge`)
 
-Desktop and IDE agents (**Claude Desktop**, **Cursor**, **Windsurf**, **Cline**) speak MCP over local `stdio` (`stdin`/`stdout`). **`amortia-bridge`** (alias `mcp-econ-bridge`) bridges local `stdio` JSON-RPC 2.0 frames to any remote Amortia-protected HTTP MCP server while enforcing a hard local budget cap and logging signed receipts.
+Desktop and IDE agents (**Claude Desktop**, **Cursor**, **Windsurf**, **Cline**) speak MCP over local `stdio` (`stdin`/`stdout`). **`amortia-bridge`** (alias `amortia-bridge`) bridges local `stdio` JSON-RPC 2.0 frames to any remote Amortia-protected HTTP MCP server while enforcing a hard local budget cap and logging signed receipts.
 
 ---
 
@@ -51,7 +51,7 @@ Paste the generated JSON into:
         "/Users/you/.amortia/stdio_audit.jsonl"
       ],
       "env": {
-        "ECON_CLIENT_KEY": "0x<YOUR_CLIENT_TESTNET_PRIVATE_KEY>"
+        "AMORTIA_CLIENT_KEY": "0x<YOUR_CLIENT_TESTNET_PRIVATE_KEY>"
       }
     }
   }

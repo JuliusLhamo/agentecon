@@ -79,7 +79,7 @@
     <rect x="470" y="0" width="235" height="106" rx="14" fill="#0F172A" fill-opacity="0.9" stroke="#1E293B" stroke-width="1.5" />
     <text x="490" y="46" font-family="'Space Grotesk', 'Inter', sans-serif" font-size="34" font-weight="700" fill="#F8FAFC">SHA-256</text>
     <text x="490" y="76" font-family="'JetBrains Mono', monospace" font-size="14" fill="#94A3B8">Signed Audit Ledger</text>
-    <text x="490" y="94" font-family="'JetBrains Mono', monospace" font-size="12" fill="#64748B">econ-audit · Prometheus</text>
+    <text x="490" y="94" font-family="'JetBrains Mono', monospace" font-size="12" fill="#64748B">amortia-audit · Prometheus</text>
   </g>
 
   <!-- Right Monumental Emblem -->

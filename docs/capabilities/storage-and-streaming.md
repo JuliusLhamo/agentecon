@@ -4,9 +4,9 @@ Production sidecars must survive container restarts without losing unsettled EIP
 
 ---
 
-## 1. Durable Voucher Persistence (`ECON_STORAGE_URL`)
+## 1. Durable Voucher Persistence (`AMORTIA_STORAGE_URL`)
 
-`econ_core.storage` implements a `VoucherStore` abstraction with three backends configured via `--storage-url` / `ECON_STORAGE_URL`:
+`amortia.core.storage` implements a `VoucherStore` abstraction with three backends configured via `--storage-url` / `AMORTIA_STORAGE_URL`:
 
 | Backend | URL Format | Best For | Notes |
 | :--- | :--- | :--- | :--- |
@@ -36,4 +36,4 @@ When `amortia-proxy` detects an upstream `text/event-stream` response:
 4. **Finalization & Persistence:** Upon stream completion, calculates final `actual_cost_wei`, advances the pricing controller (`eip1559` or `amm`), updates Prometheus counters/histograms, and persists the updated `ChannelLedgerRecord` to `VoucherStore`.
 
 !!! note "Multi-Replica Kubernetes Deployments"
-    When running `replicaCount > 1` or enabling `autoscaling` in Kubernetes, configure `ECON_STORAGE_URL` to a shared **PostgreSQL** instance so any replica can validate incoming client nonces and settle the full channel ledger cleanly.
+    When running `replicaCount > 1` or enabling `autoscaling` in Kubernetes, configure `AMORTIA_STORAGE_URL` to a shared **PostgreSQL** instance so any replica can validate incoming client nonces and settle the full channel ledger cleanly.

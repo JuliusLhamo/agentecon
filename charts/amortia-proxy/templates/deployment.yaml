@@ -1,0 +1,142 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "amortia-proxy.fullname" . }}
+  labels:
+    {{- include "amortia-proxy.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "amortia-proxy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "amortia-proxy.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "amortia-proxy.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        {{- if .Values.upstreamSidecar.enabled }}
+        - name: {{ .Values.upstreamSidecar.name }}
+          image: "{{ .Values.upstreamSidecar.image.repository }}:{{ .Values.upstreamSidecar.image.tag }}"
+          imagePullPolicy: {{ .Values.upstreamSidecar.image.pullPolicy }}
+          {{- with .Values.upstreamSidecar.command }}
+          command:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.upstreamSidecar.args }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: internal-agent
+              containerPort: {{ .Values.upstreamSidecar.port }}
+              protocol: TCP
+          {{- with .Values.upstreamSidecar.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.upstreamSidecar.resources | nindent 12 }}
+        {{- end }}
+        - name: amortia-proxy
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http-econ
+              containerPort: {{ .Values.econ.port }}
+              protocol: TCP
+          env:
+            - name: AMORTIA_TARGET
+              value: {{ include "amortia-proxy.targetUrl" . | quote }}
+            - name: AMORTIA_HOST
+              value: "0.0.0.0"
+            - name: AMORTIA_PORT
+              value: {{ .Values.econ.port | quote }}
+            - name: AMORTIA_NETWORK
+              value: {{ .Values.econ.network | quote }}
+            - name: AMORTIA_PRICING
+              value: {{ .Values.econ.pricing | quote }}
+            - name: AMORTIA_BASE_FEE_WEI
+              value: {{ .Values.econ.baseFeeWei | quote }}
+            - name: AMORTIA_MAX_CAPACITY
+              value: {{ .Values.econ.maxCapacity | quote }}
+            - name: AMORTIA_EPOCH_CALLS
+              value: {{ .Values.econ.epochCalls | quote }}
+            - name: AMORTIA_AGENT_ID
+              value: {{ .Values.econ.agentId | quote }}
+            {{- if .Values.econ.erc8004Registry }}
+            - name: AMORTIA_ERC8004_REGISTRY
+              value: {{ .Values.econ.erc8004Registry | quote }}
+            {{- end }}
+            {{- if .Values.econ.chainId }}
+            - name: AMORTIA_CHAIN_ID
+              value: {{ .Values.econ.chainId | quote }}
+            {{- end }}
+            {{- if .Values.econ.settlementContract }}
+            - name: AMORTIA_SETTLEMENT_CONTRACT
+              value: {{ .Values.econ.settlementContract | quote }}
+            {{- end }}
+            {{- if .Values.econ.slaContract }}
+            - name: AMORTIA_SLA_CONTRACT
+              value: {{ .Values.econ.slaContract | quote }}
+            {{- end }}
+            {{- if .Values.econ.rpcUrl }}
+            - name: AMORTIA_RPC_URL
+              value: {{ .Values.econ.rpcUrl | quote }}
+            {{- end }}
+            - name: AMORTIA_LOG_FORMAT
+              value: {{ .Values.observability.logFormat | default "json" | quote }}
+            {{- if .Values.observability.mlflowTrackingUri }}
+            - name: AMORTIA_MLFLOW_TRACKING_URI
+              value: {{ .Values.observability.mlflowTrackingUri | quote }}
+            - name: AMORTIA_MLFLOW_EXPERIMENT
+              value: {{ .Values.observability.mlflowExperiment | default "amortia-proxy" | quote }}
+            {{- end }}
+            {{- if .Values.observability.otlpEndpoint }}
+            - name: AMORTIA_OTLP_ENDPOINT
+              value: {{ .Values.observability.otlpEndpoint | quote }}
+            {{- end }}
+            {{- $secretName := include "amortia-proxy.secretName" . }}
+            {{- if $secretName }}
+            - name: AMORTIA_PROVIDER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: {{ .Values.secret.existingSecretKey }}
+            {{- end }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

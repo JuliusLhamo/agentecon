@@ -41,14 +41,14 @@ services:
     ports:
       - "${ECON_FAST_PORT:-8080}:8080"
     environment:
-      ECON_TARGET: "http://fast-auditor:8000"
-      ECON_NETWORK: "${ECON_NETWORK:-base-sepolia}"
-      ECON_PRICING: "eip1559"
-      ECON_BASE_FEE_WEI: "250000000000000"
-      ECON_MAX_CAPACITY: "4.0"
-      ECON_EPOCH_CALLS: "2"
-      ECON_AGENT_ID: "1"
-      ECON_PROVIDER_KEY: "${FAST_PROVIDER_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
+      AMORTIA_TARGET: "http://fast-auditor:8000"
+      AMORTIA_NETWORK: "${AMORTIA_NETWORK:-base-sepolia}"
+      AMORTIA_PRICING: "eip1559"
+      AMORTIA_BASE_FEE_WEI: "250000000000000"
+      AMORTIA_MAX_CAPACITY: "4.0"
+      AMORTIA_EPOCH_CALLS: "2"
+      AMORTIA_AGENT_ID: "1"
+      AMORTIA_PROVIDER_KEY: "${FAST_PROVIDER_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
     depends_on:
       - fast-auditor
     networks:
@@ -62,14 +62,14 @@ services:
     ports:
       - "${ECON_ECONOMY_PORT:-8081}:8080"
     environment:
-      ECON_TARGET: "http://economy-auditor:8001"
-      ECON_NETWORK: "${ECON_NETWORK:-base-sepolia}"
-      ECON_PRICING: "amm"
-      ECON_BASE_FEE_WEI: "80000000000000"
-      ECON_MAX_CAPACITY: "8.0"
-      ECON_EPOCH_CALLS: "4"
-      ECON_AGENT_ID: "2"
-      ECON_PROVIDER_KEY: "${ECONOMY_PROVIDER_KEY:-0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a}"
+      AMORTIA_TARGET: "http://economy-auditor:8001"
+      AMORTIA_NETWORK: "${AMORTIA_NETWORK:-base-sepolia}"
+      AMORTIA_PRICING: "amm"
+      AMORTIA_BASE_FEE_WEI: "80000000000000"
+      AMORTIA_MAX_CAPACITY: "8.0"
+      AMORTIA_EPOCH_CALLS: "4"
+      AMORTIA_AGENT_ID: "2"
+      AMORTIA_PROVIDER_KEY: "${ECONOMY_PROVIDER_KEY:-0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a}"
     depends_on:
       - economy-auditor
     networks:

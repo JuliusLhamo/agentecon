@@ -1,7 +1,7 @@
 """Tests for v0.3.3 developer adoption plug-ins:
 
 1. 1-line `wrap_asgi_app` & `wrap_fastmcp` in-process ASGI middleware (zero Docker sidecar).
-2. `mcp-econ-bridge` stdio <-> paid HTTP MCP bridge for Claude Desktop, Cursor, Windsurf, Cline.
+2. `amortia-bridge` stdio <-> paid HTTP MCP bridge for Claude Desktop, Cursor, Windsurf, Cline.
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from econ_core.audit import verify_audit_ledger
-from econ_proxy import wrap_asgi_app, wrap_fastmcp
-from econ_router.mcp_bridge import MCPEconBridge, format_claude_desktop_config
+from amortia.core.audit import verify_audit_ledger
+from amortia.proxy import wrap_asgi_app, wrap_fastmcp
+from amortia.router.mcp_bridge import MCPEconBridge, format_claude_desktop_config
 
 CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
 PROVIDER_PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
@@ -199,5 +199,5 @@ def test_print_claude_desktop_config_valid_json() -> None:
     )
     parsed = json.loads(raw)
     srv = parsed["mcpServers"]["defi-auditor"]
-    assert srv["command"] == "mcp-econ-bridge"
+    assert srv["command"] == "amortia-bridge"
     assert "https://auditor.example.com" in srv["args"]

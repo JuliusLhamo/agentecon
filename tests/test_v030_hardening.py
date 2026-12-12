@@ -1,9 +1,9 @@
 """Unit & integration tests for v0.3.0 production hardening:
 
-1. SQLite WAL voucher persistence across simulated econ_proxy restarts + uint256 TEXT safety.
+1. SQLite WAL voucher persistence across simulated amortia.proxy restarts + uint256 TEXT safety.
 2. PostgreSQL VoucherStore SQL parameterization via an in-process DB-API fake.
-3. ERC-20 (USDC) TokenCumulativeVoucher EIP-712 signing, verification, and econ_proxy integration.
-4. One-command `econ-proxy init` scaffolding CLI (ETH/USDC, SQLite/Postgres, overwrite protection).
+3. ERC-20 (USDC) TokenCumulativeVoucher EIP-712 signing, verification, and amortia.proxy integration.
+4. One-command `amortia-proxy init` scaffolding CLI (ETH/USDC, SQLite/Postgres, overwrite protection).
 """
 
 from __future__ import annotations
@@ -17,22 +17,22 @@ import pytest
 from eth_account import Account
 from fastapi import FastAPI
 
-from econ_core.schemas import CumulativeVoucher, TokenCumulativeVoucher
-from econ_core.storage import (
+from amortia.core.schemas import CumulativeVoucher, TokenCumulativeVoucher
+from amortia.core.storage import (
     ChannelLedgerRecord,
     InMemoryVoucherStore,
     PostgresVoucherStore,
     SQLiteVoucherStore,
     create_voucher_store,
 )
-from econ_core.vouchers import (
+from amortia.core.vouchers import (
     encode_payment_header,
     recover_token_voucher_signer,
     sign_cumulative_voucher,
     sign_token_cumulative_voucher,
 )
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_proxy.cli import BASE_SEPOLIA_USDC, build_app_from_args, run_init
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.proxy.cli import BASE_SEPOLIA_USDC, build_app_from_args, run_init
 
 PROVIDER_PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 CLIENT_PK = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
@@ -111,7 +111,7 @@ def test_create_voucher_store_factory_variants(tmp_path: Path) -> None:
     mem_sql = create_voucher_store("sqlite:///:memory:")
     assert isinstance(mem_sql, SQLiteVoucherStore)
     mem_sql.close()
-    with pytest.raises(ValueError, match="Unsupported ECON_STORAGE_URL"):
+    with pytest.raises(ValueError, match="Unsupported AMORTIA_STORAGE_URL"):
         create_voucher_store("ftp://invalid")
 
 
@@ -316,7 +316,7 @@ async def test_usdc_token_voucher_signing_and_proxy_acceptance() -> None:
     )
     assert recover_token_voucher_signer(tampered, CHAIN_ID, CONTRACT_ADDR) != CLIENT_ADDR
 
-    # Wire check against econ_proxy configured for Base Sepolia USDC settlement
+    # Wire check against amortia.proxy configured for Base Sepolia USDC settlement
     upstream = _make_stub_mcp_server()
     state = EconProxyState(
         upstream_url="http://upstream",
@@ -373,13 +373,13 @@ def test_econ_proxy_init_scaffolding_and_cli_flags(tmp_path: Path) -> None:
         ]
     )
     assert len(created) == 4
-    env_text = (out_dir / ".env.econ").read_text(encoding="utf-8")
-    assert "ECON_TARGET=http://host.docker.internal:9000" in env_text
-    assert f"ECON_SETTLEMENT_TOKEN={BASE_SEPOLIA_USDC}" in env_text
-    assert "ECON_STORAGE_URL=sqlite:////data/vouchers.db" in env_text
-    assert "ECON_PRICING=amm" in env_text
+    env_text = (out_dir / ".env.amortia").read_text(encoding="utf-8")
+    assert "AMORTIA_TARGET=http://host.docker.internal:9000" in env_text
+    assert f"AMORTIA_SETTLEMENT_TOKEN={BASE_SEPOLIA_USDC}" in env_text
+    assert "AMORTIA_STORAGE_URL=sqlite:////data/vouchers.db" in env_text
+    assert "AMORTIA_PRICING=amm" in env_text
 
-    compose_text = (out_dir / "docker-compose.econ.yml").read_text(encoding="utf-8")
+    compose_text = (out_dir / "docker-compose.amortia.yml").read_text(encoding="utf-8")
     assert '"8095:8095"' in compose_text
     assert "./data:/data" in compose_text
 
@@ -389,7 +389,7 @@ def test_econ_proxy_init_scaffolding_and_cli_flags(tmp_path: Path) -> None:
 
     # Overwrite succeeds with --force and Postgres option adds postgres service
     run_init(["--out-dir", str(out_dir), "--storage", "postgres", "--force"])
-    compose_pg = (out_dir / "docker-compose.econ.yml").read_text(encoding="utf-8")
+    compose_pg = (out_dir / "docker-compose.amortia.yml").read_text(encoding="utf-8")
     assert "postgres:16-alpine" in compose_pg
 
     # CLI flags propagate storage_url & settlement_token into FastAPI app

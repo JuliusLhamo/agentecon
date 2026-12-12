@@ -15,7 +15,7 @@ Please **do not** open a public GitHub issue for security vulnerabilities in sma
 Instead, report vulnerabilities privately via **GitHub Security Advisories** (`Security` -> `Advisories` -> `Report a vulnerability` on [amortia/amortia](https://github.com/amortia/amortia/security/advisories/new)) or email `julius.landes@amortia.cloud`.
 
 Please include:
-- A clear description of the vulnerability and affected component (`econ_core`, `econ_proxy`, `econ_router`, or `contracts/`).
+- A clear description of the vulnerability and affected component (`amortia.core`, `amortia.proxy`, `amortia.router`, or `contracts/`).
 - Minimal reproduction steps or a Foundry / `pytest` PoC.
 - Potential impact (e.g., voucher replay, escrow insolvency, DID spoofing, DoS).
 
@@ -32,6 +32,6 @@ You will receive an initial acknowledgment within **72 hours**.
 2. **Private Keys & Testnet Defaults:**
    - Example manifests (`examples/`, `deploy/`) use deterministic Anvil/Foundry test keys (`0xac09...` / `0x59c6...`) strictly for local/testnet demos. **Never reuse demo keys on mainnet or fund them with real assets.**
 3. **DID & Receipt Enforcement:**
-   - In production, configure `ERC8004IdentityResolver` with a live RPC endpoint (`verify_did_owner=True`) and always keep `verify_receipts=True` in `econ_router` so spoofed endpoints or tampered responses fail closed.
+   - In production, configure `ERC8004IdentityResolver` with a live RPC endpoint (`verify_did_owner=True`) and always keep `verify_receipts=True` in `amortia.router` so spoofed endpoints or tampered responses fail closed.
 4. **Admin Settlement Endpoint:**
-   - `POST /admin/settle` on `econ_proxy` should only be exposed on an internal network or protected behind an authenticated gateway/network policy in Kubernetes deployments.
+   - `POST /admin/settle` on `amortia-proxy` should only be exposed on an internal network or protected behind an authenticated gateway/network policy in Kubernetes deployments.

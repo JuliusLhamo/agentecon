@@ -6,7 +6,7 @@ Amortia replaces static API rate limits with two formal dynamic pricing controll
 
 ## 1. EIP-1559 Utilization Controller (`pricing="eip1559"`)
 
-Implemented in `econ_core.pricing.EIP1559Controller`, the controller updates the per-unit base fee `p_t` at the end of each call epoch window (`epoch_calls_window`) based on observed utilization `u_t` relative to target utilization `u*`:
+Implemented in `amortia.core.pricing.EIP1559Controller`, the controller updates the per-unit base fee `p_t` at the end of each call epoch window (`epoch_calls_window`) based on observed utilization `u_t` relative to target utilization `u*`:
 
 ```text
 p_{t+1} = max(min_fee,  p_t * (1 + delta * (u_t - u*) / u*))
@@ -18,16 +18,16 @@ By default, `EIP1559Controller` enforces `0 < step_delta <= 0.25` (default `step
 
 | Parameter | CLI / Env Var | Default | Behavior |
 | :--- | :--- | :--- | :--- |
-| `base_fee` | `--base-fee-wei` / `ECON_BASE_FEE_WEI` | `100000000000000` (`1e14`) | Initial unit price in wei (or USDC micro-units) |
-| `max_capacity` | `--max-capacity` / `ECON_MAX_CAPACITY` | `4.0` (CLI) / `8.0` (Helm) | Upper utilization cap per epoch |
+| `base_fee` | `--base-fee-wei` / `AMORTIA_BASE_FEE_WEI` | `100000000000000` (`1e14`) | Initial unit price in wei (or USDC micro-units) |
+| `max_capacity` | `--max-capacity` / `AMORTIA_MAX_CAPACITY` | `4.0` (CLI) / `8.0` (Helm) | Upper utilization cap per epoch |
 | `target_utilization` | `max_capacity / 2` | `2.0` / `4.0` | Target load; above target raises price, below lowers price |
-| `epoch_calls_window` | `--epoch-calls` / `ECON_EPOCH_CALLS` | `4` | Paid calls before advancing the epoch |
+| `epoch_calls_window` | `--epoch-calls` / `AMORTIA_EPOCH_CALLS` | `4` | Paid calls before advancing the epoch |
 
 ---
 
 ## 2. Virtual-AMM Bonding Curve (`pricing="amm"`)
 
-Implemented in `econ_core.pricing.VirtualAMMPool`, this mode protects **hard-bounded resources** (such as GPU inference slots or isolated Kubernetes sandboxes) with a constant-product invariant:
+Implemented in `amortia.core.pricing.VirtualAMMPool`, this mode protects **hard-bounded resources** (such as GPU inference slots or isolated Kubernetes sandboxes) with a constant-product invariant:
 
 ```text
 V * R = k

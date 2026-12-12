@@ -30,7 +30,7 @@ Layer 1  Runtime      LLMs (vLLM, Claude, GPT, Gemini) · Frameworks (FastMCP, L
 1. **Zero Upstream Coupling:** Your MCP or A2A container listens only on `127.0.0.1:8000` (Kubernetes Pod sidecar) or an internal Docker bridge network. It never handles wallets, private keys, EIP-712 signatures, or pricing logic.
 2. **Free Discovery Passthrough:** Read-only protocol discovery calls (`GET /healthz`, `GET /econ/status`, `GET /.well-known/did.json`, `GET /.well-known/agent.json`, `tools/list`, `resources/list`, `prompts/list`, `initialize`, `ping`) pass through without requiring payment headers.
 3. **Off-Chain Fast Path, On-Chain Finality:** Every metered `tools/call` or `tasks/send` executes entirely off-chain over HTTP (~9–10 ms proxy overhead for signature verification and receipt signing). On-chain transactions occur asynchronously via `POST /admin/settle` in batches across all active client channels.
-4. **Zero-Crypto Enterprise Mode:** Setting `ECON_NETWORK=anvil` (or omitting RPC settlement) disables on-chain broadcasts while keeping 100% of the EIP-1559 congestion pricing, hard budget caps, retry-storm cutoff, Prometheus `/metrics`, MLflow OTLP traces, and signed `SHA-256` audit receipts active.
+4. **Zero-Crypto Enterprise Mode:** Setting `AMORTIA_NETWORK=anvil` (or omitting RPC settlement) disables on-chain broadcasts while keeping 100% of the EIP-1559 congestion pricing, hard budget caps, retry-storm cutoff, Prometheus `/metrics`, MLflow OTLP traces, and signed `SHA-256` audit receipts active.
 
 ---
 
@@ -40,9 +40,9 @@ Layer 1  Runtime      LLMs (vLLM, Claude, GPT, Gemini) · Frameworks (FastMCP, L
 amortia/
 ├── packages/
 │   ├── amortia/        # Top-level convenience facade (`import amortia`)
-│   ├── econ_core/      # Pricing, EIP-712 vouchers, W3C DID, SQLite/Postgres storage, audit verifier
-│   ├── econ_proxy/     # FastAPI sidecar app, CLI (`init`), ASGI/FastMCP middleware, metrics, OTLP, settler daemon
-│   └── econ_router/    # EconomicMCPClient, MultiProviderA2ARouter, stdio `amortia-bridge`
+│   ├── amortia.core/      # Pricing, EIP-712 vouchers, W3C DID, SQLite/Postgres storage, audit verifier
+│   ├── amortia.proxy/     # FastAPI sidecar app, CLI (`init`), ASGI/FastMCP middleware, metrics, OTLP, settler daemon
+│   └── amortia.router/    # EconomicMCPClient, MultiProviderA2ARouter, stdio `amortia-bridge`
 ├── contracts/
 │   ├── src/            # EscrowBatchSettlement.sol, StakeSlashingAdapter.sol, MockERC8004Registry.sol
 │   ├── script/         # DeployBase.s.sol (Base Mainnet 8453 & Base Sepolia 84532)
@@ -51,6 +51,6 @@ amortia/
 │   ├── docker-compose.sidecar.yml
 │   ├── k8s-sidecar.yaml
 │   └── observability/  # Prometheus, alert rules, auto-provisioned Grafana dashboard
-├── charts/econ-proxy/  # Production Helm v3 chart (Gateway & Sidecar topologies)
+├── charts/amortia-proxy/  # Production Helm v3 chart (Gateway & Sidecar topologies)
 └── examples/           # 6 self-contained runnable blueprints (MCP, A2A, K8s, MLflow)
 ```

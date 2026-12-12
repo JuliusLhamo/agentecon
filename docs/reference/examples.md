@@ -40,7 +40,7 @@ Discovered 2 stake-verified A2A specialists:
   Wave 1 (HIGH-URGENCY) -> http://localhost:8081 | status=completed | output_hash=0x7e5b09bf...
   Wave 3 (HIGH-URGENCY) -> http://localhost:8080 | status=completed | output_hash=0x21ee47e1...
   ...
-[econ-audit] PASS=True | records=8 | receipts_verified=8 | ledger=/tmp/defi_risk_a2a_audit.jsonl
+[amortia-audit] PASS=True | records=8 | receipts_verified=8 | ledger=/tmp/defi_risk_a2a_audit.jsonl
 ```
 
 Verify the generated ledger directly with the CLI:
@@ -65,4 +65,4 @@ Start the auto-provisioned observability stack alongside any example running on 
 docker compose -f deploy/observability/docker-compose.observability.yml up -d
 ```
 
-Open Grafana at `http://localhost:3000/d/agentecon-proxy-overview` and Prometheus at `http://localhost:9090`.
+Open Grafana at `http://localhost:3000/d/amortia-proxy-overview` and Prometheus at `http://localhost:9090`.

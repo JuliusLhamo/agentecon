@@ -3,12 +3,12 @@
 # Starts:
 #   - `mlflow`     : MLflow 3 tracking & GenAI Traces UI on http://127.0.0.1:${MLFLOW_HOST_PORT:-5001}
 #   - `rag-mcp`    : Unmodified RAG MCP server on internal :8000
-#   - `econ-proxy` : Sidecar exporting native OTLP traces to http://mlflow:5000/v1/traces
+#   - `amortia-proxy` : Sidecar exporting native OTLP traces to http://mlflow:5000/v1/traces
 #                    and structured JSON audit logs to stdout
 #
 # Run:
-#   ECON_HOST_PORT=8090 docker compose -f examples/06_mlflow_observability/docker-compose.yml up -d --build --wait
-#   ECON_PROXY_URL=http://127.0.0.1:8090 .venv/bin/python examples/06_mlflow_observability/client.py
+#   AMORTIA_HOST_PORT=8090 docker compose -f examples/06_mlflow_observability/docker-compose.yml up -d --build --wait
+#   AMORTIA_PROXY_URL=http://127.0.0.1:8090 .venv/bin/python examples/06_mlflow_observability/client.py
 #   open http://127.0.0.1:5001
 
 services:
@@ -51,26 +51,26 @@ services:
     networks:
       - obs-internal
 
-  econ-proxy:
+  amortia-proxy:
     build:
       context: ../..
       dockerfile: Dockerfile
       target: runtime
     # Once a new GHCR tag/latest build with OpenTelemetry is published, you can replace `build:` with:
-    # image: ghcr.io/amortia/amortia/econ-proxy:latest
+    # image: ghcr.io/amortia/amortia/amortia-proxy:latest
     ports:
-      - "${ECON_HOST_PORT:-8080}:8080"
+      - "${AMORTIA_HOST_PORT:-8080}:8080"
     environment:
-      ECON_TARGET: "http://rag-mcp:8000"
-      ECON_NETWORK: "${ECON_NETWORK:-base-sepolia}"
-      ECON_PRICING: "eip1559"
-      ECON_BASE_FEE_WEI: "100000000000000"
-      ECON_MAX_CAPACITY: "4.0"
-      ECON_EPOCH_CALLS: "2"
-      ECON_LOG_FORMAT: "json"
-      ECON_MLFLOW_TRACKING_URI: "http://mlflow:5000"
-      ECON_MLFLOW_EXPERIMENT: "econ-proxy-demo"
-      ECON_PROVIDER_KEY: "${ECON_PROVIDER_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
+      AMORTIA_TARGET: "http://rag-mcp:8000"
+      AMORTIA_NETWORK: "${AMORTIA_NETWORK:-base-sepolia}"
+      AMORTIA_PRICING: "eip1559"
+      AMORTIA_BASE_FEE_WEI: "100000000000000"
+      AMORTIA_MAX_CAPACITY: "4.0"
+      AMORTIA_EPOCH_CALLS: "2"
+      AMORTIA_LOG_FORMAT: "json"
+      AMORTIA_MLFLOW_TRACKING_URI: "http://mlflow:5000"
+      AMORTIA_MLFLOW_EXPERIMENT: "amortia-proxy-demo"
+      AMORTIA_PROVIDER_KEY: "${AMORTIA_PROVIDER_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
     depends_on:
       mlflow:
         condition: service_healthy

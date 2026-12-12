@@ -28,21 +28,21 @@ Because each new voucher supersedes all earlier nonces on that channel, `amortia
 | **Native ETH** | `CumulativeVoucher` | `deposit()`, `withdraw(amount)` | `settleBatch(vouchers, sigs)` | `claimAllRevenue()` |
 | **ERC-20 USDC** | `TokenCumulativeVoucher` | `depositToken(token, amount)`, `withdrawToken(token, amount)` | `settleBatchToken(vouchers, sigs)` | `claimAllTokenRevenue(token)` |
 
-Enable USDC settlement on `amortia-proxy` via `ECON_SETTLEMENT_TOKEN` (or `--settlement-token`):
+Enable USDC settlement on `amortia-proxy` via `AMORTIA_SETTLEMENT_TOKEN` (or `--settlement-token`):
 
 ```bash
 # Base Mainnet Circle USDC
-export ECON_SETTLEMENT_TOKEN="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+export AMORTIA_SETTLEMENT_TOKEN="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 
 # Base Sepolia Circle USDC
-export ECON_SETTLEMENT_TOKEN="0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+export AMORTIA_SETTLEMENT_TOKEN="0x036CbD53842c5426634e7929541eC2318f3dCF7e"
 ```
 
 ---
 
 ## Autonomous Settlement with `amortia-settler`
 
-Instead of flushing on a blind fixed timer (which may settle right into an L2 base-fee spike), run **`amortia-settler`** (`econ_proxy.settler`).
+Instead of flushing on a blind fixed timer (which may settle right into an L2 base-fee spike), run **`amortia-settler`** (`amortia.proxy.settler`).
 
 `amortia-settler` polls `/econ/status` alongside live Base L2 `baseFeePerGas` (`eth_getBlockByNumber("latest")`) and runs a strictly causal **Guarded L2 Optimal Stopping** policy (`GuardedL2StoppingPolicy`):
 
@@ -72,5 +72,5 @@ amortia-settler \
   --interval-s 120
 
 # Single evaluation pass (for Kubernetes CronJobs or CI dry runs)
-amortia-settler --proxy-url http://econ-proxy:8080 --rpc-url https://sepolia.base.org --once --dry-run
+amortia-settler --proxy-url http://amortia-proxy:8080 --rpc-url https://sepolia.base.org --once --dry-run
 ```

@@ -1,7 +1,7 @@
 """Example 02: Unmodified DeFi Risk-Audit A2A Specialist Agent.
 
 Exposes a standard A2A `/.well-known/agent.json` Agent Card and `POST /a2a` (`tasks/send`).
-`econ-proxy` non-invasively injects live `x-econ` pricing, stake, and SLA metadata into the
+`amortia-proxy` non-invasively injects live `x-econ` pricing, stake, and SLA metadata into the
 Agent Card and enforces x402 payment + EIP-712 `X-SLA-COMMITMENT` headers.
 """
 

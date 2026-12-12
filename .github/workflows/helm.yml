@@ -1,4 +1,4 @@
-name: Helm Lint & OCI Publish (econ-proxy)
+name: Helm Lint & OCI Publish (amortia-proxy)
 
 on:
   push:
@@ -27,15 +27,15 @@ jobs:
 
       - name: Strict Helm lint across all value profiles
         run: |
-          helm lint --strict charts/econ-proxy
-          helm lint --strict charts/econ-proxy -f charts/econ-proxy/values-base-sepolia.yaml
-          helm lint --strict charts/econ-proxy -f charts/econ-proxy/values-enterprise-firewall.yaml
+          helm lint --strict charts/amortia-proxy
+          helm lint --strict charts/amortia-proxy -f charts/amortia-proxy/values-base-sepolia.yaml
+          helm lint --strict charts/amortia-proxy -f charts/amortia-proxy/values-enterprise-firewall.yaml
 
       - name: Render and verify YAML output for all profiles
         run: |
-          helm template gateway charts/econ-proxy > /tmp/gateway.yaml
-          helm template sidecar charts/econ-proxy -f charts/econ-proxy/values-base-sepolia.yaml --set ingress.enabled=true > /tmp/sidecar.yaml
-          helm template corp charts/econ-proxy -f charts/econ-proxy/values-enterprise-firewall.yaml > /tmp/corp.yaml
+          helm template gateway charts/amortia-proxy > /tmp/gateway.yaml
+          helm template sidecar charts/amortia-proxy -f charts/amortia-proxy/values-base-sepolia.yaml --set ingress.enabled=true > /tmp/sidecar.yaml
+          helm template corp charts/amortia-proxy -f charts/amortia-proxy/values-enterprise-firewall.yaml > /tmp/corp.yaml
           python3 -c '
           import pathlib, yaml
           for name in ("/tmp/gateway.yaml", "/tmp/sidecar.yaml", "/tmp/corp.yaml"):
@@ -66,5 +66,5 @@ jobs:
         run: |
           REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           echo "$GITHUB_TOKEN" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
-          helm package charts/econ-proxy -d /tmp/charts
-          helm push /tmp/charts/econ-proxy-*.tgz "oci://ghcr.io/${REPO_LOWER}/charts"
+          helm package charts/amortia-proxy -d /tmp/charts
+          helm push /tmp/charts/amortia-proxy-*.tgz "oci://ghcr.io/${REPO_LOWER}/charts"

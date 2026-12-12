@@ -12,14 +12,14 @@ import httpx
 import pytest
 import yaml
 
-from econ_proxy.app import EconProxyState, create_proxy_app
-from econ_proxy.cli import build_app_from_args
-from econ_proxy.telemetry import (
+from amortia.proxy.app import EconProxyState, create_proxy_app
+from amortia.proxy.cli import build_app_from_args
+from amortia.proxy.telemetry import (
     ProxyTelemetry,
     TelemetryConfig,
     resolve_mlflow_experiment_id,
 )
-from econ_router.client import EconomicMCPClient
+from amortia.router.client import EconomicMCPClient
 from examples.mcp_tool_server.server import create_mcp_server
 
 PROVIDER_PK = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
@@ -57,7 +57,7 @@ def test_resolve_mlflow_experiment_id_existing_and_create() -> None:
 
     exp_id = resolve_mlflow_experiment_id(
         "http://mlflow.local:5000",
-        "econ-proxy",
+        "amortia-proxy",
         transport=httpx.MockTransport(_existing_handler),
     )
     assert exp_id == "42"
@@ -95,11 +95,11 @@ async def test_proxy_emits_structured_json_logs_and_genai_spans(caplog: pytest.L
         telemetry=telemetry,
     )
 
-    audit_logger = logging.getLogger("econ_proxy.audit")
+    audit_logger = logging.getLogger("amortia.proxy.audit")
     old_propagate = audit_logger.propagate
     audit_logger.propagate = True
     try:
-        with caplog.at_level(logging.INFO, logger="econ_proxy.audit"):
+        with caplog.at_level(logging.INFO, logger="amortia.proxy.audit"):
             client = EconomicMCPClient(
                 CLIENT_PK,
                 budget_wei=5 * 10**15,
@@ -117,7 +117,7 @@ async def test_proxy_emits_structured_json_logs_and_genai_spans(caplog: pytest.L
         audit_logger.propagate = old_propagate
 
     # Verify structured JSON logs emitted for both 402 quote and paid completion
-    parsed_logs = [json.loads(rec.getMessage()) for rec in caplog.records if rec.name == "econ_proxy.audit"]
+    parsed_logs = [json.loads(rec.getMessage()) for rec in caplog.records if rec.name == "amortia.proxy.audit"]
     events = [entry["event"] for entry in parsed_logs]
     assert "x402_quote_issued" in events
     assert "paid_call_completed" in events
@@ -128,13 +128,13 @@ async def test_proxy_emits_structured_json_logs_and_genai_spans(caplog: pytest.L
 
     # Verify parent + child GenAI / economic spans recorded
     span_names = [s.name for s in tracer.spans]
-    assert "econ_proxy.mcp.tools_call" in span_names
-    assert "econ_proxy.x402.verify" in span_names
-    assert "econ_proxy.upstream.forward" in span_names
-    assert "econ_proxy.receipt.sign" in span_names
+    assert "amortia.proxy.mcp.tools_call" in span_names
+    assert "amortia.proxy.x402.verify" in span_names
+    assert "amortia.proxy.upstream.forward" in span_names
+    assert "amortia.proxy.receipt.sign" in span_names
 
     completed_roots = [
-        s for s in tracer.spans if s.name == "econ_proxy.mcp.tools_call" and s.attributes.get("http.status_code") == 200
+        s for s in tracer.spans if s.name == "amortia.proxy.mcp.tools_call" and s.attributes.get("http.status_code") == 200
     ]
     assert len(completed_roots) == 1
     attrs = completed_roots[0].attributes
@@ -144,12 +144,12 @@ async def test_proxy_emits_structured_json_logs_and_genai_spans(caplog: pytest.L
 
 
 def test_cli_parses_mlflow_and_log_format_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ECON_TARGET", "http://127.0.0.1:8000")
-    monkeypatch.setenv("ECON_NETWORK", "base-sepolia")
-    monkeypatch.setenv("ECON_LOG_FORMAT", "json")
-    monkeypatch.setenv("ECON_MLFLOW_EXPERIMENT", "thesis-live")
-    monkeypatch.delenv("ECON_MLFLOW_TRACKING_URI", raising=False)
-    monkeypatch.delenv("ECON_OTLP_ENDPOINT", raising=False)
+    monkeypatch.setenv("AMORTIA_TARGET", "http://127.0.0.1:8000")
+    monkeypatch.setenv("AMORTIA_NETWORK", "base-sepolia")
+    monkeypatch.setenv("AMORTIA_LOG_FORMAT", "json")
+    monkeypatch.setenv("AMORTIA_MLFLOW_EXPERIMENT", "thesis-live")
+    monkeypatch.delenv("AMORTIA_MLFLOW_TRACKING_URI", raising=False)
+    monkeypatch.delenv("AMORTIA_OTLP_ENDPOINT", raising=False)
 
     args, app = build_app_from_args([])
     assert args.log_format == "json"
@@ -161,5 +161,5 @@ def test_example06_compose_manifest_parses_cleanly() -> None:
     path = pathlib.Path(__file__).resolve().parents[1] / "examples/06_mlflow_observability/docker-compose.yml"
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert "mlflow" in doc["services"]
-    assert "econ-proxy" in doc["services"]
-    assert doc["services"]["econ-proxy"]["environment"]["ECON_MLFLOW_TRACKING_URI"] == "http://mlflow:5000"
+    assert "amortia-proxy" in doc["services"]
+    assert doc["services"]["amortia-proxy"]["environment"]["AMORTIA_MLFLOW_TRACKING_URI"] == "http://mlflow:5000"

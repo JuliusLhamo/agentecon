@@ -1,6 +1,6 @@
 """Example 01: Unmodified Local GPU / vLLM RAG MCP Server.
 
-Zero payment, pricing, or blockchain logic lives here — `econ-proxy` wraps this
+Zero payment, pricing, or blockchain logic lives here — `amortia-proxy` wraps this
 service non-invasively on :8080 and adds EIP-1559 dynamic pricing + x402 vouchers.
 """
 

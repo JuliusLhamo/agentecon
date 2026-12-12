@@ -1,11 +1,11 @@
 # Python SDK & FastMCP Middleware
 
-The top-level `amortia` module re-exports the core server, client, routing, identity, pricing, and audit symbols from `econ_core`, `econ_proxy`, and `econ_router`:
+The top-level `amortia` module re-exports the core server, client, routing, identity, pricing, and audit symbols from `amortia.core`, `amortia.proxy`, and `amortia.router`:
 
 ```python
 import amortia
 
-print(amortia.__version__)  # "0.1.3"
+print(amortia.__version__)  # "0.2.0"
 ```
 
 ---
@@ -89,7 +89,7 @@ Discovers competing A2A specialist agents via `/.well-known/agent.json`, enforce
 
 ```python
 import asyncio
-from econ_core.identity import ERC8004IdentityResolver
+from amortia.core.identity import ERC8004IdentityResolver
 from amortia import MultiProviderA2ARouter
 
 async def run() -> None:
@@ -125,7 +125,7 @@ asyncio.run(run())
 
 | Exception | Module | When Raised |
 | :--- | :--- | :--- |
-| `BudgetExceededError` | `econ_router.client` | Next call would exceed `budget_wei` (no upstream call made) |
-| `CircuitBreakerTrippedError` | `econ_router.client` | Retry storm / consecutive failure threshold reached |
-| `IdentityVerificationError` | `econ_core.identity` | Malformed DID or on-chain ERC-8004 `owner` mismatch |
-| `ReceiptVerificationError` | `econ_core.vouchers` | Invalid provider EIP-191 receipt signature or `SHA-256` `output_hash` tamper |
+| `BudgetExceededError` | `amortia.router.client` | Next call would exceed `budget_wei` (no upstream call made) |
+| `CircuitBreakerTrippedError` | `amortia.router.client` | Retry storm / consecutive failure threshold reached |
+| `IdentityVerificationError` | `amortia.core.identity` | Malformed DID or on-chain ERC-8004 `owner` mismatch |
+| `ReceiptVerificationError` | `amortia.core.vouchers` | Invalid provider EIP-191 receipt signature or `SHA-256` `output_hash` tamper |

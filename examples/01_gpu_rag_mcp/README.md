@@ -1,11 +1,11 @@
 # Example 01 — Congestion-Priced Local GPU / vLLM RAG Server (MCP)
 
-Wraps an unmodified FastAPI RAG MCP server (`rag_query`) behind `econ-proxy` (`ghcr.io/amortia/amortia/econ-proxy:0.1.3`) with **EIP-1559 dynamic pricing**, W3C DID discovery (`/.well-known/did.json`), and `EconomicMCPClient`'s hard budget cap so scarce GPU slots surge automatically under load and malfunctioning LLM retry loops halt cleanly.
+Wraps an unmodified FastAPI RAG MCP server (`rag_query`) behind `amortia-proxy` (`ghcr.io/amortia/amortia/amortia-proxy:0.2.0`) with **EIP-1559 dynamic pricing**, W3C DID discovery (`/.well-known/did.json`), and `EconomicMCPClient`'s hard budget cap so scarce GPU slots surge automatically under load and malfunctioning LLM retry loops halt cleanly.
 
 ## Quickstart (Docker Compose)
 
 ```bash
-# Optional: set ECON_PROVIDER_KEY to your Base Sepolia key (defaults to local dev key)
+# Optional: set AMORTIA_PROVIDER_KEY to your Base Sepolia key (defaults to local dev key)
 docker compose -f examples/01_gpu_rag_mcp/docker-compose.yml up --build
 
 # In a second terminal:
@@ -19,8 +19,8 @@ curl -s http://localhost:8080/econ/status | python3 -m json.tool
 # Terminal 1 — Unmodified RAG MCP server
 .venv/bin/uvicorn examples.01_gpu_rag_mcp.server:app --port 8000
 
-# Terminal 2 — econ-proxy sidecar
-.venv/bin/econ-proxy --target http://127.0.0.1:8000 --network base-sepolia --pricing eip1559 --port 8080
+# Terminal 2 — amortia-proxy sidecar
+.venv/bin/amortia-proxy --target http://127.0.0.1:8000 --network base-sepolia --pricing eip1559 --port 8080
 
 # Terminal 3 — Client demo (normal RAG query + runaway retry-storm cutoff)
 .venv/bin/python examples/01_gpu_rag_mcp/client.py
